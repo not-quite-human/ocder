@@ -9,6 +9,7 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import dev.ocder.app.ocder
+import dev.ocder.app.termux.Installer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -48,8 +49,23 @@ class WatchService : Service() {
                     Notifier.onEvent(this, e)
                 }
             }
+            keepAlive()
             delay(5_000)
         }
+    }
+
+    private var failures = 0
+    private var lastStart = 0L
+
+    /** Daemon art arda yanıt vermezse Termux'ta yeniden başlatır (2 dakikada en çok bir kez). */
+    private suspend fun keepAlive() {
+        if (runCatching { ocder.client.health() }.isSuccess) { failures = 0; return }
+        failures++
+        val installer = Installer(this)
+        val now = System.currentTimeMillis()
+        if (failures < 2 || now - lastStart < 120_000 || !ocder.hasToken() || !installer.permissionGranted()) return
+        lastStart = now
+        runCatching { installer.start() }
     }
 
     override fun onDestroy() { scope.cancel(); super.onDestroy() }
