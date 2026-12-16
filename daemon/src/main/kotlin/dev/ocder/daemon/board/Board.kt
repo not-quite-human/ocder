@@ -5,6 +5,8 @@ import dev.ocder.daemon.EventBus
 import dev.ocder.daemon.Log
 import dev.ocder.daemon.newId
 import dev.ocder.daemon.opencode.AgentRuntime
+import dev.ocder.daemon.provider.AllKeysLimitedException
+import dev.ocder.daemon.routing.Router
 import dev.ocder.daemon.workspace.MergeResult
 import dev.ocder.daemon.workspace.Workspaces
 import dev.ocder.shared.AgentStatus
@@ -49,6 +51,8 @@ class Board(
     private val scope: CoroutineScope,
     private val cfg: BoardConfig = BoardConfig(),
     private val agentExists: (String) -> Boolean = { true },
+    /** Faz 2 yönlendirme tablosu; yoksa hedefin üyeleri sırayla kullanılır. */
+    private val router: Router? = null,
 ) {
     val goals = db.table("goals", GoalDto.serializer()) { it.id }
     val tasks = db.table("tasks", TaskDto.serializer()) { it.id }
@@ -117,7 +121,8 @@ class Board(
         planner.validate(plan.tasks)
         val idMap = plan.tasks.associate { it.id to newId() }
         plan.tasks.forEach { d ->
-            tasks.put(TaskDto(idMap[d.id]!!, g.id, d.title.trim(), d.body.trim(), d.type, d.deps.map { idMap[it]!! }, d.files, TaskState.QUEUED, updatedAt = now()))
+            d.preferAgentId?.let { require(agentExists(it)) { "bilinmeyen ajan" } }
+            tasks.put(TaskDto(idMap[d.id]!!, g.id, d.title.trim(), d.body.trim(), d.type, d.deps.map { idMap[it]!! }, d.files, TaskState.QUEUED, updatedAt = now(), role = d.role, preferAgentId = d.preferAgentId))
         }
         drafts.remove(g.id)
         val ng = goals.put(g.copy(state = GoalState.RUNNING, note = null))
@@ -153,7 +158,8 @@ class Board(
         require(d.title.isNotBlank()) { "başlık gerekli" }
         val existing = tasks.all().filter { it.goalId == g.id }.map { it.id }.toSet()
         require(d.deps.all { it in existing }) { "bilinmeyen bağımlılık" }
-        val t = tasks.put(TaskDto(newId(), g.id, d.title.trim(), d.body.trim(), d.type, d.deps, d.files, TaskState.QUEUED, updatedAt = now()))
+        d.preferAgentId?.let { require(agentExists(it)) { "bilinmeyen ajan" } }
+        val t = tasks.put(TaskDto(newId(), g.id, d.title.trim(), d.body.trim(), d.type, d.deps, d.files, TaskState.QUEUED, updatedAt = now(), role = d.role, preferAgentId = d.preferAgentId))
         events.emit("task.state", "id" to t.id, "state" to t.state.name)
         kick()
         return t
@@ -212,7 +218,7 @@ class Board(
             val merged = tasks.all().filter { it.goalId == g.id && (it.state == TaskState.MERGED || it.state == TaskState.CANCELLED) }.map { it.id }.toSet()
             val ready = tasks.all().filter { it.goalId == g.id && it.state == TaskState.QUEUED && it.deps.all { d -> d in merged } }
             for (t in ready) {
-                val agent = g.memberIds.firstOrNull { agentExists(it) && it !in busyAgents } ?: break
+                val agent = (router?.pick(t, g.memberIds, busyAgents) ?: g.memberIds.firstOrNull { router == null && agentExists(it) && it !in busyAgents }) ?: continue
                 busyAgents += agent
                 val assigned = tasks.put(t.copy(state = TaskState.ASSIGNED, agentId = agent, updatedAt = now()))
                 events.emit("task.state", "id" to t.id, "state" to "ASSIGNED", "agentId" to agent)
@@ -232,7 +238,16 @@ class Board(
         events.emit("task.state", "id" to t.id, "state" to "RUNNING", "agentId" to agent)
         val result = runCatching { runtime.run(agent, wt, t.title, taskPrompt(t, ws), t.id, cfg.taskTimeoutMs) }
         if (tasks.get(t.id)?.state != TaskState.RUNNING) return // bu arada durduruldu/iptal edildi
-        val r = result.getOrElse { e -> retryOrFail(t, "ajan hatası: ${e.message}"); return }
+        val r = result.getOrElse { e ->
+            if (e is AllKeysLimitedException && router != null) {
+                // 2.10: deneme sayılmaz; ajan bir süre atlanır, görev sıradaki seçeneğe gider.
+                router.markLimited(agent, e.waitMs)
+                tasks.put(t.copy(state = TaskState.QUEUED, agentId = null, lastStatus = "sınır: ${e.message}".take(500), updatedAt = now()))
+                events.emit("task.state", "id" to t.id, "state" to "QUEUED", "text" to "sınıra takıldı, başka seçeneğe geçiliyor")
+                return
+            }
+            retryOrFail(t, "ajan hatası: ${e.message}"); return
+        }
         if (r.error != null && r.text.isBlank()) { retryOrFail(t, r.error); return }
         var status = parseStatus(r.text)
         if (status == null) {

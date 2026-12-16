@@ -13,6 +13,7 @@ import dev.ocder.daemon.provider.GeminiClient
 import dev.ocder.daemon.provider.KeyRing
 import dev.ocder.daemon.provider.OpenAiClient
 import dev.ocder.daemon.provider.SecretStore
+import dev.ocder.daemon.routing.Router
 import dev.ocder.daemon.opencode.AgentRuntime
 import dev.ocder.daemon.opencode.PromptResult
 import dev.ocder.shared.AgentKind
@@ -56,7 +57,16 @@ class Daemon(val paths: OcderPaths, val version: String) : Closeable {
     )
     /** Ajanın türüne göre OpenCode ya da API çalışma zamanı. */
     val runtime = AgentRuntimes({ opencode.agents.get(it)?.kind }, opencode, api)
-    val board = Board(db, events, workspaces, runtime, Planner(runtime), scope, agentExists = { opencode.agents.get(it) != null })
+    val router = Router(db, events, agentExists = { opencode.agents.get(it) != null }, available = ::apiAgentReady)
+    val board = Board(db, events, workspaces, runtime, Planner(runtime), scope, agentExists = { opencode.agents.get(it) != null }, router = router)
+
+    /** API ajanı: bağlı anahtarlarından biri kısa süre içinde kullanılabilir mi. OpenCode hesapları her zaman evet. */
+    private fun apiAgentReady(agentId: String): Boolean {
+        val a = opencode.agents.get(agentId) ?: return false
+        if (a.kind == AgentKind.OPENCODE) return true
+        val w = keys.waitMillis(a.keyIds) ?: return false
+        return w <= 20_000
+    }
     val handoff = Handoff(board, workspaces)
 
     /** Ayar yoksa kurulumun yazdığı grun sarmalayıcısı (~/.ocder/bin/opencode), o da yoksa PATH'teki opencode. */
