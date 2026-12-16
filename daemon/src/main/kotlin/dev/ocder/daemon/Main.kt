@@ -16,7 +16,7 @@ fun main(args: Array<String>) {
         "version" -> println(daemonVersion())
         // Panel eşleştirmesi: token'ı sadece Termux içinden (RUN_COMMAND ile) okunabilir şekilde yazar.
         "pair" -> println(TokenStore(paths.token).token)
-        "doctor" -> runBlocking { doctor() }
+        "doctor" -> runBlocking { doctor(paths) }
         "serve" -> serve(paths, args.getOrNull(1)?.toIntOrNull() ?: DAEMON_PORT)
         else -> { System.err.println("kullanım: ocder-daemon [serve [port]|pair|version|doctor]"); exitProcess(2) }
     }
@@ -32,19 +32,19 @@ private fun serve(paths: OcderPaths, port: Int) {
     embeddedServer(CIO, host = "127.0.0.1", port = port) { ocderModule(d) }.start(wait = true)
 }
 
-private suspend fun doctor() {
+private suspend fun doctor(paths: OcderPaths) {
     // java, git ve gh zorunlu; opencode kullanıcı tarafından ayrıca kurulur (README adım 3), yokluğu sadece uyarıdır.
     var ok = true
-    for (cmd in listOf(listOf("java", "-version"), listOf("git", "--version"), listOf("gh", "--version"), listOf("opencode", "--version"))) {
+    for (cmd in listOf(listOf("java", "-version"), listOf("git", "--version"), listOf("gh", "--version"), listOf(defaultOpencode(paths), "--version"))) {
         val r = Proc.run(cmd)
-        val optional = cmd.first() == "opencode"
+        val optional = cmd.first().endsWith("opencode")
         if (!r.ok && !optional) ok = false
         val status = when {
             r.ok -> r.output.lineSequence().firstOrNull()
             optional -> "BULUNAMADI (henüz kurulmamış olabilir: README adım 3, sonra Ayarlar > OpenCode komutu)"
             else -> "BULUNAMADI (${r.output.take(120)})"
         }
-        println("${cmd.first()}: $status")
+        println("${cmd.first().substringAfterLast('/')}: $status")
     }
     if (!ok) exitProcess(1)
 }

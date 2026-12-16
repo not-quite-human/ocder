@@ -34,11 +34,14 @@ class Daemon(val paths: OcderPaths, val version: String) : Closeable {
     val workspaces = Workspaces(paths, db, events, Git(), githubEnv = { github.env(it) }, clone = { a, r, d -> github.clone(a, r, d) })
     val opencode = OpenCodeManager(
         paths, db, events, { policy }, approvals, http, scope,
-        opencodeCmd = { (db.setting("opencodeCmd") ?: "opencode").split(' ').filter { it.isNotBlank() } },
+        opencodeCmd = { opencodeCommand().split(' ').filter { it.isNotBlank() } },
         workspaceRoot = { workspaces.root(it) },
     )
     val board = Board(db, events, workspaces, opencode, Planner(opencode), scope, agentExists = { opencode.agents.get(it) != null })
     val handoff = Handoff(board, workspaces)
+
+    /** Ayar yoksa kurulumun yazdığı grun sarmalayıcısı (~/.ocder/bin/opencode), o da yoksa PATH'teki opencode. */
+    fun opencodeCommand(): String = db.setting("opencodeCmd") ?: defaultOpencode(paths)
 
     fun start() {
         board.recover()
@@ -54,3 +57,6 @@ class Daemon(val paths: OcderPaths, val version: String) : Closeable {
         db.close()
     }
 }
+
+fun defaultOpencode(paths: OcderPaths): String =
+    java.io.File(paths.root, "bin/opencode").takeIf { it.canExecute() }?.path ?: "opencode"

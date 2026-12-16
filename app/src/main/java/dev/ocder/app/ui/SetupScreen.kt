@@ -58,7 +58,7 @@ fun SetupScreen(vm: OcderViewModel, st: UiState, modifier: Modifier = Modifier) 
         Step("3. Daemon'u kur ve eşleştir", done = st.conn == Conn.ONLINE) {
             Text(
                 "Java, git ve gh Termux'a kurulur; daemon bu sürümün GitHub Release'inden indirilip SHA-256 özeti doğrulanır. " +
-                    "OpenCode'u Termux'a sen kurarsın (Ayarlar'dan komutu değiştirebilirsin)."
+                    "OpenCode da (resmî sürüm, SHA-512 doğrulamalı) glibc-runner ile çalışacak şekilde kurulur; istersen Ayarlar'dan başka bir komut verebilirsin."
             )
             Button(enabled = st.busy == null && st.conn.ordinal >= Conn.NOT_PAIRED.ordinal, onClick = { vm.install() }) { Text("Kur") }
             OutlinedButton(enabled = st.busy == null && st.conn.ordinal >= Conn.NOT_PAIRED.ordinal, onClick = { vm.startDaemonAndPair() }) {

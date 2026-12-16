@@ -104,7 +104,7 @@ fun Application.ocderModule(d: Daemon) {
         }
         get("/handoff/{id}") { call.respond(d.handoff.forTask(call.id())) }
         route("/settings") {
-            get { call.respond(mapOf("opencodeCmd" to (d.db.setting("opencodeCmd") ?: "opencode"), "ghCmd" to (d.db.setting("ghCmd") ?: "gh"))) }
+            get { call.respond(mapOf("opencodeCmd" to d.opencodeCommand(), "ghCmd" to (d.db.setting("ghCmd") ?: "gh"))) }
             put {
                 val body = call.receive<Map<String, String>>()
                 body["opencodeCmd"]?.let { require(it.matches(Regex("^[A-Za-z0-9_./ -]{1,200}$"))) { "geçersiz komut" }; d.db.setSetting("opencodeCmd", it) }
