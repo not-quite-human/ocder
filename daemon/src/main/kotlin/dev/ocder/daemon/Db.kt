@@ -8,19 +8,13 @@ import java.sql.Connection
 import java.sql.DriverManager
 
 /**
- * SQLite (WAL). Varlıklar JSON olarak `id → data` tablolarında tutulur; sayılar küçük
+ * Gömülü H2 veritabanı (saf Java: Termux'un bionic ortamında yerel kütüphane gerektirmez). Varlıklar JSON olarak `id → data` tablolarında tutulur; sayılar küçük
  * olduğu için filtreleme bellekte yapılır. Her yazma bir işlem içindedir.
  */
 class Db(file: File) : Closeable {
-    private val conn: Connection = DriverManager.getConnection("jdbc:sqlite:${file.absolutePath}")
+    private val conn: Connection = DriverManager.getConnection("jdbc:h2:file:${file.absolutePath};DB_CLOSE_ON_EXIT=FALSE;AUTO_SERVER=FALSE", "ocder", "")
 
     init {
-        conn.createStatement().use { st ->
-            st.execute("PRAGMA journal_mode=WAL")
-            st.execute("PRAGMA foreign_keys=ON")
-            st.execute("PRAGMA busy_timeout=5000")
-            st.execute("PRAGMA synchronous=NORMAL")
-        }
         migrate()
     }
 
@@ -29,7 +23,7 @@ class Db(file: File) : Closeable {
     }
 
     private fun migrate() = synchronized(this) {
-        conn.createStatement().use { it.execute("CREATE TABLE IF NOT EXISTS schema_version (v INTEGER NOT NULL)") }
+        conn.createStatement().use { it.execute("CREATE TABLE IF NOT EXISTS schema_version (v INT NOT NULL)") }
         val current = conn.createStatement().use { st ->
             st.executeQuery("SELECT v FROM schema_version").use { if (it.next()) it.getInt(1) else 0 }
         }
@@ -42,7 +36,9 @@ class Db(file: File) : Closeable {
         }
     }
 
+    /** İşlem; iç içe çağrılar dıştaki işleme katılır. */
     fun <R> tx(block: (Connection) -> R): R = synchronized(this) {
+        if (!conn.autoCommit) return block(conn)
         val auto = conn.autoCommit
         conn.autoCommit = false
         try {
@@ -57,13 +53,13 @@ class Db(file: File) : Closeable {
     fun <T> table(name: String, ser: KSerializer<T>, idOf: (T) -> String) = Table(this, name, ser, idOf)
 
     fun setting(key: String): String? = synchronized(this) {
-        conn.prepareStatement("SELECT value FROM settings WHERE key=?").use { ps ->
+        conn.prepareStatement("SELECT v FROM settings WHERE k=?").use { ps ->
             ps.setString(1, key); ps.executeQuery().use { if (it.next()) it.getString(1) else null }
         }
     }
 
     fun setSetting(key: String, value: String) = tx { c ->
-        c.prepareStatement("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").use {
+        c.prepareStatement("MERGE INTO settings(k,v) KEY(k) VALUES(?,?)").use {
             it.setString(1, key); it.setString(2, value); it.executeUpdate()
         }
     }
@@ -76,7 +72,7 @@ class Db(file: File) : Closeable {
         init { require(name.matches(Regex("^[a-z_]+$"))) }
 
         fun put(v: T) = db.tx { c ->
-            c.prepareStatement("INSERT INTO $name(id,data,updated_at) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at").use {
+            c.prepareStatement("MERGE INTO $name(id,data,updated_at) KEY(id) VALUES(?,?,?)").use {
                 it.setString(1, idOf(v)); it.setString(2, OcderJson.encodeToString(ser, v)); it.setLong(3, System.currentTimeMillis()); it.executeUpdate()
             }
             v
@@ -89,7 +85,7 @@ class Db(file: File) : Closeable {
         }
 
         fun all(): List<T> = synchronized(db) {
-            db.connection().prepareStatement("SELECT data FROM $name ORDER BY rowid").use { ps ->
+            db.connection().prepareStatement("SELECT data FROM $name ORDER BY seq").use { ps ->
                 ps.executeQuery().use { rs -> buildList { while (rs.next()) add(OcderJson.decodeFromString(ser, rs.getString(1))) } }
             }
         }
@@ -104,14 +100,14 @@ class Db(file: File) : Closeable {
 
     companion object {
         private fun entity(name: String) =
-            "CREATE TABLE IF NOT EXISTS $name (id TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at INTEGER NOT NULL)"
+            "CREATE TABLE IF NOT EXISTS $name (seq BIGINT AUTO_INCREMENT, id VARCHAR(64) PRIMARY KEY, data CLOB NOT NULL, updated_at BIGINT NOT NULL)"
 
         val MIGRATIONS: List<List<String>> = listOf(
             listOf(
                 entity("agents"), entity("workspaces"), entity("github_accounts"), entity("goals"),
                 entity("tasks"), entity("approvals"), entity("sessions"),
-                "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
-                "CREATE TABLE IF NOT EXISTS events (seq INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, type TEXT NOT NULL, payload TEXT NOT NULL)",
+                "CREATE TABLE IF NOT EXISTS settings (k VARCHAR(200) PRIMARY KEY, v CLOB NOT NULL)",
+                "CREATE TABLE IF NOT EXISTS events (seq BIGINT AUTO_INCREMENT PRIMARY KEY, ts BIGINT NOT NULL, type VARCHAR(100) NOT NULL, payload CLOB NOT NULL)",
             ),
         )
     }

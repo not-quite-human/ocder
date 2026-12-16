@@ -7,7 +7,8 @@ import java.security.SecureRandom
 
 /** `~/.ocder` dizin düzeni. Kök ve alt dizinler 700, sır dosyaları 600. */
 class OcderPaths(val root: File) {
-    val db = File(root, "daemon.db")
+    /** H2 dosya öneki (H2 `.mv.db` uzantısını kendisi ekler). */
+    val db = File(root, "daemon")
     val token = File(root, "daemon.token")
     val accounts = File(root, "accounts")
     val github = File(root, "github")
