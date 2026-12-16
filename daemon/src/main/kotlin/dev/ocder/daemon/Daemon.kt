@@ -7,6 +7,15 @@ import dev.ocder.daemon.handoff.Handoff
 import dev.ocder.daemon.opencode.OpenCodeManager
 import dev.ocder.daemon.policy.Approvals
 import dev.ocder.daemon.policy.PermissionPolicy
+import dev.ocder.daemon.provider.AnthropicClient
+import dev.ocder.daemon.provider.ApiRuntime
+import dev.ocder.daemon.provider.GeminiClient
+import dev.ocder.daemon.provider.KeyRing
+import dev.ocder.daemon.provider.OpenAiClient
+import dev.ocder.daemon.provider.SecretStore
+import dev.ocder.daemon.opencode.AgentRuntime
+import dev.ocder.daemon.opencode.PromptResult
+import dev.ocder.shared.AgentKind
 import dev.ocder.daemon.workspace.Git
 import dev.ocder.daemon.workspace.Workspaces
 import io.ktor.client.HttpClient
@@ -32,12 +41,22 @@ class Daemon(val paths: OcderPaths, val version: String) : Closeable {
     val approvals = Approvals(db, events, scope)
     val github = GithubAccounts(paths, db, events, scope, ghCmd = { db.setting("ghCmd") ?: "gh" })
     val workspaces = Workspaces(paths, db, events, Git(), githubEnv = { github.env(it) }, clone = { a, r, d -> github.clone(a, r, d) })
+    val secrets = SecretStore(paths.secrets)
+    val keys = KeyRing(db, secrets, events)
     val opencode = OpenCodeManager(
         paths, db, events, { policy }, approvals, http, scope,
         opencodeCmd = { opencodeCommand().split(' ').filter { it.isNotBlank() } },
         workspaceRoot = { workspaces.root(it) },
+        checkKeys = { k, ids -> keys.validate(k, ids) },
     )
-    val board = Board(db, events, workspaces, opencode, Planner(opencode), scope, agentExists = { opencode.agents.get(it) != null })
+    val api = ApiRuntime(
+        opencode.agents, keys,
+        mapOf(AgentKind.GEMINI to GeminiClient(http), AgentKind.OPENAI to OpenAiClient(http), AgentKind.ANTHROPIC to AnthropicClient(http)),
+        { policy }, approvals, events, scope,
+    )
+    /** Ajanın türüne göre OpenCode ya da API çalışma zamanı. */
+    val runtime = AgentRuntimes({ opencode.agents.get(it)?.kind }, opencode, api)
+    val board = Board(db, events, workspaces, runtime, Planner(runtime), scope, agentExists = { opencode.agents.get(it) != null })
     val handoff = Handoff(board, workspaces)
 
     /** Ayar yoksa kurulumun yazdığı grun sarmalayıcısı (~/.ocder/bin/opencode), o da yoksa PATH'teki opencode. */
@@ -60,3 +79,12 @@ class Daemon(val paths: OcderPaths, val version: String) : Closeable {
 
 fun defaultOpencode(paths: OcderPaths): String =
     java.io.File(paths.root, "bin/opencode").takeIf { it.canExecute() }?.path ?: "opencode"
+
+class AgentRuntimes(private val kindOf: (String) -> AgentKind?, private val opencode: AgentRuntime, private val api: AgentRuntime) : AgentRuntime {
+    private fun pick(agentId: String) = if ((kindOf(agentId) ?: AgentKind.OPENCODE) == AgentKind.OPENCODE) opencode else api
+
+    override suspend fun run(agentId: String, root: java.io.File, title: String, prompt: String, taskId: String?, timeoutMs: Long, readOnly: Boolean): PromptResult =
+        pick(agentId).run(agentId, root, title, prompt, taskId, timeoutMs, readOnly)
+
+    override suspend fun abort(taskId: String) { opencode.abort(taskId); api.abort(taskId) }
+}

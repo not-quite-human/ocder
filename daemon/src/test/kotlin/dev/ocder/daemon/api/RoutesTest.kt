@@ -3,6 +3,7 @@ package dev.ocder.daemon.api
 import dev.ocder.daemon.Daemon
 import dev.ocder.daemon.OcderPaths
 import dev.ocder.daemon.tempDir
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -23,7 +24,7 @@ class RoutesTest {
 
     @Test fun everyEndpointRequiresToken() = testApplication {
         application { ocderModule(d) }
-        for (path in listOf("/health", "/agents", "/workspaces", "/goals", "/tasks", "/approvals", "/github/accounts", "/events", "/settings")) {
+        for (path in listOf("/health", "/agents", "/workspaces", "/goals", "/tasks", "/approvals", "/github/accounts", "/events", "/settings", "/keys")) {
             assertEquals(HttpStatusCode.Unauthorized, client.get(path).status, path)
             assertEquals(HttpStatusCode.Unauthorized, client.get(path) { header("Authorization", "Bearer yanlis") }.status, path)
         }
@@ -58,5 +59,21 @@ class RoutesTest {
         application { ocderModule(d) }
         val r = client.post("/workspaces") { header("Authorization", auth); contentType(ContentType.Application.Json); setBody("""{"name":"p","type":"LOCAL","path":"/yok/boyle/bir/yer"}""") }
         assertEquals(HttpStatusCode.BadRequest, r.status)
+    }
+
+    @Test fun apiKeysAreWriteOnlyAndAgentsNeedMatchingKeys() = testApplication {
+        application { ocderModule(d) }
+        fun io.ktor.client.request.HttpRequestBuilder.json(b: String) { header("Authorization", auth); contentType(ContentType.Application.Json); setBody(b) }
+        val k = client.post("/keys") { json("""{"provider":"GEMINI","label":"ana","value":"test-deger-gizli-4321"}""") }
+        assertEquals(HttpStatusCode.Created, k.status)
+        val body = k.bodyAsText()
+        assertFalse(body.contains("gizli")); assertTrue(body.contains("••••4321"))
+        assertFalse(client.get("/keys") { header("Authorization", auth) }.bodyAsText().contains("gizli"))
+        val keyId = Regex("\"id\":\"([a-z0-9]{8})\"").find(body)!!.groupValues[1]
+        assertEquals(HttpStatusCode.BadRequest, client.post("/agents") { json("""{"name":"g0","kind":"GEMINI","model":"gemini-3-pro"}""") }.status)
+        assertEquals(HttpStatusCode.BadRequest, client.post("/agents") { json("""{"name":"o0","kind":"OPENAI","model":"gpt-5","keyIds":["$keyId"]}""") }.status)
+        assertEquals(HttpStatusCode.Created, client.post("/agents") { json("""{"name":"g1","kind":"GEMINI","model":"gemini-3-pro","keyIds":["$keyId"]}""") }.status)
+        // Kullanımdaki anahtar silinemez.
+        assertEquals(HttpStatusCode.Conflict, client.delete("/keys/$keyId") { header("Authorization", auth) }.status)
     }
 }

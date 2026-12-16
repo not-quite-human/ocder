@@ -62,6 +62,8 @@ class OpenCodeManager(
     private val scope: CoroutineScope,
     private val opencodeCmd: () -> List<String> = { listOf("opencode") },
     private val workspaceRoot: (String?) -> File?,
+    /** Faz 2: API ajanlarının anahtarlarını doğrular (sağlayıcı uyumu, varlık). */
+    private val checkKeys: (AgentKind, List<String>) -> Unit = { k, ids -> require(k == AgentKind.OPENCODE && ids.isEmpty()) { "API sağlayıcıları desteklenmiyor" } },
 ) : AgentRuntime {
     val agents = db.table("agents", AgentDto.serializer()) { it.id }
     private val running = ConcurrentHashMap<String, Running>()
@@ -76,9 +78,18 @@ class OpenCodeManager(
         val name = req.name.trim()
         require(name.isNotEmpty() && name.length <= 40) { "ad 1-40 karakter olmalı" }
         require(agents.all().none { it.name.equals(name, true) }) { "bu ad kullanılıyor" }
-        val a = AgentDto(id = newId(), name = name, kind = AgentKind.OPENCODE, model = req.model.trim(), workspaceId = req.workspaceId)
-        secureDir(paths.account(a.id))
-        writeConfig(a.id)
+        require(req.kind != AgentKind.CLAUDE_CODE) { "Claude Code ajanları Faz 3'te" }
+        checkKeys(req.kind, req.keyIds)
+        val api = req.kind != AgentKind.OPENCODE
+        if (api) require(req.model.isNotBlank()) { "model gerekli" }
+        val a = AgentDto(
+            id = newId(), name = name, kind = req.kind, model = req.model.trim(), workspaceId = req.workspaceId,
+            state = if (api) AgentState.IDLE else AgentState.STOPPED, keyIds = req.keyIds,
+        )
+        if (!api) {
+            secureDir(paths.account(a.id))
+            writeConfig(a.id)
+        }
         agents.put(a)
         events.emit("agent.created", "id" to a.id, "name" to a.name)
         return a
@@ -86,8 +97,12 @@ class OpenCodeManager(
 
     fun update(id: String, patch: AgentPatch): AgentDto {
         patch.name?.let { n -> require(agents.all().none { it.id != id && it.name.equals(n.trim(), true) }) { "bu ad kullanılıyor" } }
-        val a = agents.update(id) { it.copy(name = patch.name?.trim() ?: it.name, model = patch.model?.trim() ?: it.model, workspaceId = patch.workspaceId ?: it.workspaceId) }
-            ?: throw NoSuchElementException("ajan yok")
+        val cur = agents.get(id) ?: throw NoSuchElementException("ajan yok")
+        patch.keyIds?.let { checkKeys(cur.kind, it) }
+        if (cur.kind != AgentKind.OPENCODE) patch.model?.let { require(it.isNotBlank()) { "model gerekli" } }
+        val a = agents.update(id) {
+            it.copy(name = patch.name?.trim() ?: it.name, model = patch.model?.trim() ?: it.model, workspaceId = patch.workspaceId ?: it.workspaceId, keyIds = patch.keyIds ?: it.keyIds)
+        } ?: throw NoSuchElementException("ajan yok")
         events.emit("agent.updated", "id" to id)
         return a
     }
@@ -143,10 +158,15 @@ class OpenCodeManager(
         startLocked(id)
     }
 
-    suspend fun start(id: String) { ensureStarted(id) }
+    suspend fun start(id: String) {
+        val a = agents.get(id) ?: throw NoSuchElementException("ajan yok")
+        if (a.kind != AgentKind.OPENCODE) { setState(id, AgentState.IDLE); return } // API ajanının süreci yok
+        ensureStarted(id)
+    }
 
     private suspend fun startLocked(id: String): OpenCodeClient {
         val agent = agents.get(id) ?: throw NoSuchElementException("ajan yok")
+        check(agent.kind == AgentKind.OPENCODE) { "bu ajan bir OpenCode hesabı değil" }
         setState(id, AgentState.STARTING)
         writeConfig(id)
         val port = freePort()
