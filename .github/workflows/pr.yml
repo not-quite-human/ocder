@@ -30,5 +30,11 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      # Gradle wrapper varsa onu kullan (setup-gradle wrapper'ı doğrular), yoksa sabit sürüm.
       - name: Test ve debug APK derle
-        run: gradle test assembleDebug --no-daemon
+        run: |
+          if [ -x ./gradlew ]; then
+            ./gradlew test assembleDebug --no-daemon
+          else
+            gradle test assembleDebug --no-daemon
+          fi
