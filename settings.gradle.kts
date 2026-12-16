@@ -1,9 +1,32 @@
 pluginManagement {
-    repositories { google(); mavenCentral(); gradlePluginPortal() }
+    repositories {
+        google {
+            content {
+                includeGroupByRegex("com\\.android.*")
+                includeGroupByRegex("androidx.*")
+                includeGroupByRegex("com\\.google.*")
+            }
+        }
+        mavenCentral()
+        gradlePluginPortal()
+    }
 }
+
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-    repositories { google(); mavenCentral() }
+    repositories {
+        google {
+            content {
+                includeGroupByRegex("com\\.android.*")
+                includeGroupByRegex("androidx.*")
+                includeGroupByRegex("com\\.google.*")
+            }
+        }
+        mavenCentral()
+    }
 }
+
 rootProject.name = "Ocder"
-include(":app")
+include(":shared", ":daemon")
+// Android SDK'sı olmayan ortamlarda (ör. sadece daemon geliştirirken) -Pocder.skipAndroid=true
+if (providers.gradleProperty("ocder.skipAndroid").orNull != "true") include(":app")

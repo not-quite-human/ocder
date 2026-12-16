@@ -1,34 +1,50 @@
 # Ocder
 
-Birden fazla **OpenCode** hesabını tek Android uygulamasından, **Termux** üzerinden yönetmek için Kotlin + Jetpack Compose uygulaması.
+Telefonda birden fazla **OpenCode** hesabını (ve ileride Gemini, ChatGPT, Claude Code ajanlarını) tek yerden yöneten Android uygulaması.
+Ajanlar **Termux**'ta çalışan tek bir yönetici süreçte (daemon) koşar; Ocder uygulaması bu daemon'un ince panelidir.
 
-## Özellikler
-- **Hesap değiştirici (sol üst):** her hesapta aynı arayüz; listeden hesap seç veya **+ Yeni hesap** aç.
-- **İkinci hesap uyarısı:** "Hesaplarınız tehlikede olabilir" + *Bir daha gösterme*.
-- **Tam izolasyon:** her hesabın kendi OpenCode ortamı vardır (`~/.ocder/accounts/<id>/` altında ayrı `XDG_*` dizinleri → ayrı giriş, ayrı oturumlar).
-- **Aynı anda sınırsız hesap:** her hesabın kendi kuyruğu vardır, hesaplar birbirinden bağımsız paralel çalışır.
-- **Sohbet:** her hesaba `opencode run` ile mesaj gönderir; oturum `-c` ile sürdürülür.
-- **Terminal:** hesabın ortamında komut çalıştır; **Giriş** (`opencode auth login`) ve **Termux'ta aç** (hesabın ortamıyla etkileşimli kabuk) düğmeleri.
-- **Ekip / ajanlar arası iletişim:** ortak bir görev ver; ajanlar yanıtlarında şu bloğu yazarak birbirine mesaj atar, Ocder yönlendirir:
-  ```
-  @ocder->HESAP_ADI
-  mesaj
-  @end
-  ```
-  (`all` = herkese). Döngüye karşı "en fazla atlama" sınırı vardır. Örnek: Download klasöründeki bir projede, farklı OpenCode API anahtarlarına bağlı DeepSeek modelleri olan hesaplar birlikte çalışır.
+Ayrıntılı plan: [YOL_HARITASI.md](YOL_HARITASI.md) · Tasarım: [docs/superpowers/specs](docs/superpowers/specs/)
 
-## Termux kurulumu
-```sh
-mkdir -p ~/.termux && echo "allow-external-apps=true" >> ~/.termux/termux.properties
-termux-setup-storage
-```
-Termux'u kapatıp aç, Ocder'a "Termux: komut çalıştır" iznini ver, OpenCode'u kur ve Terminal sekmesinden **Kurulum** ile kontrol et.
-Proje klasörü Download ise: `/storage/emulated/0/Download/<proje>`.
+## Ne yapar (Faz 1)
+- **Hesap seçici (sol üst):** her OpenCode hesabı ayrı bir `opencode serve` örneğidir; aynı arayüz, **+ Yeni hesap**.
+  İkinci hesapta "Hesaplarınız tehlikede olabilir" uyarısı ve *Bir daha gösterme*.
+- **Pano:** bir hedef yazarsın, lider hesap bir kez görevlere böler, planı düzenleyip onaylarsın.
+  Sonrasını uygulama yürütür: boştaki hesaplara dağıtma, her göreve ayrı git dalı/worktree, test, birleştirme, yeniden deneme.
+  Yapay zekâlar birbirine serbestçe mesaj atmaz; tüm koordinasyon uygulamanın kurallarıyla yapılır (token israfı yok).
+- **Onaylar:** riskli komutlar (silme, push, ağ, Ocder dışı klasör) bildirime "İzin ver / Reddet" olarak düşer.
+- **Claude'a devir:** takılan görev, telefondaki Claude uygulamasına hazır metinle gönderilir.
+- **GitHub:** birden çok hesap, tüm depolar tek listede, klonlama, derleme durumları. Siteye sadece giriş kodunu girmek için gidilir.
+- **Terminal:** hesabın çalışma alanında komut çalıştırma; etkileşimli iş için Termux oturumu.
 
-> Aynı klasörde birden fazla ajan aynı anda dosya düzenler; çakışmayı azaltmak için ekip görevinde işi dosya/klasör bazında bölmelerini iste ya da `git worktree` kullan.
+## Kurulum
+1. Termux'u **F-Droid**'den kur (Play Store sürümü çalışmaz).
+2. Ocder'ı Releases'ten kur, aç; sihirbaz şunları yaptırır:
+   - Termux'ta `allow-external-apps=true` (komut uygulamada kopyalanır),
+   - Ocder'a "Termux: komut çalıştır" izni,
+   - **Kur**: Termux'a `openjdk-21 git gh termux-api` kurulur, daemon bu sürümün release'inden indirilir ve APK'ya gömülü **SHA-256** ile doğrulanır,
+   - eşleştirme: daemon token'ı Android Keystore ile şifreli saklanır.
+3. **OpenCode'u Termux'a kendin kur.** Resmî OpenCode ikilisi Termux'ta (bionic) doğrudan çalışmayabilir; topluluk uyarlamalarından birini kullanıp
+   Ayarlar > *OpenCode komutu* alanına yolunu yaz. Ocder güvenlik gereği bunu otomatik indirmez.
+4. Hesap oluştur → **Termux'ta giriş yap**: API anahtarı doğrudan OpenCode'a girilir, Ocder'dan hiç geçmez.
+5. İndirilenler'deki bir proje için Termux'ta bir kez `termux-setup-storage`, sonra Depolar > *Yerel klasör*: `~/storage/downloads/<proje>`.
+
+## Güvenlik modeli
+- Daemon sadece `127.0.0.1:7420`'i dinler; her istek Bearer token ister (sabit zamanlı karşılaştırma).
+- Panelin ağ ayarı sadece 127.0.0.1'e düz HTTP'ye izin verir; yedekleme kapalı.
+- Her OpenCode sunucusu rastgele port + rastgele parola ile açılır; izinler varsayılan "sor", kurallar karar verir.
+- Komutlar argv ile çalışır (kabuk enjeksiyonu yok); loglar ve olaylar anahtar maskelemesinden geçer.
+- Repoda imza anahtarı yoktur. CI, anahtarı GitHub Secrets'tan açar; PR denetimi repoya anahtar/sır girmesini engeller.
 
 ## Derleme (GitHub Actions)
-`main`'e her push'ta `.github/workflows/build.yml` debug APK derler ve **Releases**'e `v1.0.<run>` olarak yükler (son sürüm = latest).
-APK, repoda duran sabit `app/debug.keystore` ile **debug imzalıdır**; böylece yeni sürümler eskisinin üstüne güncelleme olarak kurulur.
+`main`'e her push: testler → `ocder-daemon.jar` → JAR özeti gömülü debug APK → `v1.1.<n>` "latest" release (APK, JAR, kaynak ZIP, SHA256SUMS).
 
-Yerelde: `gradle assembleDebug` (JDK 17, Android SDK 34).
+Sürümler arası güncelleme için sabit bir debug anahtarı gerekir. Bir kez:
+```sh
+keytool -genkeypair -v -keystore ocder.keystore -alias ocder -keyalg RSA -keysize 2048 -validity 10000 \
+  -dname "CN=Ocder Debug" -storepass <parola> -keypass <parola>
+base64 -w0 ocder.keystore   # çıktıyı kopyala
+```
+Repo > Settings > Secrets > Actions: `DEBUG_KEYSTORE_B64` (base64 çıktısı), `DEBUG_KEYSTORE_PASSWORD`, `DEBUG_KEY_ALIAS` (`ocder`).
+Anahtar dosyasını repoya ekleme.
+
+Yerelde: `./gradlew :shared:test :daemon:test :daemon:fatJar :app:assembleDebug` (JDK 21, Android SDK 36).

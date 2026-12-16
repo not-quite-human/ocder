@@ -1,0 +1,205 @@
+package dev.ocder.daemon.api
+
+import dev.ocder.daemon.Daemon
+import dev.ocder.daemon.Log
+import dev.ocder.daemon.Proc
+import dev.ocder.shared.ApprovalDecision
+import dev.ocder.shared.ChatRequest
+import dev.ocder.shared.CloneRequest
+import dev.ocder.shared.ErrorDto
+import dev.ocder.shared.ExecRequest
+import dev.ocder.shared.ExecResult
+import dev.ocder.shared.HealthDto
+import dev.ocder.shared.NewAgent
+import dev.ocder.shared.NewGoal
+import dev.ocder.shared.NewRepo
+import dev.ocder.shared.NewWorkspace
+import dev.ocder.shared.AgentPatch
+import dev.ocder.shared.AgentState
+import dev.ocder.shared.OcderJson
+import dev.ocder.shared.PlanDto
+import dev.ocder.shared.TaskDraft
+import dev.ocder.shared.TaskPatch
+import dev.ocder.shared.WorkspaceType
+import dev.ocder.shared.mask
+import io.ktor.http.HttpStatusCode
+import io.ktor.serialization.kotlinx.json.json
+import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.createApplicationPlugin
+import io.ktor.server.application.install
+import io.ktor.server.plugins.BadRequestException
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.plugins.statuspages.StatusPages
+import io.ktor.server.request.receive
+import io.ktor.server.response.respond
+import io.ktor.server.routing.Route
+import io.ktor.server.routing.delete
+import io.ktor.server.routing.get
+import io.ktor.server.routing.patch
+import io.ktor.server.routing.post
+import io.ktor.server.routing.put
+import io.ktor.server.routing.route
+import io.ktor.server.routing.routing
+import io.ktor.server.sse.SSE
+import io.ktor.server.sse.sse
+import io.ktor.sse.ServerSentEvent
+import kotlinx.serialization.json.JsonObject
+import java.io.File
+import kotlin.time.Duration.Companion.minutes
+
+private val BearerAuth = createApplicationPlugin("BearerAuth", ::AuthConfig) {
+    val check = pluginConfig.check
+    onCall { call ->
+        if (!check(call.request.headers["Authorization"])) call.respond(HttpStatusCode.Unauthorized, ErrorDto("yetkisiz"))
+    }
+}
+
+class AuthConfig { var check: (String?) -> Boolean = { false } }
+
+private fun ApplicationCall.id(name: String = "id"): String =
+    parameters[name]?.takeIf { it.matches(Regex("^[A-Za-z0-9_-]{1,64}$")) } ?: throw IllegalArgumentException("geçersiz kimlik")
+
+fun Application.ocderModule(d: Daemon) {
+    install(ContentNegotiation) { json(OcderJson) }
+    install(SSE)
+    install(BearerAuth) { check = { d.tokens.check(it) } }
+    install(StatusPages) {
+        exception<Throwable> { call, e ->
+            val (code, msg) = when (e) {
+                is BadRequestException -> HttpStatusCode.BadRequest to "geçersiz istek gövdesi"
+                is IllegalArgumentException -> HttpStatusCode.BadRequest to (e.message ?: "geçersiz istek")
+                is NoSuchElementException -> HttpStatusCode.NotFound to (e.message ?: "bulunamadı")
+                is IllegalStateException -> HttpStatusCode.Conflict to (e.message ?: "durum uygun değil")
+                else -> { Log.error("istek hatası ${call.request.local.uri}", e); HttpStatusCode.InternalServerError to "iç hata" }
+            }
+            call.respond(code, ErrorDto(mask(msg)))
+        }
+    }
+    routing {
+        get("/health") {
+            val agents = d.opencode.list()
+            call.respond(HealthDto(d.version, opencodeVersion = d.opencode.opencodeVersion, agents = agents.size, busy = agents.count { it.state == AgentState.BUSY }))
+        }
+        sse("/events") {
+            val since = call.request.headers["Last-Event-ID"]?.toLongOrNull() ?: call.request.queryParameters["since"]?.toLongOrNull() ?: Long.MAX_VALUE
+            var last = if (since == Long.MAX_VALUE) Long.MAX_VALUE else since
+            if (since != Long.MAX_VALUE) d.events.since(since).forEach { e -> send(ServerSentEvent(OcderJson.encodeToString(dev.ocder.shared.EventDto.serializer(), e), event = e.type, id = e.seq.toString())); last = e.seq }
+            d.events.flow.collect { e ->
+                if (last != Long.MAX_VALUE && e.seq <= last) return@collect
+                send(ServerSentEvent(OcderJson.encodeToString(dev.ocder.shared.EventDto.serializer(), e), event = e.type, id = e.seq.toString()))
+            }
+        }
+        agents(d)
+        workspaces(d)
+        github(d)
+        board(d)
+        route("/approvals") {
+            get { call.respond(d.approvals.list()) }
+            post("/{id}") {
+                val ok = d.approvals.decide(call.id(), call.receive<ApprovalDecision>().allow)
+                if (!ok) throw NoSuchElementException("onay isteği yok ya da süresi doldu")
+                call.respond(HttpStatusCode.NoContent)
+            }
+        }
+        get("/handoff/{id}") { call.respond(d.handoff.forTask(call.id())) }
+        route("/settings") {
+            get { call.respond(mapOf("opencodeCmd" to (d.db.setting("opencodeCmd") ?: "opencode"), "ghCmd" to (d.db.setting("ghCmd") ?: "gh"))) }
+            put {
+                val body = call.receive<Map<String, String>>()
+                body["opencodeCmd"]?.let { require(it.matches(Regex("^[A-Za-z0-9_./ -]{1,200}$"))) { "geçersiz komut" }; d.db.setSetting("opencodeCmd", it) }
+                body["ghCmd"]?.let { require(it.matches(Regex("^[A-Za-z0-9_./-]{1,200}$"))) { "geçersiz komut" }; d.db.setSetting("ghCmd", it) }
+                call.respond(HttpStatusCode.NoContent)
+            }
+        }
+    }
+}
+
+private fun Route.agents(d: Daemon) = route("/agents") {
+    get { call.respond(d.opencode.list()) }
+    post { call.respond(HttpStatusCode.Created, d.opencode.create(call.receive<NewAgent>())) }
+    patch("/{id}") { call.respond(d.opencode.update(call.id(), call.receive<AgentPatch>())) }
+    delete("/{id}") { d.opencode.delete(call.id()); call.respond(HttpStatusCode.NoContent) }
+    post("/{id}/start") { d.opencode.start(call.id()); call.respond(HttpStatusCode.NoContent) }
+    post("/{id}/stop") { d.opencode.stop(call.id()); call.respond(HttpStatusCode.NoContent) }
+    post("/{id}/chat") {
+        val id = call.id(); val req = call.receive<ChatRequest>()
+        require(req.text.isNotBlank()) { "mesaj boş" }
+        d.events.emit("chat.user", "agentId" to id, "text" to req.text.take(20_000))
+        val r = d.opencode.chat(id, req.text, req.newSession)
+        d.events.emit("chat.agent", "agentId" to id, "text" to r.text.take(50_000), "error" to r.error)
+        call.respond(ExecResult(if (r.error == null) 0 else 1, r.error?.let { "${r.text}\n[$it]".trim() } ?: r.text))
+    }
+    post("/{id}/abort") { d.opencode.abortChat(call.id()); call.respond(HttpStatusCode.NoContent) }
+    post("/{id}/exec") {
+        // Kullanıcının kendi yazdığı komut: hesabın ortamında ve çalışma alanında çalışır.
+        val id = call.id(); val req = call.receive<ExecRequest>()
+        val agent = d.opencode.agents.get(id) ?: throw NoSuchElementException("ajan yok")
+        require(req.command.isNotBlank() && req.command.length <= 10_000) { "komut boş ya da çok uzun" }
+        val cwd = d.workspaces.root(agent.workspaceId)?.takeIf { it.isDirectory } ?: File(System.getProperty("user.home"))
+        val r = Proc.run(listOf("bash", "-lc", req.command), cwd = cwd, env = d.opencode.env(id), timeout = 10.minutes)
+        call.respond(ExecResult(r.exit, mask(r.output.takeLast(200_000)) + if (r.timedOut) "\n[zaman aşımı]" else ""))
+    }
+}
+
+private fun Route.workspaces(d: Daemon) = route("/workspaces") {
+    get { call.respond(d.workspaces.list()) }
+    post {
+        val req = call.receive<NewWorkspace>()
+        if (req.type == WorkspaceType.LOCAL) require(req.path.isNotBlank()) { "klasör yolu gerekli" }
+        call.respond(HttpStatusCode.Created, d.workspaces.create(req))
+    }
+    delete("/{id}") { d.workspaces.delete(call.id()); call.respond(HttpStatusCode.NoContent) }
+}
+
+private fun Route.github(d: Daemon) = route("/github") {
+    get("/accounts") { call.respond(d.github.list()) }
+    post("/accounts") { call.respond(HttpStatusCode.Created, d.github.startLogin()) }
+    delete("/accounts/{id}") { d.github.remove(call.id()); call.respond(HttpStatusCode.NoContent) }
+    get("/repos") { call.respond(d.github.repos(call.request.queryParameters["refresh"] == "1")) }
+    post("/repos") { call.respond(HttpStatusCode.Created, d.github.createRepo(call.receive<NewRepo>())) }
+    post("/repos/clone") {
+        val req = call.receive<CloneRequest>()
+        val ws = d.workspaces.create(NewWorkspace(name = req.workspaceName ?: req.fullName.substringAfter('/'), type = WorkspaceType.GITHUB, repo = req.fullName, githubAccountId = req.accountId))
+        call.respond(HttpStatusCode.Created, ws)
+    }
+    get("/repos/{owner}/{repo}/runs") {
+        val full = "${call.parameters["owner"]}/${call.parameters["repo"]}"
+        call.respond(d.github.runs(call.request.queryParameters["account"] ?: throw IllegalArgumentException("account gerekli"), full))
+    }
+    get("/repos/{owner}/{repo}/runs/{run}/log") {
+        val full = "${call.parameters["owner"]}/${call.parameters["repo"]}"
+        val run = call.parameters["run"]?.toLongOrNull() ?: throw IllegalArgumentException("geçersiz çalışma")
+        call.respond(ExecResult(0, mask(d.github.runLog(call.request.queryParameters["account"] ?: throw IllegalArgumentException("account gerekli"), full, run))))
+    }
+    get("/repos/{owner}/{repo}/releases") {
+        val full = "${call.parameters["owner"]}/${call.parameters["repo"]}"
+        call.respond(d.github.releases(call.request.queryParameters["account"] ?: throw IllegalArgumentException("account gerekli"), full))
+    }
+}
+
+private fun Route.board(d: Daemon) {
+    route("/goals") {
+        get { call.respond(d.board.goals.all()) }
+        post { call.respond(HttpStatusCode.Created, d.board.createGoal(call.receive<NewGoal>())) }
+        post("/{id}/plan") { d.board.plan(call.id()); call.respond(HttpStatusCode.Accepted) }
+        get("/{id}/plan") { call.respond(d.board.draft(call.id())) }
+        post("/{id}/approve") {
+            val plan = call.receive<PlanDto>()
+            require(plan.goalId == call.id()) { "hedef uyuşmuyor" }
+            call.respond(d.board.approve(plan))
+        }
+        post("/{id}/stop") { d.board.stop(call.id()); call.respond(HttpStatusCode.NoContent) }
+        post("/{id}/resume") { call.respond(d.board.resume(call.id())) }
+        post("/{id}/tasks") { call.respond(HttpStatusCode.Created, d.board.addTask(call.id(), call.receive<TaskDraft>())) }
+    }
+    route("/tasks") {
+        get {
+            val goal = call.request.queryParameters["goal"]
+            call.respond(d.board.tasks.all().filter { goal == null || it.goalId == goal })
+        }
+        patch("/{id}") { call.respond(d.board.patch(call.id(), call.receive<TaskPatch>())) }
+        post("/{id}/retry") { call.respond(d.board.retry(call.id())) }
+        post("/{id}/cancel") { call.respond(d.board.cancel(call.id())) }
+    }
+}

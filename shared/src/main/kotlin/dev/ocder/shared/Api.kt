@@ -1,0 +1,223 @@
+package dev.ocder.shared
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+
+/** Panel ile daemon arasındaki tüm HTTP/SSE gövdeleri bu modelleri kullanır. */
+val OcderJson = Json {
+    ignoreUnknownKeys = true
+    encodeDefaults = true
+    explicitNulls = false
+}
+
+const val DAEMON_PORT = 7420
+const val API_VERSION = 1
+
+@Serializable enum class AgentKind { OPENCODE, GEMINI, OPENAI, ANTHROPIC, CLAUDE_CODE }
+@Serializable enum class AgentState { STOPPED, STARTING, IDLE, BUSY, ERROR }
+
+@Serializable
+data class AgentDto(
+    val id: String,
+    val name: String,
+    val kind: AgentKind = AgentKind.OPENCODE,
+    val model: String = "",
+    val workspaceId: String? = null,
+    val state: AgentState = AgentState.STOPPED,
+    val lastError: String? = null,
+)
+
+@Serializable
+data class NewAgent(
+    val name: String,
+    val model: String = "",
+    val workspaceId: String? = null,
+)
+
+@Serializable
+data class AgentPatch(
+    val name: String? = null,
+    val model: String? = null,
+    val workspaceId: String? = null,
+)
+
+@Serializable enum class WorkspaceType { LOCAL, GITHUB }
+
+@Serializable
+data class WorkspaceDto(
+    val id: String,
+    val name: String,
+    val type: WorkspaceType,
+    val path: String,
+    val repo: String? = null,
+    val branch: String = "main",
+    val githubAccountId: String? = null,
+    val testCommand: String? = null,
+)
+
+@Serializable
+data class NewWorkspace(
+    val name: String,
+    val type: WorkspaceType,
+    /** LOCAL için klasör yolu; GITHUB için boş bırakılır, daemon klonlar. */
+    val path: String = "",
+    val repo: String? = null,
+    val branch: String = "main",
+    val githubAccountId: String? = null,
+    val testCommand: String? = null,
+    /** LOCAL klasör git deposu değilse `git init` yapılsın mı. */
+    val initGit: Boolean = false,
+)
+
+@Serializable enum class GithubState { PENDING, ACTIVE, ERROR }
+
+@Serializable
+data class GithubAccountDto(
+    val id: String,
+    val login: String? = null,
+    val state: GithubState = GithubState.PENDING,
+    /** Cihaz akışı sürerken kullanıcıya gösterilecek kod ve adres. */
+    val deviceCode: String? = null,
+    val verificationUrl: String? = null,
+    val error: String? = null,
+)
+
+@Serializable
+data class RepoDto(
+    val fullName: String,
+    val private: Boolean,
+    val defaultBranch: String,
+    val updatedAt: String,
+    val accountId: String,
+    val accountLogin: String,
+    val description: String? = null,
+)
+
+@Serializable
+data class NewRepo(val accountId: String, val name: String, val private: Boolean = true, val description: String? = null)
+
+@Serializable
+data class CloneRequest(val accountId: String, val fullName: String, val workspaceName: String? = null)
+
+@Serializable
+data class WorkflowRunDto(
+    val id: Long,
+    val name: String,
+    val status: String,
+    val conclusion: String? = null,
+    val branch: String? = null,
+    val createdAt: String,
+    val url: String,
+)
+
+@Serializable
+data class ReleaseDto(
+    val tag: String,
+    val name: String? = null,
+    val publishedAt: String? = null,
+    val assets: List<ReleaseAssetDto> = emptyList(),
+)
+
+@Serializable
+data class ReleaseAssetDto(val name: String, val size: Long, val downloadUrl: String)
+
+@Serializable enum class GoalState { DRAFT, PLANNING, AWAITING_APPROVAL, RUNNING, DONE, STOPPED, FAILED }
+
+@Serializable
+data class GoalDto(
+    val id: String,
+    val title: String,
+    val text: String,
+    val workspaceId: String,
+    val leadAgentId: String,
+    val memberIds: List<String>,
+    val state: GoalState,
+    val note: String? = null,
+)
+
+@Serializable
+data class NewGoal(
+    val title: String,
+    val text: String,
+    val workspaceId: String,
+    val leadAgentId: String,
+    val memberIds: List<String>,
+)
+
+@Serializable
+enum class TaskState { QUEUED, ASSIGNED, RUNNING, DONE, BLOCKED, QUESTION, FAILED, MERGING, MERGED, CANCELLED }
+
+@Serializable
+data class TaskDto(
+    val id: String,
+    val goalId: String,
+    val title: String,
+    val body: String,
+    val type: String = "code",
+    val deps: List<String> = emptyList(),
+    val files: List<String> = emptyList(),
+    val state: TaskState = TaskState.QUEUED,
+    val agentId: String? = null,
+    val branch: String? = null,
+    val attempts: Int = 0,
+    val lastStatus: String? = null,
+    val updatedAt: Long = 0,
+)
+
+/** Planlayıcının ürettiği ve kullanıcının onayladığı görev taslağı. */
+@Serializable
+data class TaskDraft(
+    val id: String,
+    val title: String,
+    val body: String,
+    val type: String = "code",
+    val deps: List<String> = emptyList(),
+    val files: List<String> = emptyList(),
+)
+
+@Serializable
+data class PlanDto(val goalId: String, val tasks: List<TaskDraft>)
+
+@Serializable
+data class TaskPatch(val title: String? = null, val body: String? = null, val answer: String? = null)
+
+@Serializable
+data class ApprovalDto(
+    val id: String,
+    val agentId: String,
+    val taskId: String? = null,
+    val kind: String,
+    val detail: String,
+    val createdAt: Long,
+)
+
+@Serializable
+data class ApprovalDecision(val allow: Boolean)
+
+@Serializable
+data class ChatRequest(val text: String, val newSession: Boolean = false)
+
+@Serializable
+data class ExecRequest(val command: String)
+
+@Serializable
+data class ExecResult(val exitCode: Int, val output: String)
+
+@Serializable
+data class EventDto(val seq: Long, val ts: Long, val type: String, val payload: JsonObject)
+
+@Serializable
+data class HandoffDto(val title: String, val body: String)
+
+@Serializable
+data class HealthDto(
+    val version: String,
+    val apiVersion: Int = API_VERSION,
+    val opencodeVersion: String? = null,
+    val agents: Int = 0,
+    val busy: Int = 0,
+)
+
+@Serializable
+data class ErrorDto(val error: String)

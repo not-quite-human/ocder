@@ -90,7 +90,7 @@ Ocder, birden çok yapay zekâ ajanını tek bir telefondan yöneten bir sistemd
   eşleştir/giriş)
 ┌───────────────▼──────── Termux ─────────────────────────────┐
 │ ocder-daemon (Kotlin/JVM, tek süreç)                        │
-│  ├─ SQLite (WAL)                                             │
+│  ├─ H2 (gömülü, saf Java)                                             │
 │  ├─ Görev kuyruğu + durum makinesi + zamanlayıcı             │
 │  ├─ İzin politikası                                          │
 │  ├─ Çalışma alanları (klasör/repo) + git worktree            │
@@ -128,7 +128,7 @@ ocder/
 │  └─ src/main/kotlin/dev/ocder/daemon/
 │     ├─ Main.kt                   ← CLI: serve | pair | version | doctor
 │     ├─ Paths.kt                  ← ~/.ocder düzeni
-│     ├─ Db.kt                     ← SQLite şema + göçler + DAO
+│     ├─ Db.kt                     ← H2 şema + göçler + DAO
 │     ├─ Auth.kt                   ← token üretimi/doğrulama
 │     ├─ Proc.kt                   ← argüman listesiyle süreç çalıştırma (kabuk yok)
 │     ├─ Events.kt                 ← olay yolu (SSE'ye akar)
@@ -169,7 +169,7 @@ Sürümler uygulama sırasında `gradle/libs.versions.toml` içinde sabitlenir; 
 | Android | AGP 9.x (dahili Kotlin desteği), compileSdk/targetSdk güncel, minSdk 26 |
 | UI | Jetpack Compose + Material 3 |
 | Daemon HTTP | Ktor 3.x (CIO sunucu, SSE) |
-| Veritabanı | SQLite (xerial sqlite-jdbc), WAL |
+| Veritabanı | H2 (gömülü, saf Java; Termux bionic ortamında yerel kütüphane gerektirmez) |
 | JSON | kotlinx.serialization |
 | HTTP istemcisi | Ktor client (daemon), OkHttp 5 (panel) |
 | Paketleme | Shadow ile tek JAR (`ocder-daemon.jar`) |
@@ -215,7 +215,7 @@ Amaç: telefonda birden çok OpenCode hesabı, atanmış bir klasörde ya da Git
 ### 8.2 Daemon çekirdeği (`:daemon`)
 
 - [ ] **1.4 Dizin düzeni (`Paths.kt`).** Kök `~/.ocder/` (mod 700): `daemon.db`, `daemon.token` (600), `accounts/<id>/{data,config,state,cache}`, `github/<id>/`, `repos/<owner>/<repo>/`, `worktrees/<task-id>/`, `logs/`. Oluşturulurken izinler zorlanır.
-- [ ] **1.5 Veritabanı (`Db.kt`).** SQLite WAL, `PRAGMA foreign_keys=ON`, sürümlü göçler (`schema_version`). Tablolar: `agents`, `workspaces`, `github_accounts`, `goals`, `tasks`, `task_events`, `approvals`, `permission_rules`, `settings`, `events`.
+- [ ] **1.5 Veritabanı (`Db.kt`).** Gömülü H2 (saf Java), sürümlü göçler (`schema_version`). Tablolar: `agents`, `workspaces`, `github_accounts`, `goals`, `tasks`, `task_events`, `approvals`, `permission_rules`, `settings`, `events`.
   - Testler: boş veritabanında göçler; yeniden açınca göçün tekrar çalışmaması; yarıda kalan yazmanın veriyi bozmaması (işlem içinde).
 - [ ] **1.6 Kimlik doğrulama (`Auth.kt`).** İlk `serve`'de 256 bit rastgele token `daemon.token`'a (600). Her HTTP isteği `Authorization: Bearer <token>` ister, karşılaştırma sabit zamanlıdır. Eksik/yanlış → 401, gövde yok.
   - Testler: token yok → 401; yanlış token → 401; doğru → 200; `/health` dahil hiçbir uç nokta açık değil (sadece `/health` sürüm bilgisi döner, o da token ister).
@@ -443,7 +443,7 @@ Her fazın sonunda gözden geçirilir.
 
 | # | Konu | Durum / plan |
 |---|------|--------------|
-| A1 | "OpenCode hesabı" tanımı | Varsayım: ayrı giriş + ayrı API anahtarları + ayrı oturumlar (tam yalıtım). Kullanıcı onayı bekleniyor. |
+| A1 | "OpenCode hesabı" tanımı | **Kapandı (2026-12-16, kullanıcı: "ikisi birden")**: her hesap ayrı bir OpenCode örneğidir (kendi girişi, birden çok API anahtarı/sağlayıcısı, ayarları); her hesabın altında birden çok proje oturumu (görev ve sohbet) açılabilir. |
 | A2 | GitHub bağlantısı ayrıntıları (hangi hesaplar, kuruluş depoları) | Kullanıcıya soruldu. |
 | R1 | OpenCode API'si sürümler arasında değişiyor | Daemon sürüm kontrolü; istemci tek dosyada; entegrasyon testi gerçek ikiliyle. |
 | R2 | Termux'ta OpenCode'un çalışması (Android/Bionic uyumu) | Kurulum sihirbazı `doctor` ile kontrol eder; resmi kurulum yolu README'de. |
@@ -467,6 +467,7 @@ Her fazın sonunda gözden geçirilir.
 | 2026-12-16 | Mimari | İnce Android paneli + Termux'ta tek daemon | Kullanıcı |
 | 2026-12-16 | Ek özellikler | Playbook, ChatGPT, yönlendirme tablosu, çalışma alanı ataması, Claude uygulamasına devir, çoklu GitHub hesabı, "dışarıya sadece giriş" | Kullanıcı |
 | 2026-12-16 | Tasarım | Onaylandı | Kullanıcı |
+| 2026-12-16 | Hesap tanımı | Ayrı OpenCode örneği + birden çok anahtar + birden çok proje oturumu | Kullanıcı |
 | 2026-12-16 | Daemon dili | Kotlin/JVM | Claude |
 | 2026-12-16 | Claude bağlantısı | Daemon'da MCP sunucusu | Claude |
 | 2026-12-16 | Playbook fazı | Faz 2 | Claude |

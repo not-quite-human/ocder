@@ -1,0 +1,40 @@
+package dev.ocder.daemon
+
+import dev.ocder.daemon.api.ocderModule
+import dev.ocder.shared.DAEMON_PORT
+import io.ktor.server.cio.CIO
+import io.ktor.server.engine.embeddedServer
+import kotlinx.coroutines.runBlocking
+import kotlin.system.exitProcess
+
+fun daemonVersion(): String =
+    object {}.javaClass.getResourceAsStream("/ocder-version.txt")?.bufferedReader()?.readText()?.trim() ?: "0.0.0-dev"
+
+fun main(args: Array<String>) {
+    val paths = OcderPaths.default().ensure()
+    when (args.firstOrNull() ?: "serve") {
+        "version" -> println(daemonVersion())
+        // Panel eşleştirmesi: token'ı sadece Termux içinden (RUN_COMMAND ile) okunabilir şekilde yazar.
+        "pair" -> println(TokenStore(paths.token).token)
+        "doctor" -> runBlocking { doctor() }
+        "serve" -> serve(paths, args.getOrNull(1)?.toIntOrNull() ?: DAEMON_PORT)
+        else -> { System.err.println("kullanım: ocder-daemon [serve [port]|pair|version|doctor]"); exitProcess(2) }
+    }
+}
+
+private fun serve(paths: OcderPaths, port: Int) {
+    Log.init(paths.logs)
+    val d = Daemon(paths, daemonVersion())
+    d.tokens.token // ilk çalıştırmada üret
+    Runtime.getRuntime().addShutdownHook(Thread { runCatching { d.close() } })
+    d.start()
+    Log.info("ocder-daemon ${d.version} 127.0.0.1:$port üzerinde")
+    embeddedServer(CIO, host = "127.0.0.1", port = port) { ocderModule(d) }.start(wait = true)
+}
+
+private suspend fun doctor() {
+    for (cmd in listOf(listOf("java", "-version"), listOf("git", "--version"), listOf("gh", "--version"), listOf("opencode", "--version"))) {
+        val r = Proc.run(cmd)
+        println("${cmd.first()}: " + if (r.ok) r.output.lineSequence().firstOrNull() else "BULUNAMADI (${r.output.take(120)})")
+    }
+}

@@ -17,7 +17,7 @@ Dört temel ilke:
 
 | Faz | Kapsam | Çıktı |
 |-----|--------|-------|
-| **1. Temel** | `ocder-daemon` (Termux), SQLite görev kuyruğu, çoklu OpenCode hesabı (`opencode serve`), çoklu GitHub hesabı ve tek yerden depo yönetimi (§5.6), çalışma alanı ataması (yerel klasör / GitHub reposu), görev başına git dalı, izin kuralları, Android paneli, telefondaki Claude uygulamalarına devretme (§12.1), CI ile debug APK release | Telefonda birden çok OpenCode hesabı bir projede kuyruktan iş alıp çalışır |
+| **1. Temel** | `ocder-daemon` (Termux), H2 görev kuyruğu, çoklu OpenCode hesabı (`opencode serve`), çoklu GitHub hesabı ve tek yerden depo yönetimi (§5.6), çalışma alanı ataması (yerel klasör / GitHub reposu), görev başına git dalı, izin kuralları, Android paneli, telefondaki Claude uygulamalarına devretme (§12.1), CI ile debug APK release | Telefonda birden çok OpenCode hesabı bir projede kuyruktan iş alıp çalışır |
 | **2. Sağlayıcılar ve otomasyon** | Gemini, ChatGPT (OpenAI API), Claude API sağlayıcıları; yönlendirme tablosu (hangi model hangi rolde); anahtar başına hız sınırı ve otomatik geçiş; yanıt önbelleği; **playbook'lar** (sıralı, zamanlanmış, koşullu prompt kuyrukları) | Kullanıcı "şu saatte şunu, o bitince bunu" diye önceden kurar, sistem kendi yürütür |
 | **3. Yönetici ve GitHub** | Baş yönetici Claude (daemon'un MCP sunucusu üzerinden bağlanır), Claude Code kontrolü, PR akışı (görev başına küçük PR, CI, auto-merge, merge queue, çakışmada yeniden kuyruk) | Claude hedefi böler, işçilere dağıtır, zor işleri kendi yapar; PR'lar insansız birleşir |
 
@@ -63,7 +63,7 @@ Bulunan sorunlar ve yeni mimarideki karşılıkları:
 | G3 | Ajan çıktısı diğer ajana doğrudan komut olarak gidiyor, izin katmanı yok | Serbest mesajlaşma yerine kuyruk; izinler kurallarla (§10) |
 | G4 | Actions eylemleri SHA'ya sabitli değil | Tam SHA sabitleme, iş başına en az izin |
 | H1 | İşler ekrandaki ViewModel'de, uygulama kaydırılınca iptal | Tüm iş daemon'da; uygulama sadece izler |
-| H2 | Durum dosyası atomik değil, bozulursa hesaplar gider | Daemon'da SQLite (WAL); uygulamada kalıcı iş verisi yok |
+| H2 | Durum dosyası atomik değil, bozulursa hesaplar gider | Daemon'da H2 (gömülü); uygulamada kalıcı iş verisi yok |
 | H3 | Termux sonuç çıktısı kesiliyor | Veri artık HTTP/SSE ile akar; `RUN_COMMAND` sadece daemon'u başlatmak için |
 | H4 | `all` hedefi mesajı katlanarak çoğaltıyor | Kaldırılır |
 | H5 | İlk CI derlemesi başarısız (Kotlin 1.9.23 çözülemedi), araç zinciri eski | Güncel AGP/Kotlin/SDK, Gradle wrapper + doğrulama |
@@ -80,7 +80,7 @@ Bulunan sorunlar ve yeni mimarideki karşılıkları:
   başlat/durdur)│
 ┌───────────────▼──────── Termux ─────────────────────────────┐
 │ ocder-daemon (Kotlin/JVM)                                   │
-│  ├─ SQLite (WAL): görevler, olaylar, hesaplar, playbook'lar  │
+│  ├─ H2 (gömülü): görevler, olaylar, hesaplar, playbook'lar  │
 │  ├─ Zamanlayıcı + durum makinesi (deterministik)             │
 │  ├─ İzin politikası                                          │
 │  ├─ Çalışma alanı yöneticisi (klasör / repo, git worktree)   │
@@ -101,7 +101,7 @@ Bulunan sorunlar ve yeni mimarideki karşılıkları:
 
 ### 5.2 Daemon dili: Kotlin/JVM (benim kararım)
 
-Uygulama Kotlin olduğu için daemon da Kotlin olur, veri modelleri ve API sözleşmesi ortak bir `:shared` modülde durur. Termux'ta `openjdk-21` paketiyle çalışır (bellek ~150-250 MB). Daha hafif seçenek Go'ydu; tek dil ve ortak modeller daha ağır bastı. Ktor (HTTP + SSE), SQLite (xerial JDBC), kotlinx.serialization.
+Uygulama Kotlin olduğu için daemon da Kotlin olur, veri modelleri ve API sözleşmesi ortak bir `:shared` modülde durur. Termux'ta `openjdk-21` paketiyle çalışır (bellek ~150-250 MB). Daha hafif seçenek Go'ydu; tek dil ve ortak modeller daha ağır bastı. Ktor (HTTP + SSE), H2 (saf Java, yerel kütüphane yok), kotlinx.serialization.
 
 ### 5.3 Panel ile daemon iletişimi
 

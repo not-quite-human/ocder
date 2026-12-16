@@ -1,4 +1,2 @@
-plugins {
-    id("com.android.application") version "8.5.2" apply false
-    id("org.jetbrains.kotlin.android") version "1.9.24" apply false
-}
+// Eklentiler her modülde ayrı uygulanır; böylece Android SDK'sı olmayan ortamlarda
+// :shared ve :daemon, Android eklentisi çözülmeden derlenebilir.
