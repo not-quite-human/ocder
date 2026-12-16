@@ -7,6 +7,15 @@ import dev.ocder.app.notify.WatchService
 import dev.ocder.app.ocder
 import dev.ocder.app.termux.Installer
 import dev.ocder.shared.AgentDto
+import dev.ocder.shared.ApiKeyDto
+import dev.ocder.shared.BudgetStatusDto
+import dev.ocder.shared.NewApiKey
+import dev.ocder.shared.NewPlaybook
+import dev.ocder.shared.NewRole
+import dev.ocder.shared.PlaybookDto
+import dev.ocder.shared.RoleDto
+import dev.ocder.shared.RolePatch
+import dev.ocder.shared.RunDto
 import dev.ocder.shared.AgentPatch
 import dev.ocder.shared.ApprovalDto
 import dev.ocder.shared.CloneRequest
@@ -62,6 +71,11 @@ data class UiState(
     val draft: PlanDto? = null,
     val settings: Map<String, String> = emptyMap(),
     val log: String = "",
+    val keys: List<ApiKeyDto> = emptyList(),
+    val roles: List<RoleDto> = emptyList(),
+    val usage: BudgetStatusDto? = null,
+    val playbooks: List<PlaybookDto> = emptyList(),
+    val playbookRuns: List<RunDto> = emptyList(),
 )
 
 /** Ekranların tek durum kaynağı. İş yapmaz: her şey daemon'a iletilir, sonuç olaylarla gelir. */
@@ -172,6 +186,7 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
                     health = api.health(), agents = agents, selectedAgent = sel,
                     workspaces = api.workspaces(), goals = api.goals(), tasks = api.tasks(),
                     approvals = api.approvals(), github = api.githubAccounts(),
+                    keys = api.keys(), roles = api.roles(), playbooks = api.playbooks(), playbookRuns = api.playbookRuns(),
                 )
             }
         }.onFailure { _state.update { it.copy(conn = Conn.OFFLINE) }; connect() }
@@ -217,9 +232,10 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
     fun hideMultiWarning() { ctx.prefs.edit().putBoolean("hideMultiWarning", true).apply() }
     fun resetWarnings() { ctx.prefs.edit().remove("hideMultiWarning").apply() }
 
-    fun createAgent(name: String, model: String, workspaceId: String?) = run("Hesap oluşturuluyor…") {
-        val a = api.createAgent(NewAgent(name.trim(), model.trim(), workspaceId))
-        select(a.id); refreshAll()
+    fun createAgent(name: String, model: String, workspaceId: String?) = createAgent(NewAgent(name.trim(), model.trim(), workspaceId))
+    fun createAgent(a: NewAgent) = run("Hesap oluşturuluyor…") {
+        val created = api.createAgent(a.copy(name = a.name.trim(), model = a.model.trim()))
+        select(created.id); refreshAll()
     }
     fun updateAgent(id: String, p: AgentPatch) = run(null) { api.updateAgent(id, p); refreshAll() }
     fun deleteAgent(id: String) = run(null) { api.deleteAgent(id); refreshAll() }
@@ -272,6 +288,27 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
     fun decide(id: String, allow: Boolean) = run(null) { api.decide(id, allow); refreshAll() }
 
     suspend fun handoff(taskId: String): HandoffDto? = runCatching { api.handoff(taskId) }.onFailure { say(it.message ?: "devir hazırlanamadı") }.getOrNull()
+
+    // --- Faz 2: anahtarlar, yönlendirme, bütçe ---
+    fun addKey(k: NewApiKey) = run("Anahtar kaydediliyor…") { api.addKey(k); refreshAll(); say("Anahtar şifreli olarak kaydedildi.") }
+    fun deleteKey(id: String) = run(null) { api.deleteKey(id); refreshAll() }
+    fun setRoleAgents(id: String, agents: List<String>) = run(null) { api.updateRole(id, RolePatch(agentIds = agents)); refreshAll() }
+    fun createRole(id: String, name: String) = run(null) { api.createRole(NewRole(id, name)); refreshAll() }
+    fun deleteRole(id: String) = run(null) { api.deleteRole(id); refreshAll() }
+    fun loadUsage() = run(null) { val u = api.usage(14); _state.update { it.copy(usage = u) } }
+    fun clearCache() = run(null) { api.clearCache(); say("Önbellek temizlendi.") }
+
+    // --- Playbook'lar ---
+    fun savePlaybook(id: String?, p: NewPlaybook) = run("Playbook kaydediliyor…") {
+        if (id == null) api.createPlaybook(p) else api.updatePlaybook(id, p)
+        refreshAll()
+    }
+    fun setPlaybookEnabled(p: PlaybookDto, enabled: Boolean) = run(null) {
+        api.updatePlaybook(p.id, NewPlaybook(p.name, p.description, enabled, p.workspaceId, p.steps, p.triggers, p.catchUp)); refreshAll()
+    }
+    fun deletePlaybook(id: String) = run(null) { api.deletePlaybook(id); refreshAll() }
+    fun runPlaybook(id: String) = run(null) { api.runPlaybook(id); refreshAll(); say("Playbook başlatıldı.") }
+    fun stopRun(id: String) = run(null) { api.stopRun(id); refreshAll() }
 
     // --- Ayarlar ---
     fun loadSettings() = run(null) { val s = api.settings(); _state.update { it.copy(settings = s) } }

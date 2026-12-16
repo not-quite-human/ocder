@@ -1,6 +1,16 @@
 package dev.ocder.app.data
 
 import dev.ocder.shared.AgentDto
+import dev.ocder.shared.ApiKeyDto
+import dev.ocder.shared.ApiKeyPatch
+import dev.ocder.shared.BudgetStatusDto
+import dev.ocder.shared.NewApiKey
+import dev.ocder.shared.NewPlaybook
+import dev.ocder.shared.NewRole
+import dev.ocder.shared.PlaybookDto
+import dev.ocder.shared.RoleDto
+import dev.ocder.shared.RolePatch
+import dev.ocder.shared.RunDto
 import dev.ocder.shared.AgentPatch
 import dev.ocder.shared.ApprovalDecision
 import dev.ocder.shared.ApprovalDto
@@ -134,6 +144,33 @@ class DaemonClient(private val token: () -> String?) {
     suspend fun approvals() = get("/approvals", ListSerializer(ApprovalDto.serializer()))
     suspend fun decide(id: String, allow: Boolean) { post<ApprovalDecision, Unit>("/approvals/$id", ApprovalDecision(allow), ApprovalDecision.serializer(), null) }
     suspend fun handoff(taskId: String) = get("/handoff/$taskId", HandoffDto.serializer())
+
+    // Faz 2: anahtarlar, yönlendirme, bütçe, playbook'lar
+    private suspend fun <B, T> patchJson(path: String, body: B, bser: KSerializer<B>, ser: KSerializer<T>): T =
+        call(req(path).patch(OcderJson.encodeToString(bser, body).toRequestBody(json)).build(), ser)!!
+    private suspend fun <B, T> putJson(path: String, body: B, bser: KSerializer<B>, ser: KSerializer<T>): T =
+        call(req(path).put(OcderJson.encodeToString(bser, body).toRequestBody(json)).build(), ser)!!
+
+    suspend fun keys() = get("/keys", ListSerializer(ApiKeyDto.serializer()))
+    suspend fun addKey(k: NewApiKey) = post("/keys", k, NewApiKey.serializer(), ApiKeyDto.serializer())!!
+    suspend fun updateKey(id: String, p: ApiKeyPatch) = patchJson("/keys/$id", p, ApiKeyPatch.serializer(), ApiKeyDto.serializer())
+    suspend fun deleteKey(id: String) = delete("/keys/$id")
+
+    suspend fun roles() = get("/roles", ListSerializer(RoleDto.serializer()))
+    suspend fun createRole(r: NewRole) = post("/roles", r, NewRole.serializer(), RoleDto.serializer())!!
+    suspend fun updateRole(id: String, p: RolePatch) = patchJson("/roles/$id", p, RolePatch.serializer(), RoleDto.serializer())
+    suspend fun deleteRole(id: String) = delete("/roles/$id")
+
+    suspend fun usage(days: Int = 14) = get("/usage?days=$days", BudgetStatusDto.serializer())
+    suspend fun clearCache() = delete("/cache")
+
+    suspend fun playbooks() = get("/playbooks", ListSerializer(PlaybookDto.serializer()))
+    suspend fun createPlaybook(p: NewPlaybook) = post("/playbooks", p, NewPlaybook.serializer(), PlaybookDto.serializer())!!
+    suspend fun updatePlaybook(id: String, p: NewPlaybook) = putJson("/playbooks/$id", p, NewPlaybook.serializer(), PlaybookDto.serializer())
+    suspend fun deletePlaybook(id: String) = delete("/playbooks/$id")
+    suspend fun runPlaybook(id: String) = post<Unit, RunDto>("/playbooks/$id/run", null, null, RunDto.serializer())!!
+    suspend fun playbookRuns() = get("/runs", ListSerializer(RunDto.serializer()))
+    suspend fun stopRun(id: String) = postEmpty("/runs/$id/stop")
 
     suspend fun settings() = get("/settings", MapSerializer(String.serializer(), String.serializer()))
     suspend fun putSettings(s: Map<String, String>) {

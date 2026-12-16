@@ -8,10 +8,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Person
@@ -50,6 +53,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.ocder.shared.AgentDto
+import dev.ocder.shared.AgentKind
+import dev.ocder.shared.ApiKeyDto
+import dev.ocder.shared.NewAgent
 import dev.ocder.shared.AgentState
 import dev.ocder.shared.WorkspaceDto
 
@@ -57,6 +63,7 @@ enum class Tab(val label: String, val icon: ImageVector) {
     BOARD("Pano", Icons.Default.Home),
     AGENT("Hesap", Icons.Default.Person),
     REPOS("Depolar", Icons.Default.List),
+    AUTOMATION("Otomasyon", Icons.Default.DateRange),
     TERMINAL("Terminal", Icons.Default.Build),
     SETTINGS("Ayarlar", Icons.Default.Settings),
 }
@@ -108,6 +115,7 @@ fun OcderRoot(vm: OcderViewModel) {
                 Tab.BOARD -> BoardScreen(vm, st)
                 Tab.AGENT -> AgentScreen(vm, st, onNew = ::askNewAccount)
                 Tab.REPOS -> ReposScreen(vm, st)
+                Tab.AUTOMATION -> PlaybooksScreen(vm, st)
                 Tab.TERMINAL -> TerminalScreen(vm, st)
                 Tab.SETTINGS -> SettingsScreen(vm, st)
             }
@@ -118,7 +126,7 @@ fun OcderRoot(vm: OcderViewModel) {
         onContinue = { dontShow -> if (dontShow) vm.hideMultiWarning(); warn = false; newAccount = true },
         onCancel = { warn = false },
     )
-    if (newAccount) NewAccountDialog(st.workspaces, onCreate = { n, m, w -> vm.createAgent(n, m, w); newAccount = false }, onDismiss = { newAccount = false })
+    if (newAccount) NewAccountDialog(st.workspaces, st.keys, onCreate = { a -> vm.createAgent(a); newAccount = false }, onDismiss = { newAccount = false })
 }
 
 @Composable
@@ -180,28 +188,97 @@ private fun SecondAccountWarning(onContinue: (Boolean) -> Unit, onCancel: () -> 
 }
 
 @Composable
-private fun NewAccountDialog(workspaces: List<WorkspaceDto>, onCreate: (String, String, String?) -> Unit, onDismiss: () -> Unit) {
+private fun NewAccountDialog(workspaces: List<WorkspaceDto>, keys: List<ApiKeyDto>, onCreate: (NewAgent) -> Unit, onDismiss: () -> Unit) {
+    var kind by remember { mutableStateOf(AgentKind.OPENCODE) }
     var name by remember { mutableStateOf("") }
     var model by remember { mutableStateOf("") }
     var ws by remember { mutableStateOf<String?>(null) }
+    var picked by remember { mutableStateOf(listOf<String>()) }
+    var inPrice by remember { mutableStateOf("") }
+    var outPrice by remember { mutableStateOf("") }
+    var tokenLimit by remember { mutableStateOf("") }
+    var costLimit by remember { mutableStateOf("") }
+    val api = kind != AgentKind.OPENCODE
+    val kindKeys = keys.filter { it.provider == kind }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Yeni OpenCode hesabı") },
+        title = { Text("Yeni hesap") },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                KindPicker(kind) { kind = it; picked = emptyList() }
                 OutlinedTextField(name, { name = it.take(40) }, label = { Text("Ad") }, singleLine = true)
-                OutlinedTextField(model, { model = it.take(120) }, label = { Text("Model (ör. deepseek/deepseek-chat)") }, singleLine = true)
+                OutlinedTextField(model, { model = it.take(120) }, label = { Text(modelHint(kind)) }, singleLine = true)
                 WorkspacePicker(workspaces, ws) { ws = it }
+                if (api) {
+                    Text("Bağlı anahtarlar (sırayla denenir; sınıra takılan atlanır):", style = MaterialTheme.typography.labelMedium)
+                    if (kindKeys.isEmpty()) Text("Bu sağlayıcı için anahtar yok. Ayarlar > API anahtarları'ndan ekle.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    kindKeys.forEach { k ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(checked = k.id in picked, onCheckedChange = { on -> picked = if (on) picked + k.id else picked - k.id })
+                            Text("${k.label} ${k.hint}")
+                        }
+                    }
+                    Row {
+                        OutlinedTextField(inPrice, { inPrice = it.take(10) }, label = { Text("Girdi $/1M") }, singleLine = true, modifier = Modifier.weight(1f))
+                        Spacer(Modifier.width(6.dp))
+                        OutlinedTextField(outPrice, { outPrice = it.take(10) }, label = { Text("Çıktı $/1M") }, singleLine = true, modifier = Modifier.weight(1f))
+                    }
+                }
+                Row {
+                    OutlinedTextField(tokenLimit, { tokenLimit = it.filter(Char::isDigit).take(12) }, label = { Text("Günlük token") }, singleLine = true, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(6.dp))
+                    OutlinedTextField(costLimit, { costLimit = it.take(10) }, label = { Text("Günlük $") }, singleLine = true, modifier = Modifier.weight(1f))
+                }
                 Text(
-                    "Her hesap ayrı bir OpenCode örneğidir. API anahtarını Ocder'a yazmazsın: oluşturduktan sonra " +
+                    if (api) "Anahtarlar daemon'da şifreli durur; panel yalnızca son 4 haneyi görür. Boş sınır = sınırsız."
+                    else "Her hesap ayrı bir OpenCode örneğidir. API anahtarını Ocder'a yazmazsın: oluşturduktan sonra " +
                         "\"Termux'ta giriş yap\" ile anahtar doğrudan OpenCode'a girilir.",
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
         },
-        confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onCreate(name, model, ws) }) { Text("Oluştur") } },
+        confirmButton = {
+            TextButton(enabled = name.isNotBlank() && (!api || (model.isNotBlank() && picked.isNotEmpty())), onClick = {
+                onCreate(NewAgent(
+                    name, model, ws, kind, picked,
+                    inputPricePerM = inPrice.replace(',', '.').toDoubleOrNull() ?: 0.0,
+                    outputPricePerM = outPrice.replace(',', '.').toDoubleOrNull() ?: 0.0,
+                    dailyTokenLimit = tokenLimit.toLongOrNull() ?: 0,
+                    dailyCostLimit = costLimit.replace(',', '.').toDoubleOrNull() ?: 0.0,
+                ))
+            }) { Text("Oluştur") }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } },
     )
+}
+
+fun kindLabel(k: AgentKind) = when (k) {
+    AgentKind.OPENCODE -> "OpenCode"
+    AgentKind.GEMINI -> "Gemini"
+    AgentKind.OPENAI -> "ChatGPT (OpenAI API)"
+    AgentKind.ANTHROPIC -> "Claude API"
+    AgentKind.CLAUDE_CODE -> "Claude Code"
+}
+
+private fun modelHint(k: AgentKind) = when (k) {
+    AgentKind.OPENCODE -> "Model (ör. deepseek/deepseek-chat)"
+    AgentKind.GEMINI -> "Model (ör. gemini-3-pro)"
+    AgentKind.OPENAI -> "Model (ör. gpt-5)"
+    AgentKind.ANTHROPIC -> "Model (ör. claude-opus-5-5)"
+    AgentKind.CLAUDE_CODE -> "Model"
+}
+
+@Composable
+fun KindPicker(selected: AgentKind, apiOnly: Boolean = false, onPick: (AgentKind) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { open = true }) { Text("Sağlayıcı: ${kindLabel(selected)}"); Icon(Icons.Default.ArrowDropDown, null) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            listOf(AgentKind.OPENCODE, AgentKind.GEMINI, AgentKind.OPENAI, AgentKind.ANTHROPIC).filter { !apiOnly || it != AgentKind.OPENCODE }.forEach { k ->
+                DropdownMenuItem(text = { Text(kindLabel(k)) }, onClick = { open = false; onPick(k) })
+            }
+        }
+    }
 }
 
 @Composable

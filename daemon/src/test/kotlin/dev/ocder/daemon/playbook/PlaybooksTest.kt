@@ -1,5 +1,8 @@
 package dev.ocder.daemon.playbook
 
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.Job
 import dev.ocder.daemon.Db
 import dev.ocder.daemon.EventBus
 import dev.ocder.daemon.OcderPaths
@@ -59,7 +62,11 @@ class PlaybooksTest {
     private val wsId by lazy { runBlocking { ws.create(NewWorkspace("proje", WorkspaceType.LOCAL, repo.path)).id } }
 
     init { board.start() }
-    @AfterTest fun tearDown() { scope.cancel(); db.close() }
+    // Arka plan döngüleri bitmeden veritabanı kapatılırsa sızan hata sonraki testi (runTest) düşürür.
+    @AfterTest fun tearDown() {
+        runBlocking { withTimeoutOrNull(10_000) { scope.coroutineContext[Job]!!.cancelAndJoin() } }
+        db.close()
+    }
 
     private fun at(s: String) = LocalDateTime.parse(s).atZone(zone).toInstant().toEpochMilli()
 

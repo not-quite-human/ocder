@@ -16,6 +16,14 @@ Ayrıntılı plan: [YOL_HARITASI.md](YOL_HARITASI.md) · Tasarım: [docs/superpo
 - **GitHub:** birden çok hesap, tüm depolar tek listede, klonlama, derleme durumları. Siteye sadece giriş kodunu girmek için gidilir.
 - **Terminal:** hesabın çalışma alanında komut çalıştırma; etkileşimli iş için Termux oturumu.
 
+## Faz 2: API sağlayıcıları ve otomasyon
+- **API hesapları:** OpenCode hesaplarının yanında Gemini, ChatGPT (OpenAI API anahtarı) ve Claude API hesapları açılabilir.
+  Her hesaba birden çok anahtar bağlanır; anahtarlar Ayarlar > *API anahtarları*'ndan eklenir, şifreli saklanır ve panele bir daha gösterilmez.
+- **Hız sınırı:** her anahtarın dakikalık istek/token kotası vardır; 429 gelince sıradaki anahtara, hepsi doluysa yönlendirmedeki sonraki hesaba geçilir. Görev kaybolmaz.
+- **Yönlendirme tablosu:** planlama, zor iş, rutin, test düzeltme, belge, inceleme gibi rollere sıralı hesap listesi atanır; ilk uygun hesap seçilir.
+- **Bütçe ve önbellek:** hesap ve anahtar başına günlük token/maliyet sınırı; salt okunur sorular için 24 saatlik yanıt önbelleği. Kullanım Ayarlar'da 14 günlük grafikle görünür.
+- **Playbook'lar (Otomasyon sekmesi):** sıralı istemler; cron, belirli saat, "X bitince" tetikleyicileri; koşullar, hata durumunda yeniden dene/atla/dur; `{{tarih}}`, `{{çalışma_alanı}}` gibi değişkenler. Çalıştırma geçmişi ve elle başlat/durdur.
+
 ## Kurulum
 1. Termux'u **F-Droid**'den kur (Play Store sürümü çalışmaz).
 2. Ocder'ı Releases'ten kur, aç; sihirbaz şunları yaptırır:
@@ -27,7 +35,7 @@ Ayrıntılı plan: [YOL_HARITASI.md](YOL_HARITASI.md) · Tasarım: [docs/superpo
    Kurulum bu yüzden `glibc-runner` (grun) paketini kurar, `opencode-linux-arm64` paketinin sabit sürümünü npm'den indirip **SHA-512** ile doğrular
    ve `~/.ocder/bin/opencode` sarmalayıcısını yazar (LD_PRELOAD temizlenir, grun ile başlatılır). Daemon bu sarmalayıcıyı otomatik kullanır.
    Çalışmazsa bir topluluk uyarlamasını kurup Ayarlar > *OpenCode komutu* alanına yolunu yazabilirsin.
-4. Hesap oluştur → **Termux'ta giriş yap**: API anahtarı doğrudan OpenCode'a girilir, Ocder'dan hiç geçmez.
+4. Hesap oluştur → **Termux'ta giriş yap**: OpenCode hesaplarında API anahtarı doğrudan OpenCode'a girilir, Ocder'dan hiç geçmez. Gemini/ChatGPT/Claude API hesaplarında anahtar Ayarlar'dan eklenir.
 5. İndirilenler'deki bir proje için Termux'ta bir kez `termux-setup-storage`, sonra Depolar > *Yerel klasör*: `~/storage/downloads/<proje>`.
 
 ## Güvenlik modeli

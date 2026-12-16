@@ -2,7 +2,7 @@
 
 > Bu dosya Ocder'da yapılacak **her şeyin** tek kaynağıdır: fazlar, özellikler, görevler, kabul ölçütleri ve sıralama. Tasarımın gerekçeleri [docs/superpowers/specs/2026-12-16-ocder-design.md](docs/superpowers/specs/2026-12-16-ocder-design.md) içindedir. Bir madde bittiğinde kutusu işaretlenir (`- [x]`).
 >
-> Son güncelleme: 2026-12-16 · Durum: Faz 1 başlamak üzere
+> Son güncelleme: 2026-12-16 · Durum: Faz 2 tamamlandı, Faz 3 sırada
 
 ---
 
@@ -353,7 +353,7 @@ Not: Birden çok hesabı sadece ücretsiz kotayı aşmak için açmak bazı sağ
 - [x] **2.17 Değişkenler.** `{{önceki.özet}}`, `{{adım.N.sonuç}}`, `{{görev.dal}}`, `{{tarih}}`, `{{çalışma_alanı}}`.
 - [x] **2.18 Hata politikası.** Dur / atla / N kez tekrar dene.
 - [x] **2.19 Zamanlayıcı.** Daemon içinde; adımlar görev olarak kuyruğa girer, bütün kuyruk kuralları (izin, sınır, bütçe) geçerli. Telefon uykudayken kaçan tetikler uyanınca bir kez çalışır (yapılandırılabilir).
-- [ ] **2.20 Panel.** Playbook listesi, düzenleyici (adım ekle/sırala/sürükle), zamanlama, çalıştırma geçmişi, elle başlat/durdur.
+- [x] **2.20 Panel.** Playbook listesi, düzenleyici (adım ekle/sırala/sürükle), zamanlama, çalıştırma geçmişi, elle başlat/durdur.
 
 Örnek:
 ```
