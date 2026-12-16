@@ -113,6 +113,7 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
                     val c = conn()
                     _state.update { it.copy(conn = c) }
                     if (c != Conn.OFFLINE) return@launch
+                    autoStart()
                     delay(3_000); continue
                 }
                 refreshAll()
@@ -141,6 +142,22 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
                 _state.update { it.copy(conn = Conn.OFFLINE) }
                 delay(3_000)
             }
+        }
+    }
+
+    private var lastAutoStart = 0L
+
+    /** Eşleşme var ama daemon yanıt vermiyor: kullanıcıya komut yazdırmadan Termux'ta yeniden başlat (dakikada en çok bir kez). */
+    private suspend fun autoStart() {
+        val now = System.currentTimeMillis()
+        if (_state.value.busy != null || now - lastAutoStart < 60_000) return
+        lastAutoStart = now
+        _state.update { it.copy(busy = "Daemon başlatılıyor…") }
+        try {
+            val r = installer.start()
+            if (!r.ok) _state.update { it.copy(log = (r.error ?: (r.stdout + "\n" + r.stderr)).trim().takeLast(4_000)) }
+        } finally {
+            _state.update { it.copy(busy = null) }
         }
     }
 

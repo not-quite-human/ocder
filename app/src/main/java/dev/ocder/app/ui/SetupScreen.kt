@@ -65,7 +65,7 @@ fun SetupScreen(vm: OcderViewModel, st: UiState, modifier: Modifier = Modifier) 
                 Text(if (st.conn == Conn.OFFLINE) "Daemon'u başlat" else "Zaten kurulu: başlat ve eşleştir")
             }
             if (st.conn == Conn.OFFLINE) {
-                Text("Eşleşme var ama daemon çalışmıyor (Termux kapanmış olabilir). 'Daemon'u başlat'a bas; başlamazsa sebebi aşağıdaki kayıtta yazar.", color = MaterialTheme.colorScheme.error)
+                Text("Daemon çalışmıyor; Ocder onu kendisi yeniden başlatmayı deniyor. Olmazsa sebebi aşağıdaki kayıtta yazar.", color = MaterialTheme.colorScheme.error)
                 OutlinedButton(onClick = { vm.unpair() }) { Text("Eşleşmeyi sil") }
             }
         }
