@@ -33,8 +33,18 @@ private fun serve(paths: OcderPaths, port: Int) {
 }
 
 private suspend fun doctor() {
+    // java, git ve gh zorunlu; opencode kullanıcı tarafından ayrıca kurulur (README adım 3), yokluğu sadece uyarıdır.
+    var ok = true
     for (cmd in listOf(listOf("java", "-version"), listOf("git", "--version"), listOf("gh", "--version"), listOf("opencode", "--version"))) {
         val r = Proc.run(cmd)
-        println("${cmd.first()}: " + if (r.ok) r.output.lineSequence().firstOrNull() else "BULUNAMADI (${r.output.take(120)})")
+        val optional = cmd.first() == "opencode"
+        if (!r.ok && !optional) ok = false
+        val status = when {
+            r.ok -> r.output.lineSequence().firstOrNull()
+            optional -> "BULUNAMADI (henüz kurulmamış olabilir: README adım 3, sonra Ayarlar > OpenCode komutu)"
+            else -> "BULUNAMADI (${r.output.take(120)})"
+        }
+        println("${cmd.first()}: $status")
     }
+    if (!ok) exitProcess(1)
 }
