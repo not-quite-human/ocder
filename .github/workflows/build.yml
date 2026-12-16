@@ -32,7 +32,7 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk out/Ocder-1.0.${{ github.run_number }}-debug.apk
 
       - name: Release yayınla
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: Ocder 1.0.${{ github.run_number }}
