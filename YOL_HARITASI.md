@@ -323,11 +323,11 @@ Amaç: Gemini, ChatGPT ve Claude API ajanları eklenir; hangi modelin nerede kul
 
 ### 9.1 Sağlayıcılar
 
-- [ ] **2.1 Sağlayıcı arayüzü.** `Provider { suspend fun complete(req): Result; suspend fun runAgentTask(task, workspace): TaskResult }`. Araç kullanımı olan sağlayıcılar (Gemini/OpenAI/Anthropic) için daemon kendi araç seti sunar (dosya oku/yaz, komut çalıştır, ara) ve her araç çağrısını 1.20 izin politikasından geçirir.
-- [ ] **2.2 Gemini.** API anahtarıyla; sınırsız sayıda profil; model seçimi.
-- [ ] **2.3 OpenAI (ChatGPT).** OpenAI API anahtarıyla (ChatGPT aboneliği API vermez; ayrı faturalanır).
-- [ ] **2.4 Anthropic (Claude API).** API anahtarıyla; prompt önbellekleme için sabit talimatlar başta.
-- [ ] **2.5 Anahtar saklama.** `~/.ocder/secrets/` (700), dosyalar 600, AES-GCM ile şifreli (ana anahtar ilk kurulumda üretilir, ayrı dosyada 600). Panel anahtarı bir kez gönderir, geri okunamaz; panelde son 4 hane görünür. Anahtarı almak için sağlayıcının sitesine gidilir (ilke 3), gerisi uygulamadan.
+- [x] **2.1 Sağlayıcı arayüzü.** `Provider { suspend fun complete(req): Result; suspend fun runAgentTask(task, workspace): TaskResult }`. Araç kullanımı olan sağlayıcılar (Gemini/OpenAI/Anthropic) için daemon kendi araç seti sunar (dosya oku/yaz, komut çalıştır, ara) ve her araç çağrısını 1.20 izin politikasından geçirir.
+- [x] **2.2 Gemini.** API anahtarıyla; sınırsız sayıda profil; model seçimi.
+- [x] **2.3 OpenAI (ChatGPT).** OpenAI API anahtarıyla (ChatGPT aboneliği API vermez; ayrı faturalanır).
+- [x] **2.4 Anthropic (Claude API).** API anahtarıyla; prompt önbellekleme için sabit talimatlar başta.
+- [x] **2.5 Anahtar saklama.** `~/.ocder/secrets/` (700), dosyalar 600, AES-GCM ile şifreli (ana anahtar ilk kurulumda üretilir, ayrı dosyada 600). Panel anahtarı bir kez gönderir, geri okunamaz; panelde son 4 hane görünür. Anahtarı almak için sağlayıcının sitesine gidilir (ilke 3), gerisi uygulamadan.
 
 ### 9.2 Yönlendirme tablosu
 

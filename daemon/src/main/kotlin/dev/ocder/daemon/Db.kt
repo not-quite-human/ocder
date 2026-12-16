@@ -109,6 +109,8 @@ class Db(file: File) : Closeable {
                 "CREATE TABLE IF NOT EXISTS settings (k VARCHAR(200) PRIMARY KEY, v CLOB NOT NULL)",
                 "CREATE TABLE IF NOT EXISTS events (seq BIGINT AUTO_INCREMENT PRIMARY KEY, ts BIGINT NOT NULL, type VARCHAR(100) NOT NULL, payload CLOB NOT NULL)",
             ),
+            // Faz 2: sağlayıcı anahtarları (yalnızca üst veri; değerler secrets/ altında şifreli).
+            listOf(entity("api_keys")),
         )
     }
 }

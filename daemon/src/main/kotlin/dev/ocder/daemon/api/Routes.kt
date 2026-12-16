@@ -15,6 +15,9 @@ import dev.ocder.shared.NewGoal
 import dev.ocder.shared.NewRepo
 import dev.ocder.shared.NewWorkspace
 import dev.ocder.shared.AgentPatch
+import dev.ocder.shared.AgentKind
+import dev.ocder.shared.ApiKeyPatch
+import dev.ocder.shared.NewApiKey
 import dev.ocder.shared.AgentState
 import dev.ocder.shared.OcderJson
 import dev.ocder.shared.PlanDto
@@ -91,6 +94,7 @@ fun Application.ocderModule(d: Daemon) {
             }
         }
         agents(d)
+        keys(d)
         workspaces(d)
         github(d)
         board(d)
@@ -126,19 +130,40 @@ private fun Route.agents(d: Daemon) = route("/agents") {
         val id = call.id(); val req = call.receive<ChatRequest>()
         require(req.text.isNotBlank()) { "mesaj boş" }
         d.events.emit("chat.user", "agentId" to id, "text" to req.text.take(20_000))
-        val r = d.opencode.chat(id, req.text, req.newSession)
+        val agent = d.opencode.agents.get(id) ?: throw NoSuchElementException("ajan yok")
+        val r = if (agent.kind == AgentKind.OPENCODE) d.opencode.chat(id, req.text, req.newSession)
+        else d.api.chat(id, d.workspaces.root(agent.workspaceId)?.takeIf { it.isDirectory } ?: File(System.getProperty("user.home")), req.text, req.newSession)
         d.events.emit("chat.agent", "agentId" to id, "text" to r.text.take(50_000), "error" to r.error)
         call.respond(ExecResult(if (r.error == null) 0 else 1, r.error?.let { "${r.text}\n[$it]".trim() } ?: r.text))
     }
-    post("/{id}/abort") { d.opencode.abortChat(call.id()); call.respond(HttpStatusCode.NoContent) }
+    post("/{id}/abort") {
+        val id = call.id()
+        if (d.opencode.agents.get(id)?.kind == AgentKind.OPENCODE) d.opencode.abortChat(id) else d.api.abortChat(id)
+        call.respond(HttpStatusCode.NoContent)
+    }
     post("/{id}/exec") {
         // Kullanıcının kendi yazdığı komut: hesabın ortamında ve çalışma alanında çalışır.
         val id = call.id(); val req = call.receive<ExecRequest>()
         val agent = d.opencode.agents.get(id) ?: throw NoSuchElementException("ajan yok")
         require(req.command.isNotBlank() && req.command.length <= 10_000) { "komut boş ya da çok uzun" }
         val cwd = d.workspaces.root(agent.workspaceId)?.takeIf { it.isDirectory } ?: File(System.getProperty("user.home"))
-        val r = Proc.run(listOf("bash", "-lc", req.command), cwd = cwd, env = d.opencode.env(id), timeout = 10.minutes)
+        val env = if (agent.kind == AgentKind.OPENCODE) d.opencode.env(id) else emptyMap()
+        val r = Proc.run(listOf("bash", "-lc", req.command), cwd = cwd, env = env, timeout = 10.minutes)
         call.respond(ExecResult(r.exit, mask(r.output.takeLast(200_000)) + if (r.timedOut) "\n[zaman aşımı]" else ""))
+    }
+}
+
+/** 2.5 API anahtarları: değer yalnızca POST ile bir kez gelir; hiçbir yanıt onu içermez. */
+private fun Route.keys(d: Daemon) = route("/keys") {
+    get { call.respond(d.keys.list()) }
+    post { call.respond(HttpStatusCode.Created, d.keys.add(call.receive<NewApiKey>())) }
+    patch("/{id}") { call.respond(d.keys.update(call.id(), call.receive<ApiKeyPatch>())) }
+    delete("/{id}") {
+        val id = call.id()
+        val users = d.opencode.list().filter { id in it.keyIds }
+        check(users.isEmpty()) { "anahtar şu ajanlarda kullanılıyor: ${users.joinToString { it.name }}" }
+        d.keys.delete(id)
+        call.respond(HttpStatusCode.NoContent)
     }
 }
 

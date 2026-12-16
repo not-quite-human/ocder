@@ -26,6 +26,8 @@ data class AgentDto(
     val workspaceId: String? = null,
     val state: AgentState = AgentState.STOPPED,
     val lastError: String? = null,
+    /** API sağlayıcılı ajanlarda (Gemini/OpenAI/Anthropic) bağlı anahtarlar, sırayla denenir. */
+    val keyIds: List<String> = emptyList(),
 )
 
 @Serializable
@@ -33,6 +35,8 @@ data class NewAgent(
     val name: String,
     val model: String = "",
     val workspaceId: String? = null,
+    val kind: AgentKind = AgentKind.OPENCODE,
+    val keyIds: List<String> = emptyList(),
 )
 
 @Serializable
@@ -40,7 +44,34 @@ data class AgentPatch(
     val name: String? = null,
     val model: String? = null,
     val workspaceId: String? = null,
+    val keyIds: List<String>? = null,
 )
+
+/** 2.5 Sağlayıcı API anahtarı: değer daemon'da şifreli durur, panele yalnızca ipucu (son 4 hane) gelir. */
+@Serializable
+data class ApiKeyDto(
+    val id: String,
+    val provider: AgentKind,
+    val label: String,
+    val hint: String,
+    /** Dakikada istek ve token sınırı (token bucket). */
+    val requestsPerMin: Int = 60,
+    val tokensPerMin: Int = 1_000_000,
+    val createdAt: Long = 0,
+)
+
+@Serializable
+data class NewApiKey(
+    val provider: AgentKind,
+    val label: String,
+    /** Anahtarın kendisi: yalnızca bir kez gönderilir, hiçbir uç nokta geri döndürmez. */
+    val value: String,
+    val requestsPerMin: Int = 60,
+    val tokensPerMin: Int = 1_000_000,
+)
+
+@Serializable
+data class ApiKeyPatch(val label: String? = null, val requestsPerMin: Int? = null, val tokensPerMin: Int? = null)
 
 @Serializable enum class WorkspaceType { LOCAL, GITHUB }
 

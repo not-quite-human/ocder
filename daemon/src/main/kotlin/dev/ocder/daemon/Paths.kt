@@ -15,9 +15,11 @@ class OcderPaths(val root: File) {
     val repos = File(root, "repos")
     val worktrees = File(root, "worktrees")
     val logs = File(root, "logs")
+    /** 2.5 Sağlayıcı anahtarları (AES-GCM ile şifreli). */
+    val secrets = File(root, "secrets")
 
     fun ensure(): OcderPaths {
-        listOf(root, accounts, github, repos, worktrees, logs).forEach { secureDir(it) }
+        listOf(root, accounts, github, repos, worktrees, logs, secrets).forEach { secureDir(it) }
         return this
     }
 
