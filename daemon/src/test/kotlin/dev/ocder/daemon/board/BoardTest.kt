@@ -172,4 +172,21 @@ class BoardTest {
         b2.recover()
         assertEquals(TaskState.QUEUED, b2.tasks.all().single().state)
     }
+
+    @Test fun rateLimitedAgentFallsBackToNextOptionWithoutLosingTask() = runBlocking {
+        val router = dev.ocder.daemon.routing.Router(db, events, { it in setOf("a1", "a2") })
+        router.update("routine", dev.ocder.shared.RolePatch(agentIds = listOf("a1", "a2")))
+        rt.default = { c ->
+            if (c.agentId == "a1") throw dev.ocder.daemon.provider.AllKeysLimitedException(600_000, "sınır")
+            write(c, "x.txt", "x"); "ok\nOCDER-STATUS: DONE"
+        }
+        val b = Board(db, events, ws, rt, Planner(rt), scope, BoardConfig(tickMs = 50, maxAttempts = 1), router = router)
+        b.start()
+        val gid = setup(b, listOf(TaskDraft("t1", "Bir", "1")), members = listOf("a1"))
+        waitFor(b, "bitiş") { b.goals.get(gid)?.state == GoalState.DONE }
+        val t = b.tasks.all().single()
+        assertEquals(TaskState.MERGED, t.state)
+        assertEquals(0, t.attempts)
+        assertEquals(listOf("a1", "a2"), rt.calls.map { it.agentId }.distinct())
+    }
 }

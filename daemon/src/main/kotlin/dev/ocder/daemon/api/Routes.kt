@@ -18,6 +18,8 @@ import dev.ocder.shared.AgentPatch
 import dev.ocder.shared.AgentKind
 import dev.ocder.shared.ApiKeyPatch
 import dev.ocder.shared.NewApiKey
+import dev.ocder.shared.NewRole
+import dev.ocder.shared.RolePatch
 import dev.ocder.shared.AgentState
 import dev.ocder.shared.OcderJson
 import dev.ocder.shared.PlanDto
@@ -95,6 +97,12 @@ fun Application.ocderModule(d: Daemon) {
         }
         agents(d)
         keys(d)
+        route("/roles") {
+            get { call.respond(d.router.list()) }
+            post { call.respond(HttpStatusCode.Created, d.router.create(call.receive<NewRole>())) }
+            patch("/{id}") { call.respond(d.router.update(call.id(), call.receive<RolePatch>())) }
+            delete("/{id}") { d.router.delete(call.id()); call.respond(HttpStatusCode.NoContent) }
+        }
         workspaces(d)
         github(d)
         board(d)
@@ -123,7 +131,7 @@ private fun Route.agents(d: Daemon) = route("/agents") {
     get { call.respond(d.opencode.list()) }
     post { call.respond(HttpStatusCode.Created, d.opencode.create(call.receive<NewAgent>())) }
     patch("/{id}") { call.respond(d.opencode.update(call.id(), call.receive<AgentPatch>())) }
-    delete("/{id}") { d.opencode.delete(call.id()); call.respond(HttpStatusCode.NoContent) }
+    delete("/{id}") { val id = call.id(); d.opencode.delete(id); d.router.forgetAgent(id); call.respond(HttpStatusCode.NoContent) }
     post("/{id}/start") { d.opencode.start(call.id()); call.respond(HttpStatusCode.NoContent) }
     post("/{id}/stop") { d.opencode.stop(call.id()); call.respond(HttpStatusCode.NoContent) }
     post("/{id}/chat") {

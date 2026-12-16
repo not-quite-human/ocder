@@ -331,14 +331,14 @@ Amaç: Gemini, ChatGPT ve Claude API ajanları eklenir; hangi modelin nerede kul
 
 ### 9.2 Yönlendirme tablosu
 
-- [ ] **2.6 Roller ve görev türleri.** Varsayılan roller: Planlama, Zor iş, Rutin kodlama, Test düzeltme, Doküman/özet, İnceleme. Kullanıcı yeni rol ekleyebilir.
-- [ ] **2.7 Tablo.** Her rol için sıralı sağlayıcı/model/ajan listesi; panelde sürükle-bırak. Görev bir role düşünce listedeki ilk **müsait** seçenek (sınırda değil, bütçesi var, ajan boşta) kullanılır.
-- [ ] **2.8 Geçersiz kılma.** Görev ya da playbook adımı tabloyu tek seferlik geçersiz kılabilir.
+- [x] **2.6 Roller ve görev türleri.** Varsayılan roller: Planlama, Zor iş, Rutin kodlama, Test düzeltme, Doküman/özet, İnceleme. Kullanıcı yeni rol ekleyebilir.
+- [x] **2.7 Tablo.** Her rol için sıralı sağlayıcı/model/ajan listesi; panelde sürükle-bırak. Görev bir role düşünce listedeki ilk **müsait** seçenek (sınırda değil, bütçesi var, ajan boşta) kullanılır.
+- [x] **2.8 Geçersiz kılma.** Görev ya da playbook adımı tabloyu tek seferlik geçersiz kılabilir.
 
 ### 9.3 Sınırlara takılmamak
 
-- [ ] **2.9 Hız sınırı sayacı.** Anahtar başına istek/dk ve token/dk için token bucket; sağlayıcı yanıt başlıklarından güncellenir.
-- [ ] **2.10 429 / kota.** Üstel geri çekilme; tablodaki sıradaki seçeneğe otomatik geçiş; görev kaybolmaz.
+- [x] **2.9 Hız sınırı sayacı.** Anahtar başına istek/dk ve token/dk için token bucket; sağlayıcı yanıt başlıklarından güncellenir.
+- [x] **2.10 429 / kota.** Üstel geri çekilme; tablodaki sıradaki seçeneğe otomatik geçiş; görev kaybolmaz.
 - [ ] **2.11 Yanıt önbelleği.** (model, sistem prompt'u, girdi) özeti → yanıt; planlama ve özet işleri için; kod yazan oturumlar önbelleğe alınmaz; süre ve boyut sınırlı.
 - [ ] **2.12 Bütçe.** Sağlayıcı/anahtar başına günlük token ve maliyet sınırı; dolunca o seçenek "müsait değil" olur, hiçbir seçenek kalmazsa kuyruk durur ve bildirim gider. Panelde günlük kullanım grafiği.
 - [ ] **2.13 Bağlam disiplini.** Büyük modellere tam repo yerine özet + diff; özetler daemon tarafından deterministik üretilir (dosya ağacı, diff istatistiği, son hatalar).

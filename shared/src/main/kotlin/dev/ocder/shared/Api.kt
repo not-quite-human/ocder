@@ -194,6 +194,10 @@ data class TaskDto(
     val attempts: Int = 0,
     val lastStatus: String? = null,
     val updatedAt: Long = 0,
+    /** 2.6 Yönlendirme rolü; boşsa türünden çıkarılır (code → routine, test → test_fix, …). */
+    val role: String? = null,
+    /** 2.8 Tek seferlik geçersiz kılma: tablo yerine bu ajan kullanılır. */
+    val preferAgentId: String? = null,
 )
 
 /** Planlayıcının ürettiği ve kullanıcının onayladığı görev taslağı. */
@@ -205,6 +209,8 @@ data class TaskDraft(
     val type: String = "code",
     val deps: List<String> = emptyList(),
     val files: List<String> = emptyList(),
+    val role: String? = null,
+    val preferAgentId: String? = null,
 )
 
 @Serializable
@@ -252,3 +258,21 @@ data class HealthDto(
 
 @Serializable
 data class ErrorDto(val error: String)
+
+/**
+ * 2.6-2.7 Yönlendirme tablosu satırı: bir rol ve sıralı ajan listesi. Görev bu role düşünce
+ * listedeki ilk müsait ajan (boşta, sınırda değil, bütçesi var) kullanılır.
+ */
+@Serializable
+data class RoleDto(
+    val id: String,
+    val name: String,
+    val agentIds: List<String> = emptyList(),
+    val builtIn: Boolean = false,
+)
+
+@Serializable
+data class RolePatch(val name: String? = null, val agentIds: List<String>? = null)
+
+@Serializable
+data class NewRole(val id: String, val name: String, val agentIds: List<String> = emptyList())

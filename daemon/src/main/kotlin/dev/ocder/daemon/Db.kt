@@ -111,6 +111,8 @@ class Db(file: File) : Closeable {
             ),
             // Faz 2: sağlayıcı anahtarları (yalnızca üst veri; değerler secrets/ altında şifreli).
             listOf(entity("api_keys")),
+            // Faz 2: yönlendirme tablosu.
+            listOf(entity("roles")),
         )
     }
 }
