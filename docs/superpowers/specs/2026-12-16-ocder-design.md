@@ -1,22 +1,23 @@
 # Ocder tasarımı (v2): ince Android paneli + Termux'ta tek orkestratör
 
-Tarih: 2026-12-16 · Durum: onay bekliyor · Önceki sürüm: v1 (2026-12-15, uygulama içi orkestrasyon)
+Tarih: 2026-12-16 · Durum: onaylandı (2026-12-16) · Önceki sürüm: v1 (2026-12-15, uygulama içi orkestrasyon)
 
 ## 1. Amaç ve neden
 
 Ocder, birden çok yapay zekâ ajanını (OpenCode hesapları, Gemini, ChatGPT, Claude) tek yerden yöneten bir sistemdir. Kullanıcı telefondaki tek bir uygulamadan her şeyi görür ve yönetir; en tepede bir baş yönetici Claude görev dağıtır.
 
-Üç temel ilke:
+Dört temel ilke:
 
 1. **Kararları kod verir, yapay zekâ değil.** Kim hangi işi alacak, ne zaman tekrar denenecek, hangi prompt ne zaman gidecek, PR ne zaman birleşecek: hepsi deterministik otomasyon. Modeller sadece asıl işi (kod yazma, analiz, planlama) yapar. Token israfını asıl bu önler.
 2. **Ajanlar birbiriyle sohbet etmez.** Hepsi ortak bir görev kuyruğuna yapılandırılmış görev alır ve sonuç yazar.
-3. **Tek beyin, ince kumanda.** Bütün mantık Termux'ta çalışan tek bir `ocder-daemon`'dadır. Android uygulaması sadece paneldir. Claude da sisteme bu tek noktadan bağlanır.
+3. **Dışarıya sadece giriş için.** Kullanıcı tarayıcıya ya da başka bir siteye yalnızca bir hesaba giriş yapmak için gider (GitHub, OpenCode, sağlayıcı anahtarı alma). Girişten sonra depolar, PR'lar, CI, release'ler, ajanlar, anahtarlar ve ayarlar dahil her şey Ocder'ın içinden yapılır.
+4. **Tek beyin, ince kumanda.** Bütün mantık Termux'ta çalışan tek bir `ocder-daemon`'dadır. Android uygulaması sadece paneldir. Claude da sisteme bu tek noktadan bağlanır.
 
 ## 2. Fazlar
 
 | Faz | Kapsam | Çıktı |
 |-----|--------|-------|
-| **1. Temel** | `ocder-daemon` (Termux), SQLite görev kuyruğu, çoklu OpenCode hesabı (`opencode serve`), çalışma alanı ataması (yerel klasör / GitHub reposu), görev başına git dalı, izin kuralları, Android paneli, telefondaki Claude uygulamalarına devretme (§12.1), CI ile debug APK release | Telefonda birden çok OpenCode hesabı bir projede kuyruktan iş alıp çalışır |
+| **1. Temel** | `ocder-daemon` (Termux), SQLite görev kuyruğu, çoklu OpenCode hesabı (`opencode serve`), çoklu GitHub hesabı ve tek yerden depo yönetimi (§5.6), çalışma alanı ataması (yerel klasör / GitHub reposu), görev başına git dalı, izin kuralları, Android paneli, telefondaki Claude uygulamalarına devretme (§12.1), CI ile debug APK release | Telefonda birden çok OpenCode hesabı bir projede kuyruktan iş alıp çalışır |
 | **2. Sağlayıcılar ve otomasyon** | Gemini, ChatGPT (OpenAI API), Claude API sağlayıcıları; yönlendirme tablosu (hangi model hangi rolde); anahtar başına hız sınırı ve otomatik geçiş; yanıt önbelleği; **playbook'lar** (sıralı, zamanlanmış, koşullu prompt kuyrukları) | Kullanıcı "şu saatte şunu, o bitince bunu" diye önceden kurar, sistem kendi yürütür |
 | **3. Yönetici ve GitHub** | Baş yönetici Claude (daemon'un MCP sunucusu üzerinden bağlanır), Claude Code kontrolü, PR akışı (görev başına küçük PR, CI, auto-merge, merge queue, çakışmada yeniden kuyruk) | Claude hedefi böler, işçilere dağıtır, zor işleri kendi yapar; PR'lar insansız birleşir |
 
@@ -124,6 +125,25 @@ Her ajana (ya da her hedefe/playbook'a) bir çalışma alanı atanır:
 
 Her görev, çalışma alanının içinde kendi git worktree'sinde ve `ocder/<görev-id>` dalında çalışır. Ajanın dosya izinleri o worktree ile sınırlıdır.
 
+### 5.6 Çoklu GitHub hesabı ve depo yönetimi
+
+- **Bağlama:** her GitHub hesabı Termux'ta kendi yalıtılmış `gh` yapılandırmasıyla tutulur (`GH_CONFIG_DIR=~/.ocder/github/<id>/`). Giriş GitHub cihaz akışıyla yapılır: daemon `gh auth login --web` başlatır, tek seferlik kodu panele iletir; panel kodu gösterir ve "Tarayıcıda aç" der. Kullanıcı tarayıcıda sadece kodu girip onaylar, sonra Ocder'a döner. Token Termux'ta `gh`'nin kendi deposunda kalır, panele hiç gelmez.
+- **Tek yerden depolar:** panelin **Depolar** sekmesi bağlı tüm hesapların depolarını tek listede gösterir (hesap etiketiyle, filtre ve arama). Her depo için: klonla / güncelle, çalışma alanı olarak ata, dalları gör, son commit'ler, Actions çalışmaları ve logları, release'ler. Faz 3'te PR'lar, inceleme ve birleştirme de buradan.
+- **Hangi hesap hangi depoda:** her çalışma alanı bir GitHub hesabına bağlanır; git işlemleri o hesabın kimliğiyle yapılır (worktree başına `GH_CONFIG_DIR` ve `credential.helper` ayarı). Böylece farklı hesapların depoları karışmaz.
+- **Yeni depo:** panelden seçilen hesapta yeni (varsayılan özel) depo oluşturulabilir.
+
+### 5.7 "Dışarıya sadece giriş için" ilkesinin karşılıkları
+
+| İş | Nerede |
+|----|--------|
+| GitHub girişi | Tarayıcı (sadece cihaz kodu girişi) |
+| OpenCode girişi / anahtar | Termux'ta `opencode auth login` (panelden tek tuşla açılır) |
+| Gemini / OpenAI / Anthropic anahtarını almak | Sağlayıcının sitesi (sadece anahtar üretmek için); anahtar panele yapıştırılır |
+| Depo listesi, klonlama, dal, commit geçmişi, Actions logları, release indirme | Ocder |
+| PR açma, inceleme, birleştirme, merge queue durumu | Ocder (Faz 3) |
+| Ajan, playbook, yönlendirme, bütçe, izin ayarları | Ocder |
+| Kendi APK güncellemesi | Ocder (Release'den indirip kurulumu başlatır) |
+
 ## 6. Görev kuyruğu ve durum makinesi
 
 Tablolar: `goals`, `tasks`, `task_events`, `agents`, `workspaces`, `routes`, `playbooks`, `playbook_steps`, `runs`, `approvals`, `cache`.
@@ -204,7 +224,7 @@ Her OpenCode hesabının `opencode.json`'una aynı politikayı yansıtan `permis
 
 - OpenCode anahtarları sadece Termux'ta, OpenCode'un kendi `auth.json`'unda.
 - Faz 2 sağlayıcı anahtarları (Gemini, OpenAI, Anthropic): daemon'un `~/.ocder/secrets/` altında, mod 600, bir ana anahtarla şifreli (ana anahtar ilk kurulumda üretilir). Panel anahtarı sadece bir kez gönderir (HTTPS gerekmez, 127.0.0.1 + Bearer), sonra asla geri okuyamaz; panelde sadece son 4 hane görünür.
-- `gh` ve git kimlikleri Termux'ta kendi araçlarında.
+- `gh` ve git kimlikleri Termux'ta, her GitHub hesabı için ayrı `GH_CONFIG_DIR` altında.
 - Sırlar asla komut satırı argümanı ya da log satırı olmaz; log yazıcısı bilinen anahtar biçimlerini maskeler.
 - Panel ile daemon token'ı Android Keystore'da (AES-GCM).
 
@@ -234,6 +254,7 @@ Telefonda Claude uygulamaları (Claude, ya da kullanıcının eklediği başka C
 Üst çubuk: sol üstte ajan/hesap seçici (durum noktası), "+ Yeni hesap" (ikinci hesapta uyarı + "Bir daha gösterme").
 
 Sekmeler:
+- **Depolar:** tüm GitHub hesaplarının depoları tek listede, klonla, çalışma alanı ata, Actions ve release'ler.
 - **Pano:** hedefler, görev kartları ve durumları, onay bekleyenler.
 - **Ajan:** seçili ajanla doğrudan sohbet, canlı akış, durdur, yeni oturum.
 - **Terminal:** seçili ajanın ortamında komut çalıştırıcı + "Termux'ta aç", "Giriş", "Kurulum kontrolü".
@@ -263,7 +284,6 @@ Bildirimler: onay isteği, soru, başarısız görev, Claude'a devir önerisi, p
 
 1. "Hesap" tanımı (şu an tam yalıtım varsayımı).
 2. OpenCode sunucu şifresinin tam biçimi (telefonda doğrulanacak; yoksa daemon sunucuyu dışarıya açmadan Unix soketi ya da yerel vekil ile korur).
-3. Repoya yazma erişimi (Claude GitHub uygulaması kurulmalı).
 
 ## 17. Yaklaşımlar ve seçimler
 
