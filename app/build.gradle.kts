@@ -12,7 +12,9 @@ val releaseRepo: String = (findProperty("ocderRepo") as String?) ?: "not-quite-h
 
 android {
     namespace = "dev.ocder.app"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "dev.ocder.app"
