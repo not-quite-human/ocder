@@ -53,6 +53,8 @@ class Board(
     private val agentExists: (String) -> Boolean = { true },
     /** Faz 2 yönlendirme tablosu; yoksa hedefin üyeleri sırayla kullanılır. */
     private val router: Router? = null,
+    /** 2.13: depoyu kendisi gezemeyen (API) ajanlara deterministik bağlam özeti eklenir. */
+    private val needsContext: (String) -> Boolean = { false },
 ) {
     val goals = db.table("goals", GoalDto.serializer()) { it.id }
     val tasks = db.table("tasks", TaskDto.serializer()) { it.id }
@@ -236,7 +238,8 @@ class Board(
         }
         var t = tasks.put(t0.copy(state = TaskState.RUNNING, branch = workspaces.branchFor(t0.id), updatedAt = now()))
         events.emit("task.state", "id" to t.id, "state" to "RUNNING", "agentId" to agent)
-        val result = runCatching { runtime.run(agent, wt, t.title, taskPrompt(t, ws), t.id, cfg.taskTimeoutMs) }
+        val ctx = if (needsContext(agent)) runCatching { contextSummary(t, ws, wt) }.getOrNull() else null
+        val result = runCatching { runtime.run(agent, wt, t.title, taskPrompt(t, ws) + (ctx?.let { "\n\n$it" } ?: ""), t.id, cfg.taskTimeoutMs) }
         if (tasks.get(t.id)?.state != TaskState.RUNNING) return // bu arada durduruldu/iptal edildi
         val r = result.getOrElse { e ->
             if (e is AllKeysLimitedException && router != null) {
@@ -304,6 +307,19 @@ class Board(
         events.emit("task.state", "id" to t.id, "state" to "FAILED", "text" to reason.take(300))
         events.emit("notify", "level" to "error", "taskId" to t.id, "text" to "Görev başarısız: ${t.title}")
     }
+
+    /**
+     * 2.13 Bağlam disiplini: tam depo yerine kısa, deterministik özet: dosya ağacı (en fazla 300 satır),
+     * yeniden denemede dalın diff istatistiği. Son hata zaten görev metninde.
+     */
+    internal suspend fun contextSummary(t: TaskDto, ws: dev.ocder.shared.WorkspaceDto, wt: File): String = buildString {
+        appendLine("DEPO ÖZETİ (daemon tarafından üretildi; dosyaları araçlarla aç):")
+        appendLine(workspaces.tree(ws.copy(path = wt.path)).take(12_000))
+        if (t.attempts > 0) {
+            val stat = workspaces.diffStat(ws, t.id)
+            if (stat.isNotBlank()) { appendLine(); appendLine("Bu dalda şimdiye kadarki değişiklikler (${ws.branch}...${workspaces.branchFor(t.id)}):"); appendLine(stat) }
+        }
+    }.trimEnd()
 
     private fun taskPrompt(t: TaskDto, ws: dev.ocder.shared.WorkspaceDto): String = buildString {
         appendLine("GÖREV: ${t.title}")

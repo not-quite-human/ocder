@@ -18,7 +18,8 @@ class KeyRingTest {
     private val db = Db(File(home, "db"))
     private var nowMs = 1_000_000L
     private var nowNs = 0L
-    private val ring = KeyRing(db, SecretStore(File(home, "secrets")), EventBus(db), { nowMs }, { nowNs })
+    private val overBudget = mutableSetOf<String>()
+    private val ring = KeyRing(db, SecretStore(File(home, "secrets")), EventBus(db), { nowMs }, { nowNs }, usable = { it !in overBudget })
 
     @Test fun valueIsEncryptedAndNeverInMetadata() {
         val k = ring.add(NewApiKey(AgentKind.GEMINI, "ana", "test-gizli-deger-9876"))
@@ -57,5 +58,15 @@ class KeyRingTest {
         nowNs += 30_000_000_000L
         assertEquals(a.id, (ring.acquire(ids, 10) as KeyPick.Got).id)
         assertEquals(KeyPick.None, ring.acquire(listOf("yokyokyo"), 1))
+    }
+
+    @Test fun skipsKeysOverBudget() {
+        val a = ring.add(NewApiKey(AgentKind.ANTHROPIC, "a", "test-anahtar-eeee"))
+        val b = ring.add(NewApiKey(AgentKind.ANTHROPIC, "b", "test-anahtar-ffff"))
+        overBudget += a.id
+        assertEquals(b.id, (ring.acquire(listOf(a.id, b.id), 10) as KeyPick.Got).id)
+        overBudget += b.id
+        assertEquals(KeyRing.BUDGET_WAIT_MS, assertIs<KeyPick.Wait>(ring.acquire(listOf(a.id, b.id), 10)).waitMs)
+        assertEquals(null, ring.waitMillis(listOf(a.id, b.id)))
     }
 }

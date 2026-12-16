@@ -97,6 +97,11 @@ fun Application.ocderModule(d: Daemon) {
         }
         agents(d)
         keys(d)
+        get("/usage") {
+            val days = call.request.queryParameters["days"]?.toIntOrNull()?.coerceIn(1, 90) ?: 14
+            call.respond(d.budget.status(days, d.opencode.list(), d.keys.list()))
+        }
+        delete("/cache") { d.cache.clear(); call.respond(HttpStatusCode.NoContent) }
         route("/roles") {
             get { call.respond(d.router.list()) }
             post { call.respond(HttpStatusCode.Created, d.router.create(call.receive<NewRole>())) }
@@ -139,7 +144,7 @@ private fun Route.agents(d: Daemon) = route("/agents") {
         require(req.text.isNotBlank()) { "mesaj boş" }
         d.events.emit("chat.user", "agentId" to id, "text" to req.text.take(20_000))
         val agent = d.opencode.agents.get(id) ?: throw NoSuchElementException("ajan yok")
-        val r = if (agent.kind == AgentKind.OPENCODE) d.opencode.chat(id, req.text, req.newSession)
+        val r = if (agent.kind == AgentKind.OPENCODE) d.opencode.chat(id, req.text, req.newSession).also { d.budget.record(id, null, it.inputTokens, it.outputTokens, it.cost) }
         else d.api.chat(id, d.workspaces.root(agent.workspaceId)?.takeIf { it.isDirectory } ?: File(System.getProperty("user.home")), req.text, req.newSession)
         d.events.emit("chat.agent", "agentId" to id, "text" to r.text.take(50_000), "error" to r.error)
         call.respond(ExecResult(if (r.error == null) 0 else 1, r.error?.let { "${r.text}\n[$it]".trim() } ?: r.text))

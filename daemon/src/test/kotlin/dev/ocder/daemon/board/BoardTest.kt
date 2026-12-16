@@ -189,4 +189,14 @@ class BoardTest {
         assertEquals(0, t.attempts)
         assertEquals(listOf("a1", "a2"), rt.calls.map { it.agentId }.distinct())
     }
+
+    @Test fun apiAgentsGetDeterministicRepoSummary() = runBlocking {
+        rt.default = { c -> write(c, "y.txt", "y"); "ok\nOCDER-STATUS: DONE" }
+        val b = Board(db, events, ws, rt, Planner(rt), scope, BoardConfig(tickMs = 50), needsContext = { it == "a1" })
+        b.start()
+        val gid = setup(b, listOf(TaskDraft("t1", "Bir", "1")), members = listOf("a1"))
+        waitFor(b, "bitiş") { b.goals.get(gid)?.state == GoalState.DONE }
+        val p = rt.calls.first().prompt
+        assertTrue(p.contains("DEPO ÖZETİ") && p.contains("README.md"), p)
+    }
 }

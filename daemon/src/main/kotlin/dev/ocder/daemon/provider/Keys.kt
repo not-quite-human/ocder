@@ -28,6 +28,8 @@ class KeyRing(
     private val events: EventBus,
     private val nowMillis: () -> Long = System::currentTimeMillis,
     private val nowNanos: () -> Long = System::nanoTime,
+    /** 2.12: günlük bütçesi dolan anahtar kullanılmaz. */
+    private val usable: (String) -> Boolean = { true },
 ) {
     val keys = db.table("api_keys", ApiKeyDto.serializer()) { it.id }
     private val limiters = ConcurrentHashMap<String, KeyLimiter>()
@@ -43,9 +45,10 @@ class KeyRing(
         val value = req.value.trim()
         require(value.length in 8..500 && value.none { it.isWhitespace() || it.isISOControl() }) { "anahtar biçimi geçersiz" }
         checkLimits(req.requestsPerMin, req.tokensPerMin)
+        checkBudget(req.dailyTokenLimit, req.dailyCostLimit)
         val id = newId()
         secrets.put(secretName(id), value)
-        val k = keys.put(ApiKeyDto(id, req.provider, label, hint(value), req.requestsPerMin, req.tokensPerMin, nowMillis()))
+        val k = keys.put(ApiKeyDto(id, req.provider, label, hint(value), req.requestsPerMin, req.tokensPerMin, nowMillis(), req.dailyTokenLimit, req.dailyCostLimit))
         events.emit("key.added", "id" to id, "provider" to req.provider.name, "label" to label)
         return k
     }
@@ -53,8 +56,12 @@ class KeyRing(
     fun update(id: String, p: ApiKeyPatch): ApiKeyDto {
         p.label?.let { require(it.trim().length in 1..40) { "ad 1-40 karakter olmalı" } }
         val k = keys.update(id) { k ->
-            val n = k.copy(label = p.label?.trim() ?: k.label, requestsPerMin = p.requestsPerMin ?: k.requestsPerMin, tokensPerMin = p.tokensPerMin ?: k.tokensPerMin)
+            val n = k.copy(
+                label = p.label?.trim() ?: k.label, requestsPerMin = p.requestsPerMin ?: k.requestsPerMin, tokensPerMin = p.tokensPerMin ?: k.tokensPerMin,
+                dailyTokenLimit = p.dailyTokenLimit ?: k.dailyTokenLimit, dailyCostLimit = p.dailyCostLimit ?: k.dailyCostLimit,
+            )
             checkLimits(n.requestsPerMin, n.tokensPerMin)
+            checkBudget(n.dailyTokenLimit, n.dailyCostLimit)
             n
         } ?: throw NoSuchElementException("anahtar yok")
         limiters.remove(id)
@@ -89,6 +96,7 @@ class KeyRing(
             val k = keys.get(id) ?: continue
             val value = secrets.get(secretName(id)) ?: continue
             any = true
+            if (!usable(id)) { minWait = minOf(minWait, BUDGET_WAIT_MS); continue }
             val cool = (coolUntil[id] ?: 0) - nowMillis()
             if (cool > 0) { minWait = minOf(minWait, cool); continue }
             val lim = limiter(k)
@@ -104,6 +112,7 @@ class KeyRing(
         var min: Long? = null
         for (id in ids) {
             val k = keys.get(id) ?: continue
+            if (!usable(id)) continue
             val cool = ((coolUntil[id] ?: 0) - nowMillis()).coerceAtLeast(0)
             val w = maxOf(cool, limiter(k).waitMillis(estimatedTokens.coerceAtMost(k.tokensPerMin)))
             min = if (min == null) w else minOf(min, w)
@@ -124,6 +133,11 @@ class KeyRing(
     }
 
     companion object {
+        /** Bütçesi dolan anahtar için "en erken" süre: yönlendirme bu ajanı uzun süre atlar. */
+        const val BUDGET_WAIT_MS = 3_600_000L
+        fun checkBudget(tokens: Long, cost: Double) {
+            require(tokens >= 0 && cost >= 0.0 && cost.isFinite()) { "bütçe sınırı negatif olamaz" }
+        }
         val API_KINDS = setOf(AgentKind.GEMINI, AgentKind.OPENAI, AgentKind.ANTHROPIC)
         fun secretName(id: String) = "key-$id"
         fun hint(v: String) = if (v.length <= 4) "••••" else "••••" + v.takeLast(4)

@@ -113,6 +113,8 @@ class Db(file: File) : Closeable {
             listOf(entity("api_keys")),
             // Faz 2: yönlendirme tablosu.
             listOf(entity("roles")),
+            // Faz 2: günlük kullanım ve yanıt önbelleği.
+            listOf(entity("usage_daily"), entity("response_cache")),
         )
     }
 }
