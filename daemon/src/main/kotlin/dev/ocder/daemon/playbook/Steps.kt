@@ -46,6 +46,9 @@ sealed interface Condition {
     data object TestsPassed : Condition {
         override fun test(prev: StepOutcome?) = prev?.testsPassed == true
     }
+    data class Not(val inner: Condition) : Condition {
+        override fun test(prev: StepOutcome?) = !inner.test(prev)
+    }
     data class All(val items: List<Condition>) : Condition {
         override fun test(prev: StepOutcome?) = items.all { it.test(prev) }
     }

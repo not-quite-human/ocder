@@ -19,6 +19,7 @@ import dev.ocder.shared.AgentKind
 import dev.ocder.shared.ApiKeyPatch
 import dev.ocder.shared.NewApiKey
 import dev.ocder.shared.NewRole
+import dev.ocder.shared.NewPlaybook
 import dev.ocder.shared.RolePatch
 import dev.ocder.shared.AgentState
 import dev.ocder.shared.OcderJson
@@ -102,6 +103,20 @@ fun Application.ocderModule(d: Daemon) {
             call.respond(d.budget.status(days, d.opencode.list(), d.keys.list()))
         }
         delete("/cache") { d.cache.clear(); call.respond(HttpStatusCode.NoContent) }
+        route("/playbooks") {
+            get { call.respond(d.playbooks.list()) }
+            post { call.respond(HttpStatusCode.Created, d.playbooks.create(call.receive<NewPlaybook>())) }
+            put("/{id}") { call.respond(d.playbooks.update(call.id(), call.receive<NewPlaybook>())) }
+            delete("/{id}") { d.playbooks.delete(call.id()); call.respond(HttpStatusCode.NoContent) }
+            post("/{id}/run") { call.respond(HttpStatusCode.Created, d.playbooks.runNow(call.id())) }
+        }
+        route("/runs") {
+            get {
+                val pb = call.request.queryParameters["playbook"]
+                call.respond(d.playbooks.runs.all().filter { pb == null || it.playbookId == pb }.sortedByDescending { it.startedAt }.take(200))
+            }
+            post("/{id}/stop") { d.playbooks.stop(call.id()); call.respond(HttpStatusCode.NoContent) }
+        }
         route("/roles") {
             get { call.respond(d.router.list()) }
             post { call.respond(HttpStatusCode.Created, d.router.create(call.receive<NewRole>())) }

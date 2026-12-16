@@ -248,6 +248,8 @@ data class TaskDto(
     val role: String? = null,
     /** 2.8 Tek seferlik geçersiz kılma: tablo yerine bu ajan kullanılır. */
     val preferAgentId: String? = null,
+    /** Ajanın son yanıtı (en fazla 8000 karakter); playbook değişkenleri için. */
+    val result: String? = null,
 )
 
 /** Planlayıcının ürettiği ve kullanıcının onayladığı görev taslağı. */
@@ -326,3 +328,108 @@ data class RolePatch(val name: String? = null, val agentIds: List<String>? = nul
 
 @Serializable
 data class NewRole(val id: String, val name: String, val agentIds: List<String> = emptyList())
+
+// ============================================================================ Playbook'lar (2.14-2.20)
+
+/** Adımın hedefi: belirli ajan, yönlendirme rolü, "hedefe dönüştür" (görevlere bölünür) ya da bildirim. */
+@Serializable enum class TargetKind { AGENT, ROLE, GOAL, NOTIFY }
+
+/** Playbook'u başlatan tetikleyiciler; elle başlatma her zaman mümkün. */
+@Serializable enum class TriggerKind { CRON, AT, AFTER_PLAYBOOK, AFTER_GOAL, AFTER_TASK }
+
+@Serializable
+data class TriggerDto(
+    val kind: TriggerKind,
+    /** CRON: 5 alanlı ifade, telefonun saat diliminde. */
+    val cron: String? = null,
+    /** AT: tek seferlik yerel saat, ör. `2026-12-17T02:00`. */
+    val at: String? = null,
+    /** AFTER_*: izlenen playbook, hedef ya da görev. */
+    val refId: String? = null,
+    /** AFTER_*: yalnızca bu sonuçta (DONE / FAILED); boşsa her bitişte. */
+    val onStatus: String? = null,
+)
+
+/** 2.16 Önceki adımın sonucuna bağlı koşul; alanların hepsi sağlanmalı. Sağlanmazsa adım atlanır. */
+@Serializable
+data class StepConditionDto(
+    val status: String? = null,
+    val contains: String? = null,
+    val notContains: String? = null,
+    val testsPassed: Boolean? = null,
+)
+
+@Serializable enum class OnErrorKind { STOP, SKIP, RETRY }
+
+@Serializable
+data class PlaybookStepDto(
+    val prompt: String,
+    val target: TargetKind,
+    val title: String? = null,
+    val agentId: String? = null,
+    val role: String? = null,
+    /** Boşsa playbook'un çalışma alanı. */
+    val workspaceId: String? = null,
+    val condition: StepConditionDto? = null,
+    val onError: OnErrorKind = OnErrorKind.STOP,
+    /** RETRY için tekrar sayısı (1-10). */
+    val retries: Int = 0,
+    /** GOAL hedefinde plan kullanıcı onayı beklemeden onaylansın mı. */
+    val autoApprove: Boolean = false,
+)
+
+@Serializable
+data class PlaybookDto(
+    val id: String,
+    val name: String,
+    val description: String = "",
+    val enabled: Boolean = true,
+    val workspaceId: String? = null,
+    val steps: List<PlaybookStepDto> = emptyList(),
+    val triggers: List<TriggerDto> = emptyList(),
+    /** Telefon uykudayken kaçan zamanlı tetik uyanınca bir kez çalışsın mı. */
+    val catchUp: Boolean = true,
+    val createdAt: Long = 0,
+)
+
+@Serializable
+data class NewPlaybook(
+    val name: String,
+    val description: String = "",
+    val enabled: Boolean = true,
+    val workspaceId: String? = null,
+    val steps: List<PlaybookStepDto> = emptyList(),
+    val triggers: List<TriggerDto> = emptyList(),
+    val catchUp: Boolean = true,
+)
+
+@Serializable enum class RunState { RUNNING, DONE, FAILED, STOPPED }
+@Serializable enum class StepRunState { PENDING, RUNNING, WAITING, DONE, FAILED, SKIPPED }
+
+@Serializable
+data class StepRunDto(
+    val index: Int,
+    val state: StepRunState = StepRunState.PENDING,
+    val attempts: Int = 0,
+    val taskId: String? = null,
+    val goalId: String? = null,
+    val text: String = "",
+    val branch: String? = null,
+    val testsPassed: Boolean? = null,
+    val startedAt: Long? = null,
+    val finishedAt: Long? = null,
+)
+
+@Serializable
+data class RunDto(
+    val id: String,
+    val playbookId: String,
+    val playbookName: String,
+    /** Neyle başladı: "elle", "cron 0 2 * * *", "playbook xyz bitti" … */
+    val trigger: String,
+    val startedAt: Long,
+    val state: RunState = RunState.RUNNING,
+    val steps: List<StepRunDto> = emptyList(),
+    val finishedAt: Long? = null,
+    val note: String? = null,
+)
