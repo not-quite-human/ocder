@@ -1,5 +1,8 @@
 package dev.ocder.daemon.board
 
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.Job
 import dev.ocder.daemon.Db
 import dev.ocder.daemon.EventBus
 import dev.ocder.daemon.OcderPaths
@@ -37,7 +40,11 @@ class BoardTest {
     private val rt = FakeRuntime()
     private val repo = gitRepo()
 
-    @AfterTest fun tearDown() { scope.cancel(); db.close() }
+    // Arka plan döngüleri bitmeden veritabanı kapatılırsa sızan hata sonraki testi (runTest) düşürür.
+    @AfterTest fun tearDown() {
+        runBlocking { withTimeoutOrNull(10_000) { scope.coroutineContext[Job]!!.cancelAndJoin() } }
+        db.close()
+    }
 
     private fun board(maxAttempts: Int = 3) =
         Board(db, events, ws, rt, Planner(rt), scope, BoardConfig(tickMs = 50, maxAttempts = maxAttempts))
@@ -49,6 +56,10 @@ class BoardTest {
 
     private suspend fun waitFor(b: Board, msg: String, cond: () -> Boolean) = withTimeout(20_000) {
         while (!cond()) { b.kick(); delay(50) }
+    }
+
+    private suspend fun retryGit(block: () -> Unit) {
+        repeat(20) { i -> try { block(); return } catch (e: IllegalStateException) { if (i == 19) throw e; delay(100) } }
     }
 
     private suspend fun setup(b: Board, tasks: List<TaskDraft>, members: List<String> = listOf("a1", "a2")): String {
@@ -147,7 +158,8 @@ class BoardTest {
         delay(1500)
         assertTrue(b.tasks.all().single().state in setOf(TaskState.DONE, TaskState.MERGING))
         assertTrue(File(repo, "README.md").readText().contains("kaydedilmemiş"))
-        sh(repo, "git", "checkout", "README.md")
+        // Pano aynı anda git çalıştırabilir (index.lock); kısa bir yeniden deneme yarışı önler.
+        retryGit { sh(repo, "git", "checkout", "README.md") }
         waitFor(b, "birleşme") { b.tasks.all().single().state == TaskState.MERGED }
     }
 
