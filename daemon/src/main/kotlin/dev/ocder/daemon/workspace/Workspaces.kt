@@ -5,6 +5,7 @@ import dev.ocder.daemon.EventBus
 import dev.ocder.daemon.OcderPaths
 import dev.ocder.daemon.Proc
 import dev.ocder.daemon.ProcResult
+import dev.ocder.daemon.isInside
 import dev.ocder.daemon.newId
 import dev.ocder.shared.NewWorkspace
 import dev.ocder.shared.WorkspaceDto
@@ -49,8 +50,11 @@ class Workspaces(
         require(req.branch.matches(Regex("^[A-Za-z0-9._/-]{1,100}$")) && !req.branch.contains("..")) { "geçersiz dal adı" }
         val ws = when (req.type) {
             WorkspaceType.LOCAL -> {
-                val dir = File(req.path).absoluteFile
+                val raw = req.path.trim()
+                val dir = (if (raw == "~" || raw.startsWith("~/")) File(System.getProperty("user.home"), raw.removePrefix("~").removePrefix("/")) else File(raw)).canonicalFile
                 require(dir.isDirectory) { "klasör bulunamadı: ${dir.path}" }
+                // Ocder'ın kendi verisi (token, hesap girişleri) bir ajanın çalışma alanı olamaz.
+                require(!isInside(paths.root, dir) && !isInside(dir, paths.root)) { "bu klasör Ocder verisini içeriyor; seçilemez" }
                 if (!git.isRepo(dir)) {
                     require(req.initGit) { "klasör bir git deposu değil; initGit=true ile oluşturulabilir" }
                     git.ok(dir, "init", "-b", req.branch)

@@ -1,24 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Sadece 127.0.0.1'deki daemon için (bkz. network_security_config). -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <queries>
         <package android:name="com.termux" />
+        <!-- Claude'a devir: metin paylaşımını kabul eden uygulamaları listelemek için. -->
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="text/plain" />
+        </intent>
     </queries>
 
     <application
         android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:icon="@mipmap/ic_launcher"
+        android:name=".OcderApplication"
         android:label="Ocder"
         android:theme="@style/Theme.Ocder">
 
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -26,11 +38,16 @@
             </intent-filter>
         </activity>
 
-        <receiver android:name=".TermuxResultReceiver" android:exported="false" />
+        <receiver android:name=".termux.TermuxResultReceiver" android:exported="false" />
+        <receiver android:name=".notify.ApprovalActionReceiver" android:exported="false" />
 
         <service
-            android:name=".KeepAliveService"
+            android:name=".notify.WatchService"
             android:exported="false"
-            android:foregroundServiceType="dataSync" />
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Termux'ta çalışan yerel ajan yöneticisinden onay isteklerini ve bildirimleri canlı izler." />
+        </service>
     </application>
 </manifest>

@@ -1,0 +1,257 @@
+package dev.ocder.app.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import dev.ocder.app.notify.WatchService
+import dev.ocder.app.ocder
+import dev.ocder.app.termux.Installer
+import dev.ocder.shared.AgentDto
+import dev.ocder.shared.AgentPatch
+import dev.ocder.shared.ApprovalDto
+import dev.ocder.shared.CloneRequest
+import dev.ocder.shared.GithubAccountDto
+import dev.ocder.shared.GoalDto
+import dev.ocder.shared.HandoffDto
+import dev.ocder.shared.HealthDto
+import dev.ocder.shared.NewAgent
+import dev.ocder.shared.NewGoal
+import dev.ocder.shared.NewRepo
+import dev.ocder.shared.NewWorkspace
+import dev.ocder.shared.PlanDto
+import dev.ocder.shared.RepoDto
+import dev.ocder.shared.TaskDto
+import dev.ocder.shared.TaskPatch
+import dev.ocder.shared.WorkflowRunDto
+import dev.ocder.shared.WorkspaceDto
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
+
+enum class Conn { NO_TERMUX, NO_PERMISSION, NOT_PAIRED, OFFLINE, ONLINE }
+
+data class ChatLine(val fromUser: Boolean, val text: String, val error: Boolean = false)
+data class TermLine(val command: String, val output: String, val exitCode: Int)
+
+data class UiState(
+    val conn: Conn = Conn.OFFLINE,
+    val busy: String? = null,
+    val health: HealthDto? = null,
+    val agents: List<AgentDto> = emptyList(),
+    val selectedAgent: String? = null,
+    val workspaces: List<WorkspaceDto> = emptyList(),
+    val goals: List<GoalDto> = emptyList(),
+    val tasks: List<TaskDto> = emptyList(),
+    val approvals: List<ApprovalDto> = emptyList(),
+    val github: List<GithubAccountDto> = emptyList(),
+    val repos: List<RepoDto> = emptyList(),
+    val runs: List<WorkflowRunDto> = emptyList(),
+    val chats: Map<String, List<ChatLine>> = emptyMap(),
+    val terminal: Map<String, List<TermLine>> = emptyMap(),
+    val activity: Map<String, String> = emptyMap(),
+    val draft: PlanDto? = null,
+    val settings: Map<String, String> = emptyMap(),
+    val log: String = "",
+)
+
+/** Ekranların tek durum kaynağı. İş yapmaz: her şey daemon'a iletilir, sonuç olaylarla gelir. */
+@OptIn(FlowPreview::class)
+class OcderViewModel(app: Application) : AndroidViewModel(app) {
+    private val ctx = app.ocder
+    private val api get() = ctx.client
+    val installer = Installer(app)
+
+    private val _state = MutableStateFlow(UiState(selectedAgent = ctx.prefs.getString("selectedAgent", null)))
+    val state: StateFlow<UiState> = _state
+    val messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    private val refreshRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    private var stream: Job? = null
+
+    init {
+        viewModelScope.launch { refreshRequests.debounce(300).collect { refreshAll() } }
+        check()
+    }
+
+    fun say(msg: String) { messages.tryEmit(msg) }
+
+    private fun conn(): Conn = when {
+        !installer.termuxInstalled() -> Conn.NO_TERMUX
+        !installer.permissionGranted() -> Conn.NO_PERMISSION
+        !ctx.hasToken() -> Conn.NOT_PAIRED
+        else -> Conn.OFFLINE
+    }
+
+    /** Kurulum durumunu yeniden değerlendirir ve mümkünse daemon'a bağlanır. */
+    fun check() {
+        val c = conn()
+        if (c == Conn.OFFLINE) {
+            // Kurulum tamam: bağlıysak durumu bozma, değilsek bağlanmayı dene.
+            if (_state.value.conn != Conn.ONLINE) _state.update { it.copy(conn = Conn.OFFLINE) }
+            connect()
+        } else {
+            stream?.cancel()
+            _state.update { it.copy(conn = c) }
+        }
+    }
+
+    private fun connect() {
+        if (stream?.isActive == true) return
+        stream = viewModelScope.launch {
+            while (isActive) {
+                val ok = runCatching { api.health() }.onSuccess { h -> _state.update { it.copy(health = h, conn = Conn.ONLINE) } }.isSuccess
+                if (!ok) {
+                    val c = conn()
+                    _state.update { it.copy(conn = c) }
+                    if (c != Conn.OFFLINE) return@launch
+                    delay(3_000); continue
+                }
+                refreshAll()
+                WatchService.start(getApplication())
+                val since = ctx.prefs.getLong("lastSeq", -1).let { if (it < 0) null else (it - 300).coerceAtLeast(0) }
+                runCatching {
+                    api.events(since).collect { e ->
+                        fun s(k: String) = e.payload[k]?.jsonPrimitive?.contentOrNull
+                        when (e.type) {
+                            "chat.user", "chat.agent" -> {
+                                val id = s("agentId") ?: return@collect
+                                val line = if (e.type == "chat.user") ChatLine(true, s("text").orEmpty())
+                                else ChatLine(false, s("error")?.let { err -> "Hata: $err" } ?: s("text").orEmpty(), s("error") != null)
+                                _state.update { st -> st.copy(chats = st.chats + (id to ((st.chats[id] ?: emptyList()) + line).takeLast(200))) }
+                            }
+                            "agent.activity" -> {
+                                val id = s("id") ?: return@collect
+                                _state.update { st -> st.copy(activity = st.activity + (id to "${s("tool")}: ${s("status")}")) }
+                            }
+                            "goal.state" -> { s("error")?.let { say("Planlama başarısız: $it") }; refreshRequests.tryEmit(Unit) }
+                            "notify" -> { s("text")?.let(::say); refreshRequests.tryEmit(Unit) }
+                            else -> refreshRequests.tryEmit(Unit)
+                        }
+                    }
+                }
+                _state.update { it.copy(conn = Conn.OFFLINE) }
+                delay(3_000)
+            }
+        }
+    }
+
+    fun refresh() { refreshRequests.tryEmit(Unit) }
+
+    private suspend fun refreshAll() {
+        runCatching {
+            val agents = api.agents()
+            val sel = _state.value.selectedAgent?.takeIf { id -> agents.any { it.id == id } } ?: agents.firstOrNull()?.id
+            _state.update {
+                it.copy(
+                    health = api.health(), agents = agents, selectedAgent = sel,
+                    workspaces = api.workspaces(), goals = api.goals(), tasks = api.tasks(),
+                    approvals = api.approvals(), github = api.githubAccounts(),
+                )
+            }
+        }.onFailure { _state.update { it.copy(conn = Conn.OFFLINE) }; connect() }
+    }
+
+    /** Uzun işlemleri tek bir yerden çalıştırır; hatayı kullanıcıya iletir. */
+    private fun run(label: String?, block: suspend () -> Unit) = viewModelScope.launch {
+        if (label != null) _state.update { it.copy(busy = label) }
+        try { block() } catch (e: Exception) { say(e.message ?: e.toString()) }
+        finally { if (label != null) _state.update { it.copy(busy = null) } }
+    }
+
+    // --- Kurulum ---
+    fun install() = run("Termux'a kuruluyor (birkaç dakika sürebilir)…") {
+        val r = installer.install()
+        _state.update { it.copy(log = (r.stdout + "\n" + r.stderr).trim().takeLast(8_000)) }
+        if (!r.ok) throw IllegalStateException(r.error ?: "Kurulum başarısız (çıkış ${r.exitCode}).")
+        startDaemonAndPair()
+    }
+
+    fun startDaemonAndPair() = run("Daemon başlatılıyor…") {
+        val s = installer.start()
+        if (!s.ok) throw IllegalStateException(s.error ?: s.stdout.ifBlank { "Başlatılamadı." })
+        val t = installer.pair().getOrThrow()
+        ctx.setToken(t)
+        delay(1_500)
+        check()
+    }
+
+    fun stopDaemon() = run("Daemon durduruluyor…") { installer.stop(); WatchService.stop(getApplication()); check() }
+
+    fun unpair() { ctx.setToken(null); WatchService.stop(getApplication()); stream?.cancel(); check() }
+
+    // --- Hesaplar (OpenCode ajanları) ---
+    fun select(id: String) { ctx.prefs.edit().putString("selectedAgent", id).apply(); _state.update { it.copy(selectedAgent = id) } }
+
+    val warnSecondAccount get() = !ctx.prefs.getBoolean("hideMultiWarning", false)
+    fun hideMultiWarning() { ctx.prefs.edit().putBoolean("hideMultiWarning", true).apply() }
+    fun resetWarnings() { ctx.prefs.edit().remove("hideMultiWarning").apply() }
+
+    fun createAgent(name: String, model: String, workspaceId: String?) = run("Hesap oluşturuluyor…") {
+        val a = api.createAgent(NewAgent(name.trim(), model.trim(), workspaceId))
+        select(a.id); refreshAll()
+    }
+    fun updateAgent(id: String, p: AgentPatch) = run(null) { api.updateAgent(id, p); refreshAll() }
+    fun deleteAgent(id: String) = run(null) { api.deleteAgent(id); refreshAll() }
+    fun startAgent(id: String) = run(null) { api.startAgent(id); refreshAll() }
+    fun stopAgent(id: String) = run(null) { api.stopAgent(id); refreshAll() }
+
+    /** OpenCode girişini (API anahtarı vb.) Termux'ta, hesabın kendi ortamında açar. Anahtar Ocder'dan geçmez. */
+    fun loginInTermux(id: String) = run(null) {
+        val cmd = runCatching { api.settings()["opencodeCmd"] }.getOrNull() ?: "opencode"
+        installer.openAccount("login", id, cmd)?.let(::say)
+    }
+    fun shellInTermux(id: String) = run(null) {
+        val cmd = runCatching { api.settings()["opencodeCmd"] }.getOrNull() ?: "opencode"
+        installer.openAccount("shell", id, cmd)?.let(::say)
+    }
+
+    fun chat(id: String, text: String, newSession: Boolean) = run(null) {
+        _state.update { it.copy(activity = it.activity + (id to "düşünüyor…")) }
+        try { api.chat(id, text, newSession) } finally { _state.update { it.copy(activity = it.activity - id) } }
+    }
+    fun abortChat(id: String) = run(null) { api.abortChat(id) }
+
+    fun exec(id: String, command: String) = run(null) {
+        val r = api.exec(id, command)
+        _state.update { st -> st.copy(terminal = st.terminal + (id to ((st.terminal[id] ?: emptyList()) + TermLine(command, r.output, r.exitCode)).takeLast(100))) }
+    }
+    fun clearTerminal(id: String) { _state.update { it.copy(terminal = it.terminal - id) } }
+
+    // --- Çalışma alanları ve GitHub ---
+    fun createWorkspace(w: NewWorkspace) = run("Çalışma alanı hazırlanıyor…") { api.createWorkspace(w); refreshAll() }
+    fun deleteWorkspace(id: String) = run(null) { api.deleteWorkspace(id); refreshAll() }
+    fun addGithub() = run("GitHub girişi başlatılıyor…") { api.addGithub(); refreshAll() }
+    fun removeGithub(id: String) = run(null) { api.removeGithub(id); refreshAll() }
+    fun loadRepos(refresh: Boolean) = run("Depolar alınıyor…") { val r = api.repos(refresh); _state.update { it.copy(repos = r) } }
+    fun createRepo(r: NewRepo) = run("Depo oluşturuluyor…") { api.createRepo(r); loadRepos(true) }
+    fun clone(account: String, fullName: String) = run("Klonlanıyor…") { api.clone(CloneRequest(account, fullName)); refreshAll(); say("$fullName çalışma alanı olarak eklendi.") }
+    fun loadRuns(account: String, repo: String) = run("Derlemeler alınıyor…") { val r = api.runs(account, repo); _state.update { it.copy(runs = r) } }
+
+    // --- Pano ---
+    fun createGoal(g: NewGoal) = run("Hedef oluşturuluyor…") { val created = api.createGoal(g); api.plan(created.id); refreshAll(); say("Lider hesap planı hazırlıyor…") }
+    fun replan(goalId: String) = run(null) { api.plan(goalId); refreshAll() }
+    fun loadDraft(goalId: String) = run("Plan alınıyor…") { val p = api.draft(goalId); _state.update { it.copy(draft = p) } }
+    fun closeDraft() { _state.update { it.copy(draft = null) } }
+    fun approve(p: PlanDto) = run("Plan onaylanıyor…") { api.approve(p); _state.update { it.copy(draft = null) }; refreshAll() }
+    fun stopGoal(id: String) = run(null) { api.stopGoal(id); refreshAll() }
+    fun resumeGoal(id: String) = run(null) { api.resumeGoal(id); refreshAll() }
+    fun answer(taskId: String, text: String) = run(null) { api.patchTask(taskId, TaskPatch(answer = text)); refreshAll() }
+    fun retry(taskId: String) = run(null) { api.retryTask(taskId); refreshAll() }
+    fun cancel(taskId: String) = run(null) { api.cancelTask(taskId); refreshAll() }
+    fun decide(id: String, allow: Boolean) = run(null) { api.decide(id, allow); refreshAll() }
+
+    suspend fun handoff(taskId: String): HandoffDto? = runCatching { api.handoff(taskId) }.onFailure { say(it.message ?: "devir hazırlanamadı") }.getOrNull()
+
+    // --- Ayarlar ---
+    fun loadSettings() = run(null) { val s = api.settings(); _state.update { it.copy(settings = s) } }
+    fun saveSettings(s: Map<String, String>) = run(null) { api.putSettings(s); loadSettings(); say("Kaydedildi.") }
+}

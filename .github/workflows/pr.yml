@@ -1,0 +1,28 @@
+name: PR denetimi
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          validate-wrappers: true
+      - name: Testler ve derleme
+        run: ./gradlew --no-daemon :shared:test :daemon:test :daemon:fatJar :app:assembleDebug
+      - name: Repoda imza anahtarı ya da sır olmasın
+        run: |
+          if git ls-files | grep -Ei '\.(jks|keystore|p12|pem)$'; then echo "::error::İmza anahtarı repoya eklenmiş"; exit 1; fi
+          if git grep -nE '(sk-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{35}|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{40,})' -- . ':!**/MaskTest.kt'; then echo "::error::Olası sır bulundu"; exit 1; fi

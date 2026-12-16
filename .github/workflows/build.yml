@@ -1,42 +1,82 @@
 name: Build & Release
 
+# main'e her push: testler → daemon JAR → JAR özetini gömerek APK → "latest" release.
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # sadece release oluşturmak için
+    env:
+      VERSION: 1.1.${{ github.run_number }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
         with:
-          gradle-version: "8.9"
+          validate-wrappers: true
 
-      - name: Debug APK derle
-        run: gradle assembleDebug --no-daemon -PocderVersionCode=${{ github.run_number }}
+      - name: Testler
+        run: ./gradlew --no-daemon :shared:test :daemon:test
 
-      - name: APK'yı adlandır
+      - name: Daemon JAR
         run: |
+          ./gradlew --no-daemon :daemon:fatJar -PocderVersion="$VERSION"
           mkdir -p out
-          cp app/build/outputs/apk/debug/app-debug.apk out/Ocder-1.0.${{ github.run_number }}-debug.apk
+          cp daemon/build/libs/ocder-daemon.jar out/ocder-daemon.jar
+          echo "DAEMON_SHA=$(sha256sum out/ocder-daemon.jar | cut -d' ' -f1)" >> "$GITHUB_ENV"
 
-      - name: Release yayınla
+      - name: İmza anahtarını aç (GitHub Secrets)
+        env:
+          KS_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            printf '%s' "$KS_B64" | base64 -d > "$RUNNER_TEMP/ocder.keystore"
+            echo "OCDER_KEYSTORE_PATH=$RUNNER_TEMP/ocder.keystore" >> "$GITHUB_ENV"
+          else
+            echo "::warning::DEBUG_KEYSTORE_B64 yok: APK rastgele debug anahtarıyla imzalanır, sürümler arası güncelleme yapılamaz."
+          fi
+
+      - name: Debug APK
+        env:
+          OCDER_KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
+          OCDER_KEY_ALIAS: ${{ secrets.DEBUG_KEY_ALIAS }}
+        run: |
+          ./gradlew --no-daemon :app:assembleDebug \
+            -PocderVersion="$VERSION" -PocderVersionCode=${{ github.run_number }} \
+            -PocderDaemonSha256="$DAEMON_SHA" -PocderRepo="${{ github.repository }}"
+          cp app/build/outputs/apk/debug/app-debug.apk "out/Ocder-$VERSION-debug.apk"
+
+      - name: Kaynak ZIP ve özetler
+        run: |
+          git archive --format=zip --prefix="ocder-$VERSION/" -o "out/ocder-$VERSION-source.zip" HEAD
+          rm -f "$RUNNER_TEMP/ocder.keystore"
+          cd out && sha256sum * > SHA256SUMS && cat SHA256SUMS
+
+      - name: Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: Ocder 1.0.${{ github.run_number }}
+          tag_name: v${{ env.VERSION }}
+          name: Ocder ${{ env.VERSION }}
           target_commitish: ${{ github.sha }}
-          files: out/*.apk
+          files: out/*
           make_latest: true
           generate_release_notes: true

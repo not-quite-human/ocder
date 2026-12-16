@@ -6,29 +6,31 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
+import dev.ocder.app.notify.Notifier
+import dev.ocder.app.ui.OcderRoot
+import dev.ocder.app.ui.OcderTheme
+import dev.ocder.app.ui.OcderViewModel
 
 class MainActivity : ComponentActivity() {
     private val vm: OcderViewModel by viewModels()
-
-    private val perms = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { }
+    private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        Notifier.channels(this)
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        setContent { OcderTheme { OcderRoot(vm) } }
+    }
 
-        val need = mutableListOf("com.termux.permission.RUN_COMMAND")
-        if (Build.VERSION.SDK_INT >= 33) need += Manifest.permission.POST_NOTIFICATIONS
-        val missing = need.filter {
-            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
-        }
-        if (missing.isNotEmpty()) perms.launch(missing.toTypedArray())
-
-        setContent {
-            OcderTheme { OcderApp(vm) }
-        }
+    override fun onResume() {
+        super.onResume()
+        vm.check() // Termux'tan dönünce (izin, kurulum) durumu yenile.
     }
 }
