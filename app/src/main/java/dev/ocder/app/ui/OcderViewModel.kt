@@ -180,7 +180,12 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
     /** Uzun işlemleri tek bir yerden çalıştırır; hatayı kullanıcıya iletir. */
     private fun run(label: String?, block: suspend () -> Unit) = viewModelScope.launch {
         if (label != null) _state.update { it.copy(busy = label) }
-        try { block() } catch (e: Exception) { say(e.message ?: e.toString()) }
+        try { block() } catch (e: Exception) {
+            val msg = e.message ?: e.toString()
+            say(msg)
+            // Kısa süreli bildirim kaybolsa da hata kurulum ekranındaki kayıtta kalsın.
+            _state.update { it.copy(log = (it.log + "\nHATA: " + msg).trim().takeLast(8_000)) }
+        }
         finally { if (label != null) _state.update { it.copy(busy = null) } }
     }
 
