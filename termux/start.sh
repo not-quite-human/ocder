@@ -1,12 +1,13 @@
 # Ocder daemon'unu arka planda başlatır (zaten çalışıyorsa bir şey yapmaz).
 # Kullanım: bash -c "<bu dosya>" ocder-start
 set -eu
+# Desen köşeli parantezli: betik "bash -c <metin>" ile çalıştığı için kendi komut satırı da bu metni içerir; parantez, pgrep/pkill'in betiğin kendisini bulmasını engeller.
 JAR="$HOME/.ocder/bin/ocder-daemon.jar"
 OUT="$HOME/.ocder/logs/daemon.out"
 [ -f "$JAR" ] || { echo "daemon kurulu değil"; exit 2; }
 up() { [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 http://127.0.0.1:7420/health || true)" != "000" ]; }
-if pgrep -f "ocder-daemon.jar serve" >/dev/null 2>&1 && up; then echo "zaten çalışıyor"; exit 0; fi
-pkill -f "ocder-daemon.jar serve" 2>/dev/null || true
+if pgrep -f "ocder-daemo[n][.]jar serve" >/dev/null 2>&1 && up; then echo "zaten çalışıyor"; exit 0; fi
+pkill -f "ocder-daemo[n][.]jar serve" 2>/dev/null || true
 command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock || true
 mkdir -p "$HOME/.ocder/logs"
 nohup java -Xmx256m -Dfile.encoding=UTF-8 -jar "$JAR" serve >> "$OUT" 2>&1 &
