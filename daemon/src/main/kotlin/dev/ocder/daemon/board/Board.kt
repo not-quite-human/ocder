@@ -93,6 +93,21 @@ class Board(
         return g
     }
 
+    /**
+     * Playbook adımı için tek görevli, hemen çalışan hedef (2.19: adımlar görev olarak kuyruğa girer,
+     * izin, sınır ve bütçe kuralları aynen geçerli). [members] boşsa görev yönlendirme tablosuyla atanır.
+     */
+    fun createStepGoal(title: String, text: String, workspaceId: String, members: List<String>, role: String?, preferAgentId: String?): Pair<GoalDto, TaskDto> {
+        require(workspaces.get(workspaceId) != null) { "çalışma alanı yok" }
+        require(members.all(agentExists)) { "bilinmeyen ajan" }
+        val lead = preferAgentId ?: members.firstOrNull() ?: ""
+        val g = goals.put(GoalDto(newId(), title.take(200), text, workspaceId, lead, members, GoalState.RUNNING))
+        val t = tasks.put(TaskDto(newId(), g.id, title.take(200), text, "code", state = TaskState.QUEUED, updatedAt = now(), role = role, preferAgentId = preferAgentId))
+        events.emit("goal.created", "id" to g.id, "title" to g.title)
+        kick()
+        return g to t
+    }
+
     /** Lider ajana hedefi böldürür; sonuç onay bekler. */
     fun plan(goalId: String) {
         val g = goals.get(goalId) ?: throw NoSuchElementException("hedef yok")
@@ -263,11 +278,11 @@ class Board(
         t = tasks.get(t.id) ?: return
         when (status) {
             AgentStatus.Done -> {
-                tasks.put(t.copy(state = TaskState.DONE, lastStatus = "DONE", updatedAt = now()))
+                tasks.put(t.copy(state = TaskState.DONE, lastStatus = "DONE", result = r.text.takeLast(8000), updatedAt = now()))
                 events.emit("task.state", "id" to t.id, "state" to "DONE")
             }
-            is AgentStatus.Blocked -> attention(t, TaskState.BLOCKED, status.reason)
-            is AgentStatus.Question -> attention(t, TaskState.QUESTION, status.text)
+            is AgentStatus.Blocked -> attention(t.copy(result = r.text.takeLast(8000)), TaskState.BLOCKED, status.reason)
+            is AgentStatus.Question -> attention(t.copy(result = r.text.takeLast(8000)), TaskState.QUESTION, status.text)
         }
     }
 

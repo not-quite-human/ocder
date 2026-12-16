@@ -15,6 +15,7 @@ import dev.ocder.daemon.provider.OpenAiClient
 import dev.ocder.daemon.provider.SecretStore
 import dev.ocder.daemon.routing.Router
 import dev.ocder.daemon.budget.Budget
+import dev.ocder.daemon.playbook.Playbooks
 import dev.ocder.daemon.budget.ResponseCache
 import dev.ocder.shared.AgentDto
 import dev.ocder.daemon.opencode.AgentRuntime
@@ -81,6 +82,13 @@ class Daemon(val paths: OcderPaths, val version: String) : Closeable {
         return w <= 20_000
     }
     val handoff = Handoff(board, workspaces)
+    val playbooks = Playbooks(
+        db, events, board, scope,
+        agentExists = { opencode.agents.get(it) != null },
+        roleAgents = { router.roles.get(it)?.agentIds },
+        workspaceExists = { workspaces.get(it) != null },
+        testCommandOf = { workspaces.get(it)?.testCommand?.takeIf { c -> c.isNotBlank() } },
+    )
 
     /** Ayar yoksa kurulumun yazdığı grun sarmalayıcısı (~/.ocder/bin/opencode), o da yoksa PATH'teki opencode. */
     fun opencodeCommand(): String = db.setting("opencodeCmd") ?: defaultOpencode(paths)
@@ -89,6 +97,7 @@ class Daemon(val paths: OcderPaths, val version: String) : Closeable {
         runCatching { budget.prune() }
         board.recover()
         board.start()
+        playbooks.start()
         opencode.startHealthMonitor()
         events.emit("daemon.started", "version" to version)
     }

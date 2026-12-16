@@ -347,12 +347,12 @@ Not: Birden çok hesabı sadece ücretsiz kotayı aşmak için açmak bazı sağ
 
 ### 9.4 Playbook'lar (zamanlanmış ve koşullu prompt dizileri)
 
-- [ ] **2.14 Veri modeli.** `Playbook(id, ad, açıklama, etkin)`, `Step(sıra, prompt, hedef: ajan|rol|"hedefe dönüştür"|bildirim, çalışma alanı, tetikleyici, koşul, hata politikası)`, `Run(id, playbookId, başlangıç, durum, adım sonuçları)`.
-- [ ] **2.15 Tetikleyiciler.** Saat (tek seferlik ya da cron ifadesi, telefonun saat dilimi), önceki adım bitince, başka bir görev/playbook bitince, durum şuysa (DONE / FAILED), elle.
-- [ ] **2.16 Koşullar.** Önceki sonuçta şu metin geçerse/geçmezse, test geçtiyse, (Faz 3'te) CI yeşilse.
-- [ ] **2.17 Değişkenler.** `{{önceki.özet}}`, `{{adım.N.sonuç}}`, `{{görev.dal}}`, `{{tarih}}`, `{{çalışma_alanı}}`.
-- [ ] **2.18 Hata politikası.** Dur / atla / N kez tekrar dene.
-- [ ] **2.19 Zamanlayıcı.** Daemon içinde; adımlar görev olarak kuyruğa girer, bütün kuyruk kuralları (izin, sınır, bütçe) geçerli. Telefon uykudayken kaçan tetikler uyanınca bir kez çalışır (yapılandırılabilir).
+- [x] **2.14 Veri modeli.** `Playbook(id, ad, açıklama, etkin)`, `Step(sıra, prompt, hedef: ajan|rol|"hedefe dönüştür"|bildirim, çalışma alanı, tetikleyici, koşul, hata politikası)`, `Run(id, playbookId, başlangıç, durum, adım sonuçları)`.
+- [x] **2.15 Tetikleyiciler.** Saat (tek seferlik ya da cron ifadesi, telefonun saat dilimi), önceki adım bitince, başka bir görev/playbook bitince, durum şuysa (DONE / FAILED), elle.
+- [x] **2.16 Koşullar.** Önceki sonuçta şu metin geçerse/geçmezse, test geçtiyse, (Faz 3'te) CI yeşilse.
+- [x] **2.17 Değişkenler.** `{{önceki.özet}}`, `{{adım.N.sonuç}}`, `{{görev.dal}}`, `{{tarih}}`, `{{çalışma_alanı}}`.
+- [x] **2.18 Hata politikası.** Dur / atla / N kez tekrar dene.
+- [x] **2.19 Zamanlayıcı.** Daemon içinde; adımlar görev olarak kuyruğa girer, bütün kuyruk kuralları (izin, sınır, bütçe) geçerli. Telefon uykudayken kaçan tetikler uyanınca bir kez çalışır (yapılandırılabilir).
 - [ ] **2.20 Panel.** Playbook listesi, düzenleyici (adım ekle/sırala/sürükle), zamanlama, çalıştırma geçmişi, elle başlat/durdur.
 
 Örnek:

@@ -115,6 +115,8 @@ class Db(file: File) : Closeable {
             listOf(entity("roles")),
             // Faz 2: günlük kullanım ve yanıt önbelleği.
             listOf(entity("usage_daily"), entity("response_cache")),
+            // Faz 2: playbook'lar ve çalıştırma geçmişi.
+            listOf(entity("playbooks"), entity("playbook_runs")),
         )
     }
 }
