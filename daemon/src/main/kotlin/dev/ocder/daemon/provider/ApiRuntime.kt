@@ -47,6 +47,8 @@ class ApiRuntime(
     private val cfg: ApiRuntimeConfig = ApiRuntimeConfig(),
     /** Her başarılı çağrıdan sonra kullanım (2.12 bütçe sayacı buraya bağlanır). */
     private val onUsage: (agentId: String, keyId: String, model: String, usage: Usage) -> Unit = { _, _, _, _ -> },
+    /** 2.12: ajanın günlük bütçesi var mı (her turda bakılır). */
+    private val agentOk: (String) -> Boolean = { true },
 ) : AgentRuntime {
     private val tasks = ConcurrentHashMap<String, Deferred<PromptResult>>()
     private val chats = ConcurrentHashMap<String, MutableList<Msg>>()
@@ -93,6 +95,7 @@ class ApiRuntime(
         }
         var usage = Usage()
         repeat(cfg.maxTurns) {
+            if (!agentOk(agent.id)) throw AllKeysLimitedException(KeyRing.BUDGET_WAIT_MS, "${agent.name}: günlük bütçe doldu")
             val req = LlmRequest(agent.model, systemPrompt(root, readOnly), synchronized(history) { history.toList() }, tools.specs, cfg.maxTokens)
             val (keyId, resp) = callWithKeys(agent, client, req)
             usage += resp.usage

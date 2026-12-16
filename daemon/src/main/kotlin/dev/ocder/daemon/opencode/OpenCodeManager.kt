@@ -82,9 +82,12 @@ class OpenCodeManager(
         checkKeys(req.kind, req.keyIds)
         val api = req.kind != AgentKind.OPENCODE
         if (api) require(req.model.isNotBlank()) { "model gerekli" }
+        checkPrices(req.inputPricePerM, req.outputPricePerM, req.dailyTokenLimit, req.dailyCostLimit)
         val a = AgentDto(
             id = newId(), name = name, kind = req.kind, model = req.model.trim(), workspaceId = req.workspaceId,
             state = if (api) AgentState.IDLE else AgentState.STOPPED, keyIds = req.keyIds,
+            inputPricePerM = req.inputPricePerM, outputPricePerM = req.outputPricePerM,
+            dailyTokenLimit = req.dailyTokenLimit, dailyCostLimit = req.dailyCostLimit,
         )
         if (!api) {
             secureDir(paths.account(a.id))
@@ -101,7 +104,13 @@ class OpenCodeManager(
         patch.keyIds?.let { checkKeys(cur.kind, it) }
         if (cur.kind != AgentKind.OPENCODE) patch.model?.let { require(it.isNotBlank()) { "model gerekli" } }
         val a = agents.update(id) {
-            it.copy(name = patch.name?.trim() ?: it.name, model = patch.model?.trim() ?: it.model, workspaceId = patch.workspaceId ?: it.workspaceId, keyIds = patch.keyIds ?: it.keyIds)
+            val n = it.copy(
+                name = patch.name?.trim() ?: it.name, model = patch.model?.trim() ?: it.model, workspaceId = patch.workspaceId ?: it.workspaceId, keyIds = patch.keyIds ?: it.keyIds,
+                inputPricePerM = patch.inputPricePerM ?: it.inputPricePerM, outputPricePerM = patch.outputPricePerM ?: it.outputPricePerM,
+                dailyTokenLimit = patch.dailyTokenLimit ?: it.dailyTokenLimit, dailyCostLimit = patch.dailyCostLimit ?: it.dailyCostLimit,
+            )
+            checkPrices(n.inputPricePerM, n.outputPricePerM, n.dailyTokenLimit, n.dailyCostLimit)
+            n
         } ?: throw NoSuchElementException("ajan yok")
         events.emit("agent.updated", "id" to id)
         return a
@@ -338,6 +347,10 @@ class OpenCodeManager(
     }
 
     companion object {
+        private fun checkPrices(inP: Double, outP: Double, tok: Long, cost: Double) {
+            require(listOf(inP, outP, cost).all { it >= 0.0 && it.isFinite() } && tok >= 0) { "fiyat ve sınırlar negatif olamaz" }
+        }
+
         fun freePort(): Int {
             for (p in (4100..4999).shuffled()) {
                 runCatching { ServerSocket(p, 1, InetAddress.getLoopbackAddress()).use { return p } }

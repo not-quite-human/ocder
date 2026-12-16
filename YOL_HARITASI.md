@@ -339,9 +339,9 @@ Amaç: Gemini, ChatGPT ve Claude API ajanları eklenir; hangi modelin nerede kul
 
 - [x] **2.9 Hız sınırı sayacı.** Anahtar başına istek/dk ve token/dk için token bucket; sağlayıcı yanıt başlıklarından güncellenir.
 - [x] **2.10 429 / kota.** Üstel geri çekilme; tablodaki sıradaki seçeneğe otomatik geçiş; görev kaybolmaz.
-- [ ] **2.11 Yanıt önbelleği.** (model, sistem prompt'u, girdi) özeti → yanıt; planlama ve özet işleri için; kod yazan oturumlar önbelleğe alınmaz; süre ve boyut sınırlı.
-- [ ] **2.12 Bütçe.** Sağlayıcı/anahtar başına günlük token ve maliyet sınırı; dolunca o seçenek "müsait değil" olur, hiçbir seçenek kalmazsa kuyruk durur ve bildirim gider. Panelde günlük kullanım grafiği.
-- [ ] **2.13 Bağlam disiplini.** Büyük modellere tam repo yerine özet + diff; özetler daemon tarafından deterministik üretilir (dosya ağacı, diff istatistiği, son hatalar).
+- [x] **2.11 Yanıt önbelleği.** (model, sistem prompt'u, girdi) özeti → yanıt; planlama ve özet işleri için; kod yazan oturumlar önbelleğe alınmaz; süre ve boyut sınırlı.
+- [x] **2.12 Bütçe.** Sağlayıcı/anahtar başına günlük token ve maliyet sınırı; dolunca o seçenek "müsait değil" olur, hiçbir seçenek kalmazsa kuyruk durur ve bildirim gider. Panelde günlük kullanım grafiği.
+- [x] **2.13 Bağlam disiplini.** Büyük modellere tam repo yerine özet + diff; özetler daemon tarafından deterministik üretilir (dosya ağacı, diff istatistiği, son hatalar).
 
 Not: Birden çok hesabı sadece ücretsiz kotayı aşmak için açmak bazı sağlayıcıların kullanım koşullarına aykırı olabilir. Ocder anahtar havuzunu ve geçişi destekler; kullanılan anahtarların koşullara uygunluğu kullanıcının sorumluluğundadır.
 

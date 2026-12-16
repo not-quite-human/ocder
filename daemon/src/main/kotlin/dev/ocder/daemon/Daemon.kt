@@ -14,6 +14,9 @@ import dev.ocder.daemon.provider.KeyRing
 import dev.ocder.daemon.provider.OpenAiClient
 import dev.ocder.daemon.provider.SecretStore
 import dev.ocder.daemon.routing.Router
+import dev.ocder.daemon.budget.Budget
+import dev.ocder.daemon.budget.ResponseCache
+import dev.ocder.shared.AgentDto
 import dev.ocder.daemon.opencode.AgentRuntime
 import dev.ocder.daemon.opencode.PromptResult
 import dev.ocder.shared.AgentKind
@@ -43,7 +46,7 @@ class Daemon(val paths: OcderPaths, val version: String) : Closeable {
     val github = GithubAccounts(paths, db, events, scope, ghCmd = { db.setting("ghCmd") ?: "gh" })
     val workspaces = Workspaces(paths, db, events, Git(), githubEnv = { github.env(it) }, clone = { a, r, d -> github.clone(a, r, d) })
     val secrets = SecretStore(paths.secrets)
-    val keys = KeyRing(db, secrets, events)
+    val keys: KeyRing = KeyRing(db, secrets, events, usable = { budget.keyOk(it) })
     val opencode = OpenCodeManager(
         paths, db, events, { policy }, approvals, http, scope,
         opencodeCmd = { opencodeCommand().split(' ').filter { it.isNotBlank() } },
@@ -54,11 +57,21 @@ class Daemon(val paths: OcderPaths, val version: String) : Closeable {
         opencode.agents, keys,
         mapOf(AgentKind.GEMINI to GeminiClient(http), AgentKind.OPENAI to OpenAiClient(http), AgentKind.ANTHROPIC to AnthropicClient(http)),
         { policy }, approvals, events, scope,
+        onUsage = { agentId, keyId, _, u -> budget.record(agentId, keyId, u.inputTokens, u.outputTokens) },
+        agentOk = { budget.agentOk(it) },
     )
-    /** Ajanın türüne göre OpenCode ya da API çalışma zamanı. */
-    val runtime = AgentRuntimes({ opencode.agents.get(it)?.kind }, opencode, api)
-    val router = Router(db, events, agentExists = { opencode.agents.get(it) != null }, available = ::apiAgentReady)
-    val board = Board(db, events, workspaces, runtime, Planner(runtime), scope, agentExists = { opencode.agents.get(it) != null }, router = router)
+    val budget: Budget = Budget(db, events, agent = { opencode.agents.get(it) }, key = { keys.get(it) })
+    val cache = ResponseCache(db)
+    /** Ajanın türüne göre OpenCode ya da API çalışma zamanı; salt okunur işler önbellekten, OpenCode kullanımı bütçeye. */
+    val runtime = AgentRuntimes(
+        { opencode.agents.get(it) }, opencode, api, cache,
+        recordOpenCode = { id, r -> budget.record(id, null, r.inputTokens, r.outputTokens, r.cost) },
+    )
+    val router = Router(db, events, agentExists = { opencode.agents.get(it) != null }, available = { apiAgentReady(it) && budget.agentOk(it) })
+    val board = Board(
+        db, events, workspaces, runtime, Planner(runtime), scope, agentExists = { opencode.agents.get(it) != null }, router = router,
+        needsContext = { opencode.agents.get(it)?.kind?.let { k -> k != AgentKind.OPENCODE } ?: false },
+    )
 
     /** API ajanı: bağlı anahtarlarından biri kısa süre içinde kullanılabilir mi. OpenCode hesapları her zaman evet. */
     private fun apiAgentReady(agentId: String): Boolean {
@@ -73,6 +86,7 @@ class Daemon(val paths: OcderPaths, val version: String) : Closeable {
     fun opencodeCommand(): String = db.setting("opencodeCmd") ?: defaultOpencode(paths)
 
     fun start() {
+        runCatching { budget.prune() }
         board.recover()
         board.start()
         opencode.startHealthMonitor()
@@ -90,11 +104,25 @@ class Daemon(val paths: OcderPaths, val version: String) : Closeable {
 fun defaultOpencode(paths: OcderPaths): String =
     java.io.File(paths.root, "bin/opencode").takeIf { it.canExecute() }?.path ?: "opencode"
 
-class AgentRuntimes(private val kindOf: (String) -> AgentKind?, private val opencode: AgentRuntime, private val api: AgentRuntime) : AgentRuntime {
-    private fun pick(agentId: String) = if ((kindOf(agentId) ?: AgentKind.OPENCODE) == AgentKind.OPENCODE) opencode else api
-
-    override suspend fun run(agentId: String, root: java.io.File, title: String, prompt: String, taskId: String?, timeoutMs: Long, readOnly: Boolean): PromptResult =
-        pick(agentId).run(agentId, root, title, prompt, taskId, timeoutMs, readOnly)
+class AgentRuntimes(
+    private val agentOf: (String) -> AgentDto?,
+    private val opencode: AgentRuntime,
+    private val api: AgentRuntime,
+    private val cache: ResponseCache? = null,
+    private val recordOpenCode: (String, PromptResult) -> Unit = { _, _ -> },
+    private val headOf: suspend (java.io.File) -> String = { dir -> Proc.run(listOf("git", "rev-parse", "HEAD"), cwd = dir).stdout.trim() },
+) : AgentRuntime {
+    override suspend fun run(agentId: String, root: java.io.File, title: String, prompt: String, taskId: String?, timeoutMs: Long, readOnly: Boolean): PromptResult {
+        val a = agentOf(agentId)
+        val isOpenCode = (a?.kind ?: AgentKind.OPENCODE) == AgentKind.OPENCODE
+        // 2.11: yalnızca salt okunur işler (planlama, özet) önbelleğe girer; anahtar depo durumunu (HEAD) da içerir.
+        val key = if (readOnly && cache != null && a != null) ResponseCache.key(a.kind.name, a.model, agentId, root.path, headOf(root), prompt) else null
+        key?.let { k -> cache!!.get(k)?.let { return PromptResult(it) } }
+        val r = (if (isOpenCode) opencode else api).run(agentId, root, title, prompt, taskId, timeoutMs, readOnly)
+        if (isOpenCode) recordOpenCode(agentId, r)
+        if (key != null && r.error == null) cache!!.put(key, r.text)
+        return r
+    }
 
     override suspend fun abort(taskId: String) { opencode.abort(taskId); api.abort(taskId) }
 }

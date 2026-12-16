@@ -28,6 +28,12 @@ data class AgentDto(
     val lastError: String? = null,
     /** API sağlayıcılı ajanlarda (Gemini/OpenAI/Anthropic) bağlı anahtarlar, sırayla denenir. */
     val keyIds: List<String> = emptyList(),
+    /** 2.12 Maliyet hesabı için model fiyatı (USD / 1M token). OpenCode maliyeti kendisi bildirir. */
+    val inputPricePerM: Double = 0.0,
+    val outputPricePerM: Double = 0.0,
+    /** 2.12 Günlük sınırlar; 0 = sınırsız. */
+    val dailyTokenLimit: Long = 0,
+    val dailyCostLimit: Double = 0.0,
 )
 
 @Serializable
@@ -37,6 +43,10 @@ data class NewAgent(
     val workspaceId: String? = null,
     val kind: AgentKind = AgentKind.OPENCODE,
     val keyIds: List<String> = emptyList(),
+    val inputPricePerM: Double = 0.0,
+    val outputPricePerM: Double = 0.0,
+    val dailyTokenLimit: Long = 0,
+    val dailyCostLimit: Double = 0.0,
 )
 
 @Serializable
@@ -45,6 +55,10 @@ data class AgentPatch(
     val model: String? = null,
     val workspaceId: String? = null,
     val keyIds: List<String>? = null,
+    val inputPricePerM: Double? = null,
+    val outputPricePerM: Double? = null,
+    val dailyTokenLimit: Long? = null,
+    val dailyCostLimit: Double? = null,
 )
 
 /** 2.5 Sağlayıcı API anahtarı: değer daemon'da şifreli durur, panele yalnızca ipucu (son 4 hane) gelir. */
@@ -58,6 +72,9 @@ data class ApiKeyDto(
     val requestsPerMin: Int = 60,
     val tokensPerMin: Int = 1_000_000,
     val createdAt: Long = 0,
+    /** 2.12 Günlük sınırlar; 0 = sınırsız. */
+    val dailyTokenLimit: Long = 0,
+    val dailyCostLimit: Double = 0.0,
 )
 
 @Serializable
@@ -68,10 +85,43 @@ data class NewApiKey(
     val value: String,
     val requestsPerMin: Int = 60,
     val tokensPerMin: Int = 1_000_000,
+    val dailyTokenLimit: Long = 0,
+    val dailyCostLimit: Double = 0.0,
 )
 
 @Serializable
-data class ApiKeyPatch(val label: String? = null, val requestsPerMin: Int? = null, val tokensPerMin: Int? = null)
+data class ApiKeyPatch(
+    val label: String? = null,
+    val requestsPerMin: Int? = null,
+    val tokensPerMin: Int? = null,
+    val dailyTokenLimit: Long? = null,
+    val dailyCostLimit: Double? = null,
+)
+
+@Serializable enum class UsageScope { AGENT, KEY }
+
+/** 2.12 Günlük kullanım satırı (telefonun saat diliminde gün). */
+@Serializable
+data class UsageDto(
+    val id: String,
+    val day: String,
+    val scope: UsageScope,
+    val ref: String,
+    val inputTokens: Long = 0,
+    val outputTokens: Long = 0,
+    val cost: Double = 0.0,
+    val requests: Long = 0,
+) {
+    val tokens get() = inputTokens + outputTokens
+}
+
+@Serializable
+data class BudgetStatusDto(
+    val day: String,
+    val usage: List<UsageDto>,
+    /** Bütçesi dolmuş ajan ve anahtar kimlikleri. */
+    val exhausted: List<String>,
+)
 
 @Serializable enum class WorkspaceType { LOCAL, GITHUB }
 
