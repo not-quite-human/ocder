@@ -1,0 +1,328 @@
+package dev.ocder.daemon.opencode
+
+import dev.ocder.daemon.Db
+import dev.ocder.daemon.EventBus
+import dev.ocder.daemon.Log
+import dev.ocder.daemon.OcderPaths
+import dev.ocder.daemon.Proc
+import dev.ocder.daemon.newId
+import dev.ocder.daemon.randomSecret
+import dev.ocder.daemon.secureDir
+import dev.ocder.daemon.policy.Approvals
+import dev.ocder.daemon.policy.Decision
+import dev.ocder.daemon.policy.PermissionPolicy
+import dev.ocder.daemon.policy.PermissionRequest
+import dev.ocder.shared.AgentDto
+import dev.ocder.shared.AgentKind
+import dev.ocder.shared.AgentPatch
+import dev.ocder.shared.AgentState
+import dev.ocder.shared.NewAgent
+import dev.ocder.shared.OcderJson
+import io.ktor.client.HttpClient
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import java.io.File
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.util.concurrent.ConcurrentHashMap
+
+/** Görev ve sohbetleri çalıştıran ajan çalışma zamanı (Faz 1: OpenCode; Faz 2'de diğer sağlayıcılar). */
+interface AgentRuntime {
+    /** Ajanı `root` dizininde, verilen görev için çalıştırır; yanıt tamamlanınca döner. */
+    suspend fun run(agentId: String, root: File, title: String, prompt: String, taskId: String?, timeoutMs: Long, readOnly: Boolean = false): PromptResult
+    suspend fun abort(taskId: String)
+}
+
+private data class Running(val process: Process, val port: Int, val client: OpenCodeClient, val events: Job, var failures: Int = 0)
+private data class SessionCtx(val agentId: String, val root: File, val taskId: String?, val readOnly: Boolean = false)
+
+/**
+ * OpenCode hesapları: her biri ayrı XDG dizinleri, ayrı `opencode serve` süreci
+ * (127.0.0.1, boş port, rastgele parola ile Basic auth).
+ */
+class OpenCodeManager(
+    private val paths: OcderPaths,
+    private val db: Db,
+    private val events: EventBus,
+    private val policy: () -> PermissionPolicy,
+    private val approvals: Approvals,
+    private val http: HttpClient,
+    private val scope: CoroutineScope,
+    private val opencodeCmd: () -> List<String> = { listOf("opencode") },
+    private val workspaceRoot: (String?) -> File?,
+) : AgentRuntime {
+    val agents = db.table("agents", AgentDto.serializer()) { it.id }
+    private val running = ConcurrentHashMap<String, Running>()
+    private val locks = ConcurrentHashMap<String, Mutex>()
+    private val sessions = ConcurrentHashMap<String, SessionCtx>()
+    private val taskSessions = ConcurrentHashMap<String, Pair<String, String>>() // taskId -> (agentId, sessionId)
+    @Volatile var opencodeVersion: String? = null; private set
+
+    fun list(): List<AgentDto> = agents.all()
+
+    fun create(req: NewAgent): AgentDto {
+        val name = req.name.trim()
+        require(name.isNotEmpty() && name.length <= 40) { "ad 1-40 karakter olmalı" }
+        require(agents.all().none { it.name.equals(name, true) }) { "bu ad kullanılıyor" }
+        val a = AgentDto(id = newId(), name = name, kind = AgentKind.OPENCODE, model = req.model.trim(), workspaceId = req.workspaceId)
+        secureDir(paths.account(a.id))
+        writeConfig(a.id)
+        agents.put(a)
+        events.emit("agent.created", "id" to a.id, "name" to a.name)
+        return a
+    }
+
+    fun update(id: String, patch: AgentPatch): AgentDto {
+        patch.name?.let { n -> require(agents.all().none { it.id != id && it.name.equals(n.trim(), true) }) { "bu ad kullanılıyor" } }
+        val a = agents.update(id) { it.copy(name = patch.name?.trim() ?: it.name, model = patch.model?.trim() ?: it.model, workspaceId = patch.workspaceId ?: it.workspaceId) }
+            ?: throw NoSuchElementException("ajan yok")
+        events.emit("agent.updated", "id" to id)
+        return a
+    }
+
+    suspend fun delete(id: String) {
+        stop(id)
+        agents.delete(id)
+        paths.account(id).deleteRecursively()
+        events.emit("agent.deleted", "id" to id)
+    }
+
+    /** Hesabın OpenCode ortam değişkenleri (sır içermez). */
+    fun env(id: String): Map<String, String> {
+        val dir = paths.account(id)
+        return mapOf(
+            "XDG_DATA_HOME" to File(dir, "data").path,
+            "XDG_CONFIG_HOME" to File(dir, "config").path,
+            "XDG_STATE_HOME" to File(dir, "state").path,
+            "XDG_CACHE_HOME" to File(dir, "cache").path,
+            "OCDER_ACCOUNT" to id,
+        )
+    }
+
+    /**
+     * Hesabın `opencode.json`'una izin bloğunu yazar; kullanıcının diğer ayarları korunur.
+     * Tüm komut ve düzenlemeler "ask" olarak daemon'a gelir, daemon kurallarla yanıtlar;
+     * daemon'a ulaşılamazsa hiçbir şey sorulmadan çalışmaz.
+     */
+    fun writeConfig(id: String) {
+        val dir = File(paths.account(id), "config/opencode").also { secureDir(it.parentFile); secureDir(it) }
+        listOf("data", "state", "cache").forEach { secureDir(File(paths.account(id), it)) }
+        val f = File(dir, "opencode.json")
+        val existing: JsonObject = if (f.exists()) runCatching { OcderJson.parseToJsonElement(f.readText()).jsonObject }.getOrElse {
+            Log.warn("hesap $id: opencode.json okunamadı, izin bloğu yazılmadı"); return
+        } else JsonObject(emptyMap())
+        val permission = buildJsonObject {
+            put("edit", "ask"); put("bash", "ask"); put("webfetch", "ask")
+            put("external_directory", "deny"); put("doom_loop", "ask")
+        }
+        val merged = JsonObject(existing + ("permission" to permission) + ("autoupdate" to kotlinx.serialization.json.JsonPrimitive(false)))
+        f.writeText(OcderJson.encodeToString(JsonObject.serializer(), merged))
+    }
+
+    fun client(id: String): OpenCodeClient? = running[id]?.client
+
+    private fun setState(id: String, state: AgentState, err: String? = null) {
+        agents.update(id) { it.copy(state = state, lastError = err) }
+        events.emit("agent.state", "id" to id, "state" to state.name, "error" to err)
+    }
+
+    suspend fun ensureStarted(id: String): OpenCodeClient = locks.getOrPut(id) { Mutex() }.withLock {
+        running[id]?.let { r -> if (r.process.isAlive) return r.client }
+        startLocked(id)
+    }
+
+    suspend fun start(id: String) { ensureStarted(id) }
+
+    private suspend fun startLocked(id: String): OpenCodeClient {
+        val agent = agents.get(id) ?: throw NoSuchElementException("ajan yok")
+        setState(id, AgentState.STARTING)
+        writeConfig(id)
+        val port = freePort()
+        val password = randomSecret()
+        val cwd = workspaceRoot(agent.workspaceId)?.takeIf { it.isDirectory } ?: File(System.getProperty("user.home"))
+        val pb = ProcessBuilder(opencodeCmd() + listOf("serve", "--hostname", "127.0.0.1", "--port", port.toString()))
+            .directory(cwd)
+            .redirectErrorStream(true)
+            .redirectOutput(ProcessBuilder.Redirect.appendTo(File(paths.logs, "opencode-$id.log")))
+        pb.environment().putAll(env(id))
+        pb.environment()["OPENCODE_SERVER_PASSWORD"] = password
+        pb.environment().remove("OPENCODE_SERVER_USERNAME")
+        val process = try { pb.start() } catch (e: Exception) {
+            setState(id, AgentState.ERROR, "opencode başlatılamadı: ${e.message}")
+            throw IllegalStateException("opencode başlatılamadı. Termux'ta kurulu mu? (${e.message})")
+        }
+        val client = OpenCodeClient("http://127.0.0.1:$port", password, http)
+        var version: String? = null
+        repeat(60) {
+            if (!process.isAlive) return@repeat
+            version = client.health()
+            if (version != null) return@repeat
+            delay(500)
+        }
+        if (version == null) {
+            Proc.kill(process)
+            setState(id, AgentState.ERROR, "opencode sunucusu yanıt vermedi (log: ~/.ocder/logs/opencode-$id.log)")
+            throw IllegalStateException("opencode sunucusu başlamadı")
+        }
+        opencodeVersion = version
+        val job = scope.launch { client.globalEvents().collect { onEvent(id, client, it) } }
+        running[id] = Running(process, port, client, job)
+        setState(id, AgentState.IDLE)
+        Log.info("hesap $id başladı: port $port, OpenCode $version")
+        return client
+    }
+
+    suspend fun stop(id: String) = locks.getOrPut(id) { Mutex() }.withLock {
+        running.remove(id)?.let { r -> r.events.cancel(); Proc.kill(r.process) }
+        if (agents.get(id) != null) setState(id, AgentState.STOPPED)
+    }
+
+    fun stopAll() {
+        running.forEach { (_, r) -> r.events.cancel(); Proc.kill(r.process) }
+        running.clear()
+    }
+
+    /** Çöken sunucuları yeniden başlatır (üstel geri çekilme, 3 denemeden sonra ERROR). */
+    fun startHealthMonitor(): Job = scope.launch {
+        while (isActive) {
+            delay(15_000)
+            for ((id, r) in running.toMap()) {
+                val healthy = r.process.isAlive && r.client.health() != null
+                if (healthy) { r.failures = 0; continue }
+                r.failures++
+                Log.warn("hesap $id sağlıksız (${r.failures}. kez)")
+                if (r.failures >= 3) {
+                    running.remove(id); r.events.cancel(); Proc.kill(r.process)
+                    setState(id, AgentState.ERROR, "OpenCode sunucusu 3 kez yanıt vermedi")
+                    events.emit("notify", "level" to "error", "text" to "${agents.get(id)?.name ?: id} hesabının sunucusu durdu")
+                } else {
+                    delay(1_000L shl r.failures)
+                    runCatching { running.remove(id); r.events.cancel(); Proc.kill(r.process); ensureStarted(id) }
+                        .onFailure { Log.error("hesap $id yeniden başlatılamadı", it) }
+                }
+            }
+        }
+    }
+
+    override suspend fun run(agentId: String, root: File, title: String, prompt: String, taskId: String?, timeoutMs: Long, readOnly: Boolean): PromptResult {
+        val agent = agents.get(agentId) ?: throw NoSuchElementException("ajan yok")
+        val client = ensureStarted(agentId)
+        val sessionId = client.createSession(root.path, title.take(80))
+        sessions[sessionId] = SessionCtx(agentId, root, taskId, readOnly)
+        taskId?.let { taskSessions[it] = agentId to sessionId }
+        setState(agentId, AgentState.BUSY)
+        return try {
+            client.prompt(sessionId, root.path, prompt, agent.model.ifBlank { null }, timeoutMs)
+        } finally {
+            taskId?.let { taskSessions.remove(it) }
+            if (running.containsKey(agentId)) setState(agentId, AgentState.IDLE)
+        }
+    }
+
+    /** Doğrudan sohbet: ajanın kalıcı sohbet oturumu. */
+    suspend fun chat(agentId: String, text: String, newSession: Boolean): PromptResult {
+        val agent = agents.get(agentId) ?: throw NoSuchElementException("ajan yok")
+        val root = workspaceRoot(agent.workspaceId) ?: File(System.getProperty("user.home"))
+        val client = ensureStarted(agentId)
+        val key = "chat.$agentId"
+        val sid = db.setting(key)?.takeIf { !newSession } ?: client.createSession(root.path, "Ocder sohbet").also { db.setSetting(key, it) }
+        sessions[sid] = SessionCtx(agentId, root, null)
+        setState(agentId, AgentState.BUSY)
+        return try {
+            runCatching { client.prompt(sid, root.path, text, agent.model.ifBlank { null }, 30 * 60_000L) }.getOrElse { e ->
+                // Oturum OpenCode yeniden başladığı için kaybolmuş olabilir: bir kez yenisiyle dene.
+                if (e is OpenCodeException && e.message?.contains("404") == true) {
+                    val n = client.createSession(root.path, "Ocder sohbet").also { db.setSetting(key, it) }
+                    sessions[n] = SessionCtx(agentId, root, null)
+                    client.prompt(n, root.path, text, agent.model.ifBlank { null }, 30 * 60_000L)
+                } else throw e
+            }
+        } finally {
+            if (running.containsKey(agentId)) setState(agentId, AgentState.IDLE)
+        }
+    }
+
+    suspend fun abortChat(agentId: String) {
+        val sid = db.setting("chat.$agentId") ?: return
+        val ctx = sessions[sid] ?: return
+        client(agentId)?.abort(sid, ctx.root.path)
+    }
+
+    override suspend fun abort(taskId: String) {
+        val (agentId, sid) = taskSessions[taskId] ?: return
+        val ctx = sessions[sid] ?: return
+        client(agentId)?.abort(sid, ctx.root.path)
+    }
+
+    private suspend fun onEvent(agentId: String, client: OpenCodeClient, ev: JsonObject) {
+        val payload = ev["payload"]?.jsonObject ?: return
+        val type = payload["type"]?.jsonPrimitive?.contentOrNull ?: return
+        val props = payload["properties"]?.jsonObject ?: return
+        when (type) {
+            "permission.asked" -> handlePermission(agentId, client, ev["directory"]?.jsonPrimitive?.contentOrNull, props)
+            "message.part.updated" -> {
+                val part = props["part"]?.jsonObject ?: return
+                val sid = part["sessionID"]?.jsonPrimitive?.contentOrNull ?: return
+                val ctx = sessions[sid] ?: return
+                val ptype = part["type"]?.jsonPrimitive?.contentOrNull
+                if (ptype == "tool") {
+                    val tool = part["tool"]?.jsonPrimitive?.contentOrNull
+                    val status = part["state"]?.jsonObject?.get("status")?.jsonPrimitive?.contentOrNull
+                    events.emit("agent.activity", "id" to agentId, "taskId" to ctx.taskId, "tool" to tool, "status" to status)
+                }
+            }
+        }
+    }
+
+    private suspend fun handlePermission(agentId: String, client: OpenCodeClient, directory: String?, props: JsonObject) {
+        val requestId = props["id"]?.jsonPrimitive?.contentOrNull ?: return
+        val sid = props["sessionID"]?.jsonPrimitive?.contentOrNull
+        val ctx = sid?.let { sessions[it] }
+        val perm = props["permission"]?.jsonPrimitive?.contentOrNull ?: "?"
+        val patterns = (props["patterns"] as? JsonArray)?.mapNotNull { it.jsonPrimitive.contentOrNull } ?: emptyList()
+        val meta = props["metadata"] as? JsonObject
+        val req = PermissionRequest(
+            permission = perm,
+            patterns = patterns,
+            command = meta?.get("command")?.jsonPrimitive?.contentOrNull,
+            path = (meta?.get("filepath") ?: meta?.get("filePath") ?: meta?.get("path"))?.jsonPrimitive?.contentOrNull,
+        )
+        val decision = when {
+            ctx == null -> Decision.ASK
+            ctx.readOnly -> policy().decideReadOnly(req, ctx.root)
+            else -> policy().decide(req, ctx.root)
+        }
+        val detail = "$perm: " + (req.command ?: req.path ?: patterns.joinToString(", ")).take(500)
+        when (decision) {
+            Decision.ALLOW -> client.replyPermission(requestId, "once", directory)
+            Decision.DENY -> {
+                client.replyPermission(requestId, "reject", directory)
+                events.emit("permission.denied", "agentId" to agentId, "taskId" to ctx?.taskId, "detail" to detail)
+            }
+            Decision.ASK -> approvals.request(agentId, ctx?.taskId, perm, detail) { allow ->
+                client.replyPermission(requestId, if (allow) "once" else "reject", directory)
+            }
+        }
+    }
+
+    companion object {
+        fun freePort(): Int {
+            for (p in (4100..4999).shuffled()) {
+                runCatching { ServerSocket(p, 1, InetAddress.getLoopbackAddress()).use { return p } }
+            }
+            error("boş port bulunamadı")
+        }
+    }
+}

@@ -1,0 +1,305 @@
+package dev.ocder.daemon.board
+
+import dev.ocder.daemon.Db
+import dev.ocder.daemon.EventBus
+import dev.ocder.daemon.Log
+import dev.ocder.daemon.newId
+import dev.ocder.daemon.opencode.AgentRuntime
+import dev.ocder.daemon.workspace.MergeResult
+import dev.ocder.daemon.workspace.Workspaces
+import dev.ocder.shared.AgentStatus
+import dev.ocder.shared.GoalDto
+import dev.ocder.shared.GoalState
+import dev.ocder.shared.NewGoal
+import dev.ocder.shared.PlanDto
+import dev.ocder.shared.STATUS_INSTRUCTION
+import dev.ocder.shared.TaskDraft
+import dev.ocder.shared.TaskDto
+import dev.ocder.shared.TaskPatch
+import dev.ocder.shared.TaskState
+import dev.ocder.shared.parseStatus
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+
+data class BoardConfig(
+    val taskTimeoutMs: Long = 45 * 60_000L,
+    val maxAttempts: Int = 3,
+    val tickMs: Long = 10_000L,
+)
+
+/**
+ * Görev kuyruğu ve durum makinesi. Tüm kararlar burada, deterministik olarak verilir:
+ * dağıtım, hatırlatma, yeniden deneme, zaman aşımı ve birleştirme sırası.
+ *
+ * QUEUED → ASSIGNED → RUNNING → DONE | BLOCKED | QUESTION | FAILED → MERGING → MERGED
+ */
+class Board(
+    db: Db,
+    private val events: EventBus,
+    private val workspaces: Workspaces,
+    private val runtime: AgentRuntime,
+    private val planner: Planner,
+    private val scope: CoroutineScope,
+    private val cfg: BoardConfig = BoardConfig(),
+    private val agentExists: (String) -> Boolean = { true },
+) {
+    val goals = db.table("goals", GoalDto.serializer()) { it.id }
+    val tasks = db.table("tasks", TaskDto.serializer()) { it.id }
+    private val drafts = ConcurrentHashMap<String, List<TaskDraft>>()
+    private val busyAgents = ConcurrentHashMap.newKeySet<String>()
+    private val jobs = ConcurrentHashMap<String, Job>()
+    private val kicks = Channel<Unit>(Channel.CONFLATED)
+
+    /** Daemon yeniden başladığında yarım kalan işleri kuyruğa geri koyar. */
+    fun recover() {
+        tasks.all().filter { it.state == TaskState.ASSIGNED || it.state == TaskState.RUNNING }.forEach { t ->
+            tasks.put(t.copy(state = TaskState.QUEUED, agentId = null, updatedAt = now()))
+        }
+        tasks.all().filter { it.state == TaskState.MERGING }.forEach { t -> tasks.put(t.copy(state = TaskState.DONE, updatedAt = now())) }
+        goals.all().filter { it.state == GoalState.PLANNING }.forEach { g -> goals.put(g.copy(state = GoalState.DRAFT, note = "planlama yarıda kaldı")) }
+    }
+
+    fun start(): Job = scope.launch {
+        while (isActive) {
+            runCatching { tick() }.onFailure { Log.error("pano", it) }
+            withTimeoutOrNull(cfg.tickMs) { kicks.receive() }
+        }
+    }
+
+    fun kick() { kicks.trySend(Unit) }
+
+    // ------------------------------------------------------------------ hedefler
+
+    fun createGoal(req: NewGoal): GoalDto {
+        require(req.title.isNotBlank() && req.text.isNotBlank()) { "başlık ve hedef metni gerekli" }
+        require(workspaces.get(req.workspaceId) != null) { "çalışma alanı yok" }
+        val members = (listOf(req.leadAgentId) + req.memberIds).distinct()
+        require(members.all(agentExists)) { "bilinmeyen ajan" }
+        val g = goals.put(GoalDto(newId(), req.title.trim(), req.text.trim(), req.workspaceId, req.leadAgentId, members, GoalState.DRAFT))
+        events.emit("goal.created", "id" to g.id, "title" to g.title)
+        return g
+    }
+
+    /** Lider ajana hedefi böldürür; sonuç onay bekler. */
+    fun plan(goalId: String) {
+        val g = goals.get(goalId) ?: throw NoSuchElementException("hedef yok")
+        require(g.state == GoalState.DRAFT || g.state == GoalState.AWAITING_APPROVAL || g.state == GoalState.FAILED) { "hedef şu an planlanamaz" }
+        val ws = workspaces.get(g.workspaceId) ?: throw NoSuchElementException("çalışma alanı yok")
+        goals.put(g.copy(state = GoalState.PLANNING, note = null))
+        events.emit("goal.state", "id" to g.id, "state" to "PLANNING")
+        scope.launch {
+            val tree = runCatching { workspaces.tree(ws) }.getOrDefault("")
+            val r = runCatching { planner.plan(g.leadAgentId, File(ws.path), g.title, g.text, tree, g.id).getOrThrow() }
+            r.onSuccess { list ->
+                drafts[g.id] = list
+                goals.update(g.id) { it.copy(state = GoalState.AWAITING_APPROVAL, note = null) }
+                events.emit("goal.planned", "id" to g.id, "count" to list.size.toString())
+            }.onFailure { e ->
+                goals.update(g.id) { it.copy(state = GoalState.DRAFT, note = "Plan üretilemedi: ${e.message?.take(2000)}") }
+                events.emit("goal.state", "id" to g.id, "state" to "DRAFT", "error" to e.message?.take(300))
+            }
+        }
+    }
+
+    fun draft(goalId: String): PlanDto = PlanDto(goalId, drafts[goalId] ?: emptyList())
+
+    /** Kullanıcının düzenlediği (ya da elle yazdığı) planı onaylar ve görevleri kuyruğa koyar. */
+    fun approve(plan: PlanDto): GoalDto {
+        val g = goals.get(plan.goalId) ?: throw NoSuchElementException("hedef yok")
+        require(g.state != GoalState.RUNNING) { "hedef zaten çalışıyor" }
+        planner.validate(plan.tasks)
+        val idMap = plan.tasks.associate { it.id to newId() }
+        plan.tasks.forEach { d ->
+            tasks.put(TaskDto(idMap[d.id]!!, g.id, d.title.trim(), d.body.trim(), d.type, d.deps.map { idMap[it]!! }, d.files, TaskState.QUEUED, updatedAt = now()))
+        }
+        drafts.remove(g.id)
+        val ng = goals.put(g.copy(state = GoalState.RUNNING, note = null))
+        events.emit("goal.state", "id" to g.id, "state" to "RUNNING")
+        kick()
+        return ng
+    }
+
+    /** Durdurulmuş hedefi sürdürür. */
+    fun resume(goalId: String): GoalDto {
+        val g = goals.update(goalId) { it.copy(state = GoalState.RUNNING, note = null) } ?: throw NoSuchElementException("hedef yok")
+        tasks.all().filter { it.goalId == goalId && it.state == TaskState.FAILED }.forEach { tasks.put(it.copy(state = TaskState.QUEUED, attempts = 0, updatedAt = now())) }
+        events.emit("goal.state", "id" to goalId, "state" to "RUNNING")
+        kick()
+        return g
+    }
+
+    suspend fun stop(goalId: String) {
+        goals.update(goalId) { it.copy(state = GoalState.STOPPED) } ?: throw NoSuchElementException("hedef yok")
+        tasks.all().filter { it.goalId == goalId && it.state in setOf(TaskState.ASSIGNED, TaskState.RUNNING) }.forEach { t ->
+            runtime.abort(t.id)
+            jobs.remove(t.id)?.cancel()
+            t.agentId?.let { busyAgents.remove(it) }
+            tasks.put(t.copy(state = TaskState.QUEUED, agentId = null, updatedAt = now()))
+        }
+        events.emit("goal.state", "id" to goalId, "state" to "STOPPED")
+    }
+
+    // ------------------------------------------------------------------ görevler
+
+    fun addTask(goalId: String, d: TaskDraft): TaskDto {
+        val g = goals.get(goalId) ?: throw NoSuchElementException("hedef yok")
+        require(d.title.isNotBlank()) { "başlık gerekli" }
+        val existing = tasks.all().filter { it.goalId == g.id }.map { it.id }.toSet()
+        require(d.deps.all { it in existing }) { "bilinmeyen bağımlılık" }
+        val t = tasks.put(TaskDto(newId(), g.id, d.title.trim(), d.body.trim(), d.type, d.deps, d.files, TaskState.QUEUED, updatedAt = now()))
+        events.emit("task.state", "id" to t.id, "state" to t.state.name)
+        kick()
+        return t
+    }
+
+    /** Başlık/gövde düzenleme ya da QUESTION/BLOCKED göreve yanıt (görev kuyruğa döner). */
+    fun patch(taskId: String, p: TaskPatch): TaskDto {
+        val t = tasks.get(taskId) ?: throw NoSuchElementException("görev yok")
+        var n = t.copy(title = p.title?.trim() ?: t.title, body = p.body?.trim() ?: t.body, updatedAt = now())
+        val answer = p.answer
+        if (answer != null) {
+            require(t.state in setOf(TaskState.QUESTION, TaskState.BLOCKED, TaskState.FAILED)) { "görev yanıt beklemiyor" }
+            n = n.copy(body = n.body + "\n\nKullanıcının yanıtı (önceki soru: ${t.lastStatus ?: "-"}):\n" + answer.trim(), state = TaskState.QUEUED, agentId = null)
+        }
+        tasks.put(n)
+        events.emit("task.state", "id" to n.id, "state" to n.state.name)
+        kick()
+        return n
+    }
+
+    fun retry(taskId: String): TaskDto {
+        val t = tasks.update(taskId) { it.copy(state = TaskState.QUEUED, agentId = null, attempts = 0, updatedAt = now()) } ?: throw NoSuchElementException("görev yok")
+        events.emit("task.state", "id" to t.id, "state" to t.state.name)
+        kick()
+        return t
+    }
+
+    suspend fun cancel(taskId: String): TaskDto {
+        val t = tasks.get(taskId) ?: throw NoSuchElementException("görev yok")
+        runtime.abort(taskId); jobs.remove(taskId)?.cancel(); t.agentId?.let { busyAgents.remove(it) }
+        val n = tasks.put(t.copy(state = TaskState.CANCELLED, updatedAt = now()))
+        events.emit("task.state", "id" to n.id, "state" to n.state.name)
+        kick()
+        return n
+    }
+
+    // ------------------------------------------------------------------ döngü
+
+    internal suspend fun tick() {
+        for (g in goals.all().filter { it.state == GoalState.RUNNING }) {
+            val gt = tasks.all().filter { it.goalId == g.id }
+            val live = gt.filter { it.state != TaskState.CANCELLED }
+            if (live.isNotEmpty() && live.all { it.state == TaskState.MERGED }) {
+                goals.put(g.copy(state = GoalState.DONE))
+                events.emit("goal.state", "id" to g.id, "state" to "DONE")
+                events.emit("notify", "level" to "info", "text" to "Hedef tamamlandı: ${g.title}")
+                continue
+            }
+            val ws = workspaces.get(g.workspaceId) ?: continue
+            // Bitmiş görevleri sırayla birleştir.
+            for (t in gt.filter { it.state == TaskState.DONE }) {
+                tasks.put(t.copy(state = TaskState.MERGING, updatedAt = now()))
+                events.emit("task.state", "id" to t.id, "state" to "MERGING")
+                scope.launch { try { mergeTask(t, ws) } finally { kick() } }
+            }
+            val merged = tasks.all().filter { it.goalId == g.id && (it.state == TaskState.MERGED || it.state == TaskState.CANCELLED) }.map { it.id }.toSet()
+            val ready = tasks.all().filter { it.goalId == g.id && it.state == TaskState.QUEUED && it.deps.all { d -> d in merged } }
+            for (t in ready) {
+                val agent = g.memberIds.firstOrNull { agentExists(it) && it !in busyAgents } ?: break
+                busyAgents += agent
+                val assigned = tasks.put(t.copy(state = TaskState.ASSIGNED, agentId = agent, updatedAt = now()))
+                events.emit("task.state", "id" to t.id, "state" to "ASSIGNED", "agentId" to agent)
+                jobs[t.id] = scope.launch {
+                    try { runTask(assigned, ws) } finally { busyAgents.remove(agent); jobs.remove(t.id); kick() }
+                }
+            }
+        }
+    }
+
+    private suspend fun runTask(t0: TaskDto, ws: dev.ocder.shared.WorkspaceDto) {
+        val agent = t0.agentId!!
+        val wt = try { workspaces.worktree(ws, t0.id) } catch (e: Exception) {
+            fail(t0, "worktree hazırlanamadı: ${e.message}"); return
+        }
+        var t = tasks.put(t0.copy(state = TaskState.RUNNING, branch = workspaces.branchFor(t0.id), updatedAt = now()))
+        events.emit("task.state", "id" to t.id, "state" to "RUNNING", "agentId" to agent)
+        val result = runCatching { runtime.run(agent, wt, t.title, taskPrompt(t, ws), t.id, cfg.taskTimeoutMs) }
+        if (tasks.get(t.id)?.state != TaskState.RUNNING) return // bu arada durduruldu/iptal edildi
+        val r = result.getOrElse { e -> retryOrFail(t, "ajan hatası: ${e.message}"); return }
+        if (r.error != null && r.text.isBlank()) { retryOrFail(t, r.error); return }
+        var status = parseStatus(r.text)
+        if (status == null) {
+            val r2 = runCatching {
+                runtime.run(agent, wt, t.title, "Yanıtının son satırında durum satırı yok. Görevin durumunu tek satırla bildir: " +
+                    "`OCDER-STATUS: DONE`, `OCDER-STATUS: BLOCKED: <neden>` ya da `OCDER-STATUS: QUESTION: <soru>`.", t.id, 5 * 60_000L)
+            }.getOrNull()
+            status = r2?.let { parseStatus(it.text) } ?: AgentStatus.Question("Ajan durum bildirmedi; inceleme gerekli.")
+        }
+        t = tasks.get(t.id) ?: return
+        when (status) {
+            AgentStatus.Done -> {
+                tasks.put(t.copy(state = TaskState.DONE, lastStatus = "DONE", updatedAt = now()))
+                events.emit("task.state", "id" to t.id, "state" to "DONE")
+            }
+            is AgentStatus.Blocked -> attention(t, TaskState.BLOCKED, status.reason)
+            is AgentStatus.Question -> attention(t, TaskState.QUESTION, status.text)
+        }
+    }
+
+    private fun attention(t: TaskDto, state: TaskState, text: String) {
+        tasks.put(t.copy(state = state, lastStatus = text.take(2000), updatedAt = now()))
+        events.emit("task.state", "id" to t.id, "state" to state.name, "text" to text.take(500))
+        events.emit("notify", "level" to "attention", "taskId" to t.id, "text" to "${if (state == TaskState.BLOCKED) "Takıldı" else "Soru"}: ${t.title}")
+    }
+
+    private suspend fun mergeTask(t: TaskDto, ws: dev.ocder.shared.WorkspaceDto) {
+        when (val m = workspaces.merge(ws, t.id, t.title)) {
+            MergeResult.Merged -> {
+                workspaces.removeWorktree(ws, t.id)
+                tasks.put(t.copy(state = TaskState.MERGED, updatedAt = now()))
+                events.emit("task.state", "id" to t.id, "state" to "MERGED")
+            }
+            is MergeResult.Conflict -> retryOrFail(t, "Ana dalla çakışma: ${m.files.joinToString(", ")}. Çalışma dizininde `git merge ${ws.branch}` yap, çakışmaları çöz ve commit at.")
+            is MergeResult.TestsFailed -> retryOrFail(t, "Testler başarısız. Çıktının sonu:\n${m.output}")
+            is MergeResult.NotClean -> {
+                tasks.put(t.copy(state = TaskState.DONE, updatedAt = now()))
+                events.emit("notify", "level" to "attention", "text" to "Birleştirme bekliyor: ${m.reason} (${ws.name})")
+            }
+            is MergeResult.Error -> retryOrFail(t, "Birleştirme hatası: ${m.message}")
+        }
+    }
+
+    /** Görevi nedeniyle aynı ajana geri gönderir; deneme sınırı aşılırsa FAILED. */
+    private fun retryOrFail(t: TaskDto, reason: String) {
+        val attempts = t.attempts + 1
+        if (attempts >= cfg.maxAttempts) { fail(t.copy(attempts = attempts), reason); return }
+        tasks.put(t.copy(state = TaskState.QUEUED, attempts = attempts, lastStatus = reason.take(4000), updatedAt = now()))
+        events.emit("task.state", "id" to t.id, "state" to "QUEUED", "text" to reason.take(300))
+    }
+
+    private fun fail(t: TaskDto, reason: String) {
+        tasks.put(t.copy(state = TaskState.FAILED, lastStatus = reason.take(4000), updatedAt = now()))
+        events.emit("task.state", "id" to t.id, "state" to "FAILED", "text" to reason.take(300))
+        events.emit("notify", "level" to "error", "taskId" to t.id, "text" to "Görev başarısız: ${t.title}")
+    }
+
+    private fun taskPrompt(t: TaskDto, ws: dev.ocder.shared.WorkspaceDto): String = buildString {
+        appendLine("GÖREV: ${t.title}")
+        appendLine()
+        appendLine(t.body)
+        if (t.files.isNotEmpty()) { appendLine(); appendLine("İlgili dosyalar: ${t.files.joinToString(", ")}") }
+        if (t.attempts > 0 && t.lastStatus != null) { appendLine(); appendLine("ÖNCEKİ DENEMEDEN NOT: ${t.lastStatus}") }
+        appendLine()
+        appendLine("Çalışma dizinin, '${ws.branch}' dalından açılmış '${workspaces.branchFor(t.id)}' dalıdır. Başka dala geçme, push yapma.")
+        append(STATUS_INSTRUCTION)
+    }
+
+    private fun now() = System.currentTimeMillis()
+}

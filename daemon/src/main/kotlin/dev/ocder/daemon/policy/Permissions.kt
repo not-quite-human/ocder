@@ -37,6 +37,20 @@ class PermissionPolicy(
 
     private fun resolve(root: File, p: String): File = File(p).let { if (it.isAbsolute) it else File(root, p) }
 
+    /** Salt okunur oturumlar (planlama): düzenleme yok, sadece okuma komutları. */
+    fun decideReadOnly(req: PermissionRequest, root: File): Decision = when (req.permission) {
+        "bash" -> {
+            val cmds = (listOfNotNull(req.command) + req.patterns).distinct()
+            val ok = cmds.isNotEmpty() && cmds.all { c ->
+                decideCommand(c, root) == Decision.ALLOW &&
+                    (splitChain(c) ?: emptyList()).all { seg -> tokenize(seg)?.let { READ_ONLY.any { r -> matches(r, it, "") } } == true }
+            }
+            if (ok) Decision.ALLOW else Decision.DENY
+        }
+        "read", "list", "glob", "grep", "codesearch", "lsp", "todowrite", "todoread" -> decide(req, root)
+        else -> Decision.DENY
+    }
+
     fun decideCommand(command: String, root: File): Decision {
         val cmd = command.trim()
         if (cmd.isEmpty()) return Decision.ASK
@@ -82,11 +96,15 @@ class PermissionPolicy(
     companion object {
         val DEFAULT_ALLOW = listOf(
             "git status *", "git diff *", "git log *", "git add *", "git commit *", "git checkout *", "git switch *",
-            "git branch *", "git stash *", "git show *", "git rev-parse *", "git merge-base *", "git restore *",
+            "git branch *", "git stash *", "git merge *", "git show *", "git rev-parse *", "git merge-base *", "git restore *",
             "./gradlew *", "gradle *", "npm test *", "npm run *", "pnpm test *", "yarn test *", "pytest *",
             "python -m pytest *", "cargo test *", "cargo build *", "go test *", "go build *", "make *",
             "ls *", "cat *", "head *", "tail *", "grep *", "rg *", "find *", "wc *", "echo *", "pwd",
             "mkdir *", "touch *", "cp *", "mv *", "sed -n *", "diff *", "sort *", "uniq *", "tree *", "which *",
+        )
+        val READ_ONLY = listOf(
+            "git status *", "git diff *", "git log *", "git show *", "git rev-parse *", "git branch",
+            "ls *", "cat *", "head *", "tail *", "grep *", "rg *", "find *", "wc *", "pwd", "tree *", "sed -n *",
         )
         private val FIND_DANGEROUS = setOf("-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint", "-fprintf", "-fls")
         val DEFAULT_ASK = listOf(

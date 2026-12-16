@@ -443,7 +443,7 @@ Her fazın sonunda gözden geçirilir.
 
 | # | Konu | Durum / plan |
 |---|------|--------------|
-| A1 | "OpenCode hesabı" tanımı | Varsayım: ayrı giriş + ayrı API anahtarları + ayrı oturumlar (tam yalıtım). Kullanıcı onayı bekleniyor. |
+| A1 | "OpenCode hesabı" tanımı | **Kapandı (2026-12-16, kullanıcı: "ikisi birden")**: her hesap ayrı bir OpenCode örneğidir (kendi girişi, birden çok API anahtarı/sağlayıcısı, ayarları); her hesabın altında birden çok proje oturumu (görev ve sohbet) açılabilir. |
 | A2 | GitHub bağlantısı ayrıntıları (hangi hesaplar, kuruluş depoları) | Kullanıcıya soruldu. |
 | R1 | OpenCode API'si sürümler arasında değişiyor | Daemon sürüm kontrolü; istemci tek dosyada; entegrasyon testi gerçek ikiliyle. |
 | R2 | Termux'ta OpenCode'un çalışması (Android/Bionic uyumu) | Kurulum sihirbazı `doctor` ile kontrol eder; resmi kurulum yolu README'de. |
@@ -467,6 +467,7 @@ Her fazın sonunda gözden geçirilir.
 | 2026-12-16 | Mimari | İnce Android paneli + Termux'ta tek daemon | Kullanıcı |
 | 2026-12-16 | Ek özellikler | Playbook, ChatGPT, yönlendirme tablosu, çalışma alanı ataması, Claude uygulamasına devir, çoklu GitHub hesabı, "dışarıya sadece giriş" | Kullanıcı |
 | 2026-12-16 | Tasarım | Onaylandı | Kullanıcı |
+| 2026-12-16 | Hesap tanımı | Ayrı OpenCode örneği + birden çok anahtar + birden çok proje oturumu | Kullanıcı |
 | 2026-12-16 | Daemon dili | Kotlin/JVM | Claude |
 | 2026-12-16 | Claude bağlantısı | Daemon'da MCP sunucusu | Claude |
 | 2026-12-16 | Playbook fazı | Faz 2 | Claude |
