@@ -66,7 +66,7 @@ fun AgentScreen(vm: OcderViewModel, st: UiState, onNew: () -> Unit) {
             else OutlinedButton(onClick = { vm.stopAgent(a.id) }) { Text("Durdur") }
         }
         Row {
-            TextButton(onClick = { vm.loginInTermux(a.id) }) { Text("Termux'ta giriş yap") }
+            if (a.kind == dev.ocder.shared.AgentKind.OPENCODE) TextButton(onClick = { vm.loginInTermux(a.id) }) { Text("Termux'ta giriş yap") }
             TextButton(onClick = { edit = true }) { Text("Düzenle") }
             TextButton(onClick = { confirmDelete = true }) { Text("Sil") }
         }

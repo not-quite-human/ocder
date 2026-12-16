@@ -36,12 +36,19 @@ fun SettingsScreen(vm: OcderViewModel, st: UiState) {
         OutlinedTextField(gh, { gh = it.take(200) }, label = { Text("GitHub CLI komutu") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         Button(onClick = { vm.saveSettings(mapOf("opencodeCmd" to oc.trim(), "ghCmd" to gh.trim())) }) { Text("Kaydet") }
         HorizontalDivider()
+        KeysSection(vm, st)
+        HorizontalDivider()
+        RoutingSection(vm, st)
+        HorizontalDivider()
+        UsageSection(vm, st)
+        HorizontalDivider()
         OutlinedButton(onClick = { vm.resetWarnings() }) { Text("Uyarıları yeniden göster") }
         OutlinedButton(onClick = { vm.stopDaemon() }) { Text("Daemon'u durdur") }
         OutlinedButton(onClick = { vm.unpair() }) { Text("Eşleşmeyi sil") }
         Text(
             "Güvenlik: daemon sadece 127.0.0.1'i dinler ve her istekte token ister; token Android Keystore ile şifreli saklanır. " +
-                "API anahtarları Ocder'a hiç girilmez, OpenCode'un kendi girişinde kalır. Ajanların riskli komutları onayına düşer.",
+                "OpenCode anahtarları OpenCode'un kendi girişinde kalır; Gemini/ChatGPT/Claude anahtarları daemon'da AES-GCM ile şifreli durur ve geri okunamaz. " +
+                "Ajanların riskli komutları onayına düşer.",
             style = MaterialTheme.typography.bodySmall,
         )
     }
