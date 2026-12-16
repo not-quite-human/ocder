@@ -23,8 +23,10 @@ Ayrıntılı plan: [YOL_HARITASI.md](YOL_HARITASI.md) · Tasarım: [docs/superpo
    - Ocder'a "Termux: komut çalıştır" izni,
    - **Kur**: Termux'a `openjdk-21 git gh termux-api` kurulur, daemon bu sürümün release'inden indirilir ve APK'ya gömülü **SHA-256** ile doğrulanır,
    - eşleştirme: daemon token'ı Android Keystore ile şifreli saklanır.
-3. **OpenCode'u Termux'a kendin kur.** Resmî OpenCode ikilisi Termux'ta (bionic) doğrudan çalışmayabilir; topluluk uyarlamalarından birini kullanıp
-   Ayarlar > *OpenCode komutu* alanına yolunu yaz. Ocder güvenlik gereği bunu otomatik indirmez.
+3. **OpenCode:** resmî OpenCode ikilisi glibc ister, Termux ise bionic kullanır; doğrudan çalıştırınca "required file not found" verir.
+   Kurulum bu yüzden `glibc-runner` (grun) paketini kurar, `opencode-linux-arm64` paketinin sabit sürümünü npm'den indirip **SHA-512** ile doğrular
+   ve `~/.ocder/bin/opencode` sarmalayıcısını yazar (LD_PRELOAD temizlenir, grun ile başlatılır). Daemon bu sarmalayıcıyı otomatik kullanır.
+   Çalışmazsa bir topluluk uyarlamasını kurup Ayarlar > *OpenCode komutu* alanına yolunu yazabilirsin.
 4. Hesap oluştur → **Termux'ta giriş yap**: API anahtarı doğrudan OpenCode'a girilir, Ocder'dan hiç geçmez.
 5. İndirilenler'deki bir proje için Termux'ta bir kez `termux-setup-storage`, sonra Depolar > *Yerel klasör*: `~/storage/downloads/<proje>`.
 
