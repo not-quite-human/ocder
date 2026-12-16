@@ -27,7 +27,7 @@ mkdir -p "$WORK/home"
 
 run "$HERE/install.sh" 1.2.3 "$GOOD" >/dev/null || fail "geçerli kurulum"
 [[ "$(cat "$WORK/home/.ocder/bin/ocder-daemon.jar")" == "sahte-jar" ]] || fail "jar yazılmadı"
-[[ "$(stat -c %a "$WORK/home/.ocder")" == "700" ]] || fail "~/.ocder 700 değil"
+[[ "$(stat -c %a "$WORK/home/.ocder")" == "700" ]] || fail "HOME/.ocder 700 değil"
 [[ "$(stat -c %a "$WORK/home/.ocder/bin/ocder-daemon.jar")" == "600" ]] || fail "jar 600 değil"
 
 rm "$WORK/home/.ocder/bin/ocder-daemon.jar"
