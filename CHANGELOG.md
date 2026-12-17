@@ -2,6 +2,12 @@
 
 ## Yayınlanmamış
 
+### Kurulum rehberi
+- Yardım ekranında yeni "Kurulum rehberi": OpenCode, Claude Code, OpenAI Codex CLI, Gemini CLI ve Google Antigravity'nin
+  Termux'a nasıl kurulduğu. Her komut kendi kutusunda, yanında Kopyala düğmesiyle. Komutlar üreticinin resmî belgesinden ya da
+  Termux paket deposundan; resmî Android/Termux desteği olmayan araçlarda (Claude Code, Antigravity) bu açıkça yazıyor.
+- Yeni hesap ve API anahtarı pencerelerinde sağlayıcının yanındaki "i" düğmesi seçili sağlayıcının kurulum adımlarını açıyor.
+
 ### Görünüm
 - Görsel kimlik baştan yenilendi ("Şerit"). Yeni logo: dört yatay şeride bölünmüş kalın bir "O"; her şerit tek daemon'da
   yan yana çalışan bir ajan, sağdaki yeşil parça o an çalışan iş. Uygulama simgesi (siyah zemin), tek renkli tema simgesi,

@@ -55,7 +55,7 @@ fun HelpScreen(vm: OcderViewModel, st: UiState, online: Boolean, onReplayIntro: 
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        ScreenHeader("Yardım", "Sistem kontrolü ve sık sorulanlar")
+        ScreenHeader("Yardım", "Sistem kontrolü, kurulum rehberi ve sık sorulanlar")
 
         OcderCard {
             TitleWithInfo(
@@ -69,6 +69,15 @@ fun HelpScreen(vm: OcderViewModel, st: UiState, online: Boolean, onReplayIntro: 
                 st.doctor?.let { DoctorResults(it) { text -> copyText(ctx, "ocder-doctor", text) } }
             }
         }
+
+        SectionTitle("Kurulum rehberi") {
+            InfoButton(
+                "Kurulum rehberi",
+                "Yapay zekâ araçlarının Termux'a nasıl kurulduğu. Komutlar üreticinin resmî belgesinden ya da Termux'un paket deposundan alındı; " +
+                    "resmî desteği olmayan araçlarda bu açıkça yazar. Yeni hesap eklerken sağlayıcının yanındaki i düğmesi de o aracın rehberini açar.",
+            )
+        }
+        InstallGuideList()
 
         SectionTitle("Sık sorulanlar")
         faq.forEach { (q, a) ->
