@@ -24,6 +24,22 @@ Ayrıntılı plan: [YOL_HARITASI.md](YOL_HARITASI.md) · Tasarım: [docs/superpo
 - **Bütçe ve önbellek:** hesap ve anahtar başına günlük token/maliyet sınırı; salt okunur sorular için 24 saatlik yanıt önbelleği. Kullanım Ayarlar'da 14 günlük grafikle görünür.
 - **Playbook'lar (Otomasyon sekmesi):** sıralı istemler; cron, belirli saat, "X bitince" tetikleyicileri; koşullar, hata durumunda yeniden dene/atla/dur; `{{tarih}}`, `{{çalışma_alanı}}` gibi değişkenler. Çalıştırma geçmişi ve elle başlat/durdur.
 
+## Görünüm ve kolaylıklar
+- **Yeni logo:** beyaz zemin üzerinde mor yörünge, üç renkli ajan ve `>_`. Uyarlanabilir simge (Android 13+ tek renkli tema simgesi dahil), açılış ekranı ve bildirim simgesi aynı çizimden.
+- **AMOLED uyumlu tema:** koyu tema saf siyah (`#000000`) zemin ve çok koyu kartlarla gelir, varsayılan budur. Ayarlar > *Görünüm*'den Sistem / Açık / Koyu seçilir;
+  Android 12+ cihazlarda istersen renkler duvar kâğıdından alınır (zemin yine siyah kalır).
+- **Özet sekmesi:** selamlama, daemon durumu, dört sayaç (çalışan hesap, açık görev, karar bekleyen, etkin otomasyon), kararını bekleyen onay ve görevler,
+  hızlı işlemler ve son hareketler. İlk günlerde "Başlarken" rehberi kendiliğinden işaretlenen dört adım gösterir.
+- **Sade gezinme:** alt çubukta beş sekme; Terminal, Ayarlar ve Yardım üst menüde. Sekmeler arasında kısa, yumuşak geçişler; Geri tuşu Özet'e döner.
+- **Tanıtım:** ilk açılışta üç sayfalık kısa tanıtım (Yardım'dan tekrar açılır).
+- **Tek düğmeli kurulum:** her durumda tek bir ana düğme (Termux'u indir → komutu kopyala → izin ver ve kur → başlat), ilerleme çubuğu, pil tasarrufu ipucu,
+  kurulum kaydını kopyalama/paylaşma (anahtarlar maskelenir).
+- **Yardım ve sistem kontrolü:** daemon'daki `GET /doctor` Java, git, gh, OpenCode, Claude Code, `~/.ocder` izinleri ve depolama erişimini denetler; eksikler için
+  ne yazılacağını gösterir. Termux'ta `ocder doctor` aynı kontrolü yazar. Sık sorulanlar da burada.
+- **Depolarda arama:** depo adı, açıklaması ya da hesap adıyla arama, hesaba göre süzme; GitHub bağlıysa liste kendiliğinden gelir.
+- **Sohbet:** baloncuklar, hesap çalışırken "yazıyor" göstergesi, kutuya dolan hazır istemler (göndermek yine senin elinde). Terminalde salt okunur hazır komutlar.
+- **Ekran görüntüsü engeli:** Ayarlar > *Görünüm*'den açılır (FLAG_SECURE).
+
 ## Kurulum
 1. Termux'u **F-Droid**'den kur (Play Store sürümü çalışmaz).
 2. Ocder'ı Releases'ten kur, aç; sihirbaz şunları yaptırır:
@@ -57,4 +73,7 @@ base64 -w0 ocder.keystore   # çıktıyı kopyala
 Repo > Settings > Secrets > Actions: `DEBUG_KEYSTORE_B64` (base64 çıktısı), `DEBUG_KEYSTORE_PASSWORD`, `DEBUG_KEY_ALIAS` (`ocder`).
 Anahtar dosyasını repoya ekleme.
 
-Yerelde: `./gradlew :shared:test :daemon:test :daemon:fatJar :app:assembleDebug` (JDK 21, Android SDK 36).
+Yerelde: `./gradlew :shared:test :daemon:test :daemon:fatJar :app:testDebugUnitTest :app:assembleDebug` (JDK 21, Android SDK 36).
+Panelin ekran dışı kuralları (`UiLogic.kt`) birim testlidir ve PR denetiminde çalışır.
+
+Sürüm notları: [CHANGELOG.md](CHANGELOG.md)

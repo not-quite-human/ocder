@@ -1,5 +1,25 @@
 package dev.ocder.app.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,7 +36,6 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -59,47 +78,113 @@ import dev.ocder.shared.NewAgent
 import dev.ocder.shared.AgentState
 import dev.ocder.shared.WorkspaceDto
 
-enum class Tab(val label: String, val icon: ImageVector) {
-    BOARD("Pano", Icons.Default.Home),
+enum class Tab(val label: String, val icon: ImageVector, val inBar: Boolean = true) {
+    HOME("Özet", Icons.Default.Home),
+    BOARD("Pano", Icons.Default.CheckCircle),
     AGENT("Hesap", Icons.Default.Person),
-    REPOS("Depolar", Icons.Default.List),
+    REPOS("Depolar", Icons.AutoMirrored.Filled.List),
     AUTOMATION("Otomasyon", Icons.Default.DateRange),
-    TERMINAL("Terminal", Icons.Default.Build),
-    SETTINGS("Ayarlar", Icons.Default.Settings),
+    // Alt çubukta değil, üst menüden açılır (alt çubuk 5 sekmeyle sade kalsın).
+    TERMINAL("Terminal", Icons.Default.Build, inBar = false),
+    SETTINGS("Ayarlar", Icons.Default.Settings, inBar = false),
+    HELP("Yardım", Icons.Default.Info, inBar = false),
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Ana sayfadaki hızlı işlemlerin başka sekmede açtırdığı pencere. */
+enum class QuickIntent { NEW_GOAL, ADD_FOLDER }
+
+private enum class Stage { WELCOME, SETUP, MAIN }
+
 @Composable
 fun OcderRoot(vm: OcderViewModel) {
     val st by vm.state.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }
     LaunchedEffect(Unit) { vm.messages.collect { snack.showSnackbar(it) } }
+    // Bir kez bağlandıktan sonra kısa kopmalarda kurulum ekranına atlamayız; üstte bir şerit gösteririz.
+    var wasOnline by rememberSaveable { mutableStateOf(false) }
+    var forceSetup by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(st.conn) { if (st.conn == Conn.ONLINE) { wasOnline = true; forceSetup = false } else if (st.conn != Conn.OFFLINE) wasOnline = false }
 
-    if (st.conn != Conn.ONLINE) {
-        Scaffold(snackbarHost = { SnackbarHost(snack) }) { p -> SetupScreen(vm, st, Modifier.padding(p)) }
-        return
+    val stage = when {
+        !st.onboarded -> Stage.WELCOME
+        st.conn == Conn.ONLINE -> Stage.MAIN
+        st.conn == Conn.OFFLINE && wasOnline && !forceSetup -> Stage.MAIN
+        else -> Stage.SETUP
     }
+    Crossfade(stage, animationSpec = tween(400), label = "stage") { s ->
+        when (s) {
+            Stage.WELCOME -> WelcomeScreen(onDone = { vm.setOnboarded(true) })
+            Stage.SETUP -> SetupStage(vm, st, snack)
+            Stage.MAIN -> MainStage(vm, st, snack, onOpenSetup = { forceSetup = true })
+        }
+    }
+}
 
-    var tab by rememberSaveable { mutableStateOf(Tab.BOARD) }
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SetupStage(vm: OcderViewModel, st: UiState, snack: SnackbarHostState) {
+    var help by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = help) { help = false }
+    Scaffold(
+        topBar = {
+            if (help) TopAppBar(
+                title = { Text("Yardım") },
+                navigationIcon = { IconButton(onClick = { help = false }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Geri") } },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            )
+        },
+        snackbarHost = { SnackbarHost(snack) },
+    ) { p ->
+        if (help) HelpScreen(vm, st, online = false, onReplayIntro = { vm.setOnboarded(false) }, modifier = Modifier.padding(p))
+        else SetupScreen(vm, st, Modifier.padding(p), onHelp = { help = true })
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MainStage(vm: OcderViewModel, st: UiState, snack: SnackbarHostState, onOpenSetup: () -> Unit) {
+    var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+    var intent by remember { mutableStateOf<QuickIntent?>(null) }
     var newAccount by remember { mutableStateOf(false) }
     var warn by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
 
     fun askNewAccount() { if (st.agents.isNotEmpty() && vm.warnSecondAccount) warn = true else newAccount = true }
+    BackHandler(enabled = tab != Tab.HOME) { tab = Tab.HOME }
+    val attention = st.approvals.size + needsAttention(st.tasks).size
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { AccountSwitcher(st.agents, st.selectedAgent, onSelect = { vm.select(it); tab = Tab.AGENT }, onNew = ::askNewAccount) },
-                actions = { st.health?.let { Text("${it.busy}/${it.agents} meşgul", style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(end = 12.dp)) } },
+                navigationIcon = {
+                    if (!tab.inBar) IconButton(onClick = { tab = Tab.HOME }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Geri") }
+                    else BrandMark(Modifier.padding(start = 12.dp, end = 4.dp), size = 30.dp)
+                },
+                title = {
+                    if (tab.inBar) AccountSwitcher(st.agents, st.selectedAgent, onSelect = { vm.select(it); tab = Tab.AGENT }, onNew = ::askNewAccount)
+                    else Text(tab.label)
+                },
+                actions = {
+                    IconButton(onClick = { tab = Tab.SETTINGS }) { Icon(Icons.Default.Settings, "Ayarlar") }
+                    Box {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Diğer") }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(text = { Text("Terminal") }, leadingIcon = { Icon(Icons.Default.Build, null) }, onClick = { menu = false; tab = Tab.TERMINAL })
+                            DropdownMenuItem(text = { Text("Yardım ve sistem kontrolü") }, leadingIcon = { Icon(Icons.Default.Info, null) }, onClick = { menu = false; tab = Tab.HELP })
+                            DropdownMenuItem(text = { Text("Yenile") }, leadingIcon = { Icon(Icons.Default.Refresh, null) }, onClick = { menu = false; vm.refresh() })
+                        }
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
         bottomBar = {
-            NavigationBar {
-                Tab.entries.forEach { t ->
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Tab.entries.filter { it.inBar }.forEach { t ->
                     NavigationBarItem(
                         selected = tab == t, onClick = { tab = t },
                         icon = {
-                            if (t == Tab.BOARD && st.approvals.isNotEmpty()) BadgedBox(badge = { Badge { Text("${st.approvals.size}") } }) { Icon(t.icon, null) }
+                            if (t == Tab.BOARD && attention > 0) BadgedBox(badge = { Badge { Text("$attention") } }) { Icon(t.icon, null) }
                             else Icon(t.icon, null)
                         },
                         label = { Text(t.label) },
@@ -108,16 +193,45 @@ fun OcderRoot(vm: OcderViewModel) {
             }
         },
         snackbarHost = { SnackbarHost(snack) },
+        containerColor = MaterialTheme.colorScheme.background,
     ) { p ->
         Column(Modifier.padding(p).fillMaxSize()) {
-            st.busy?.let { Text(it, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelMedium); LinearProgressIndicator(Modifier.fillMaxWidth()) }
-            when (tab) {
-                Tab.BOARD -> BoardScreen(vm, st)
-                Tab.AGENT -> AgentScreen(vm, st, onNew = ::askNewAccount)
-                Tab.REPOS -> ReposScreen(vm, st)
-                Tab.AUTOMATION -> PlaybooksScreen(vm, st)
-                Tab.TERMINAL -> TerminalScreen(vm, st)
-                Tab.SETTINGS -> SettingsScreen(vm, st)
+            AnimatedVisibility(st.conn != Conn.ONLINE, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                Row(
+                    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PulseDot(MaterialTheme.colorScheme.error, pulsing = true, size = 8.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Text("Daemon'a bağlanılamıyor, yeniden deneniyor…", Modifier.weight(1f), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.labelMedium)
+                    TextButton(onClick = onOpenSetup) { Text("Kurulum") }
+                }
+            }
+            AnimatedVisibility(st.busy != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                Column {
+                    Text(st.busy.orEmpty(), Modifier.padding(horizontal = 16.dp, vertical = 2.dp), style = MaterialTheme.typography.labelMedium)
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+            }
+            AnimatedContent(
+                targetState = tab,
+                transitionSpec = { (fadeIn(tween(220)) + slideInVertically(tween(220)) { it / 30 }) togetherWith fadeOut(tween(120)) },
+                label = "tab",
+                modifier = Modifier.weight(1f),
+            ) { t ->
+                when (t) {
+                    Tab.HOME -> HomeScreen(
+                        vm, st, onNavigate = { tab = it }, onNewAccount = ::askNewAccount,
+                        onIntent = { i -> intent = i; tab = if (i == QuickIntent.NEW_GOAL) Tab.BOARD else Tab.REPOS },
+                    )
+                    Tab.BOARD -> BoardScreen(vm, st, startNewGoal = intent == QuickIntent.NEW_GOAL, onIntentUsed = { intent = null }, onGoRepos = { tab = Tab.REPOS }, onNewAccount = ::askNewAccount)
+                    Tab.AGENT -> AgentScreen(vm, st, onNew = ::askNewAccount)
+                    Tab.REPOS -> ReposScreen(vm, st, startAddLocal = intent == QuickIntent.ADD_FOLDER, onIntentUsed = { intent = null })
+                    Tab.AUTOMATION -> PlaybooksScreen(vm, st)
+                    Tab.TERMINAL -> TerminalScreen(vm, st)
+                    Tab.SETTINGS -> SettingsScreen(vm, st)
+                    Tab.HELP -> HelpScreen(vm, st, online = true, onReplayIntro = { vm.setOnboarded(false) })
+                }
             }
         }
     }
@@ -135,34 +249,25 @@ private fun AccountSwitcher(agents: List<AgentDto>, selected: String?, onSelect:
     val cur = agents.firstOrNull { it.id == selected }
     Box {
         TextButton(onClick = { open = true }) {
-            Text(cur?.name ?: "Hesap yok", maxLines = 1, overflow = TextOverflow.Ellipsis)
-            cur?.let { Spacer(Modifier.width(6.dp)); StateDot(it.state) }
+            cur?.let { PulseDot(agentTone(it.state).color(), pulsing = it.state == AgentState.BUSY, size = 8.dp); Spacer(Modifier.width(8.dp)) }
+            Text(cur?.name ?: "Hesap yok", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
             Icon(Icons.Default.ArrowDropDown, null)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             agents.forEach { a ->
                 DropdownMenuItem(
-                    text = { Row(verticalAlignment = Alignment.CenterVertically) { Text(a.name); Spacer(Modifier.width(8.dp)); StateDot(a.state) } },
+                    text = { Row(verticalAlignment = Alignment.CenterVertically) { Text(a.name, Modifier.weight(1f, fill = false)); Spacer(Modifier.width(8.dp)); StateDot(a.state) } },
                     onClick = { open = false; onSelect(a.id) },
                 )
             }
             if (agents.isNotEmpty()) HorizontalDivider()
-            DropdownMenuItem(text = { Text("+ Yeni hesap") }, leadingIcon = { Icon(Icons.Default.Add, null) }, onClick = { open = false; onNew() })
+            DropdownMenuItem(text = { Text("Yeni hesap") }, leadingIcon = { Icon(Icons.Default.Add, null) }, onClick = { open = false; onNew() })
         }
     }
 }
 
 @Composable
-fun StateDot(s: AgentState) {
-    val (label, color) = when (s) {
-        AgentState.IDLE -> "hazır" to MaterialTheme.colorScheme.primary
-        AgentState.BUSY -> "çalışıyor" to MaterialTheme.colorScheme.secondary
-        AgentState.STARTING -> "açılıyor" to MaterialTheme.colorScheme.secondary
-        AgentState.ERROR -> "hata" to MaterialTheme.colorScheme.error
-        AgentState.STOPPED -> "kapalı" to MaterialTheme.colorScheme.outline
-    }
-    Text("● $label", color = color, style = MaterialTheme.typography.labelSmall)
-}
+fun StateDot(s: AgentState) = StatusChip(agentLabel(s), agentTone(s), pulsing = s == AgentState.BUSY || s == AgentState.STARTING)
 
 @Composable
 private fun SecondAccountWarning(onContinue: (Boolean) -> Unit, onCancel: () -> Unit) {

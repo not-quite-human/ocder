@@ -21,7 +21,7 @@ jobs:
         with:
           validate-wrappers: true
       - name: Testler ve derleme
-        run: ./gradlew --no-daemon :shared:test :daemon:test :daemon:fatJar :app:assembleDebug
+        run: ./gradlew --no-daemon :shared:test :daemon:test :daemon:fatJar :app:testDebugUnitTest :app:assembleDebug
       - name: Repoda imza anahtarı ya da sır olmasın
         run: |
           if git ls-files | grep -Ei '\.(jks|keystore|p12|pem)$'; then echo "::error::İmza anahtarı repoya eklenmiş"; exit 1; fi

@@ -1,21 +1,27 @@
 package dev.ocder.app.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -27,7 +33,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -65,40 +70,58 @@ fun PlaybooksScreen(vm: OcderViewModel, st: UiState) {
     var creating by remember { mutableStateOf(false) }
     var openRun by remember { mutableStateOf<String?>(null) }
 
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    var deleting by remember { mutableStateOf<PlaybookDto?>(null) }
+    LazyColumn(
+        Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(bottom = 24.dp),
+    ) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Playbook'lar", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                Button(onClick = { creating = true }) { Text("+ Yeni") }
+            ScreenHeader("Otomasyon", "Sıralı prompt'lar: saatte, bir iş bitince ya da elle çalışır") {
+                Button(onClick = { creating = true }) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(4.dp)); Text("Yeni") }
             }
-            Text("Önceden yazılmış, sıralı prompt'lar. Saatte, başka bir iş bitince ya da elle çalışır; her adım panoya görev olarak girer.", style = MaterialTheme.typography.bodySmall)
         }
-        if (st.playbooks.isEmpty()) item { Text("Henüz playbook yok.", style = MaterialTheme.typography.bodyMedium) }
+        if (st.playbooks.isEmpty()) item {
+            EmptyState(
+                Icons.Default.DateRange, "Henüz playbook yok",
+                "Örneğin her sabah testleri çalıştırıp sonucu özetleyen bir playbook yazabilirsin. Her adım Pano'ya görev olarak girer.",
+                "İlk playbook'u yaz",
+            ) { creating = true }
+        }
         items(st.playbooks, key = { it.id }) { p ->
             val running = st.playbookRuns.any { it.playbookId == p.id && it.state == RunState.RUNNING }
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(p.name, style = MaterialTheme.typography.titleMedium)
-                            if (p.description.isNotBlank()) Text(p.description, style = MaterialTheme.typography.bodySmall)
-                            Text("${p.steps.size} adım · " + (p.triggers.joinToString { triggerLabel(it, st) }.ifEmpty { "yalnızca elle" }), style = MaterialTheme.typography.labelSmall)
-                        }
-                        Switch(checked = p.enabled, onCheckedChange = { vm.setPlaybookEnabled(p, it) })
+            OcderCard(Modifier.animateItem()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(p.name, style = MaterialTheme.typography.titleMedium)
+                        if (p.description.isNotBlank()) Text(p.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Row {
-                        TextButton(enabled = !running, onClick = { vm.runPlaybook(p.id) }) { Text(if (running) "Çalışıyor" else "Çalıştır") }
-                        TextButton(onClick = { editing = p }) { Text("Düzenle") }
-                        TextButton(onClick = { vm.deletePlaybook(p.id) }) { Text("Sil") }
-                    }
+                    Switch(checked = p.enabled, onCheckedChange = { vm.setPlaybookEnabled(p, it) })
+                }
+                Text("${p.steps.size} adım · " + (p.triggers.joinToString { triggerLabel(it, st) }.ifEmpty { "yalnızca elle" }), style = MaterialTheme.typography.labelSmall)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (running) StatusChip("çalışıyor", Tone.ACTIVE, pulsing = true)
+                    else FilledTonalButton(onClick = { vm.runPlaybook(p.id) }) { Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(4.dp)); Text("Çalıştır") }
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = { editing = p }) { Text("Düzenle") }
+                    TextButton(onClick = { deleting = p }) { Text("Sil", color = MaterialTheme.colorScheme.error) }
                 }
             }
         }
-        item { HorizontalDivider(); Text("Son çalıştırmalar", style = MaterialTheme.typography.titleMedium) }
-        if (st.playbookRuns.isEmpty()) item { Text("Henüz çalıştırma yok.", style = MaterialTheme.typography.bodySmall) }
+        item { SectionTitle("Son çalıştırmalar") }
+        if (st.playbookRuns.isEmpty()) item { Text("Henüz çalıştırma yok.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         items(st.playbookRuns.take(30), key = { "run-" + it.id }) { r -> RunCard(r, expanded = openRun == r.id, onToggle = { openRun = if (openRun == r.id) null else r.id }, onStop = { vm.stopRun(r.id) }) }
     }
 
+    deleting?.let { p ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("${p.name} silinsin mi?") },
+            text = { Text("Playbook ve zamanlaması silinir; geçmiş çalıştırmalar listede kalır.") },
+            confirmButton = { TextButton(onClick = { vm.deletePlaybook(p.id); deleting = null }) { Text("Sil") } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Vazgeç") } },
+        )
+    }
     if (creating) PlaybookEditor(null, st, onSave = { vm.savePlaybook(null, it); creating = false }, onDismiss = { creating = false })
     editing?.let { p -> PlaybookEditor(p, st, onSave = { vm.savePlaybook(p.id, it); editing = null }, onDismiss = { editing = null }) }
 }

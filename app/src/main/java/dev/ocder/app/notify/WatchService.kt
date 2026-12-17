@@ -30,7 +30,7 @@ class WatchService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         Notifier.channels(this)
         val n = NotificationCompat.Builder(this, Notifier.CH_WATCH)
-            .setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
+            .setSmallIcon(dev.ocder.app.R.drawable.ic_notification).setColor(0xFF6C4CF5.toInt())
             .setContentTitle("Ocder izliyor").setContentText("Onay istekleri ve uyarılar için")
             .setOngoing(true).build()
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0

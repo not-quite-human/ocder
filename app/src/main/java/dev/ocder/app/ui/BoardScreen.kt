@@ -1,5 +1,28 @@
 package dev.ocder.app.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,46 +66,63 @@ import dev.ocder.shared.TaskState
 import dev.ocder.shared.WorkspaceDto
 import kotlinx.coroutines.launch
 
-private val goalLabel = mapOf(
-    GoalState.DRAFT to "taslak", GoalState.PLANNING to "planlanıyor", GoalState.AWAITING_APPROVAL to "onay bekliyor",
-    GoalState.RUNNING to "çalışıyor", GoalState.DONE to "bitti", GoalState.STOPPED to "durduruldu", GoalState.FAILED to "başarısız",
-)
-private val taskLabel = mapOf(
-    TaskState.QUEUED to "sırada", TaskState.ASSIGNED to "atandı", TaskState.RUNNING to "çalışıyor", TaskState.DONE to "bitti",
-    TaskState.BLOCKED to "takıldı", TaskState.QUESTION to "soru", TaskState.FAILED to "başarısız", TaskState.MERGING to "birleştiriliyor",
-    TaskState.MERGED to "birleşti", TaskState.CANCELLED to "iptal", TaskState.PR_OPEN to "PR açık",
-)
-
 @Composable
-fun BoardScreen(vm: OcderViewModel, st: UiState) {
+fun BoardScreen(
+    vm: OcderViewModel, st: UiState,
+    startNewGoal: Boolean = false, onIntentUsed: () -> Unit = {},
+    onGoRepos: () -> Unit = {}, onNewAccount: () -> Unit = {},
+) {
     var newGoal by remember { mutableStateOf(false) }
     var handoff by remember { mutableStateOf<HandoffDto?>(null) }
     val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
+    val canCreate = st.agents.isNotEmpty() && st.workspaces.isNotEmpty()
+    LaunchedEffect(startNewGoal) { if (startNewGoal) { if (canCreate) newGoal = true; onIntentUsed() } }
 
-    LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(bottom = 24.dp),
+    ) {
         item {
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Pano", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                Button(enabled = st.agents.isNotEmpty() && st.workspaces.isNotEmpty(), onClick = { newGoal = true }) { Text("+ Hedef") }
+            ScreenHeader("Pano", "Hedefler, görevler ve onaylar") {
+                Button(enabled = canCreate, onClick = { newGoal = true }) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(4.dp)); Text("Hedef") }
             }
-            if (st.agents.isEmpty() || st.workspaces.isEmpty())
-                Text("Hedef için en az bir hesap ve bir çalışma alanı gerekir (Depolar sekmesi).", style = MaterialTheme.typography.bodySmall)
         }
-        if (st.approvals.isNotEmpty()) item { Text("Onay bekleyenler", style = MaterialTheme.typography.titleMedium) }
+        if (!canCreate) item {
+            OcderCard {
+                Text("Hedef vermek için iki şey gerekir", style = MaterialTheme.typography.titleSmall)
+                Requirement("En az bir hesap", st.agents.isNotEmpty(), "Hesap ekle", onNewAccount)
+                Requirement("En az bir çalışma alanı", st.workspaces.isNotEmpty(), "Depolara git", onGoRepos)
+            }
+        }
+        if (st.approvals.isNotEmpty()) item { SectionTitle("Onay bekleyenler") { StatusChip("${st.approvals.size}", Tone.WARNING) } }
         items(st.approvals, key = { "a" + it.id }) { a ->
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                Column(Modifier.padding(12.dp)) {
+            OcderCard(Modifier.animateItem()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Warning, null, tint = Tone.WARNING.color())
+                    Spacer(Modifier.width(8.dp))
                     Text("${agentName(st.agents, a.agentId)} · ${a.kind}", style = MaterialTheme.typography.labelLarge)
-                    Text(a.detail, style = MaterialTheme.typography.bodySmall)
-                    Row {
-                        TextButton(onClick = { vm.decide(a.id, true) }) { Text("İzin ver") }
-                        TextButton(onClick = { vm.decide(a.id, false) }) { Text("Reddet") }
-                    }
+                }
+                Text(a.detail, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); vm.decide(a.id, true) }) { Text("İzin ver") }
+                    OutlinedButton(onClick = { vm.decide(a.id, false) }) { Text("Reddet") }
                 }
             }
         }
+        if (st.goals.isNotEmpty()) item { SectionTitle("Hedefler") }
         items(st.goals.reversed(), key = { "g" + it.id }) { g ->
-            GoalCard(vm, st, g, st.tasks.filter { it.goalId == g.id }) { taskId -> scope.launch { handoff = vm.handoff(taskId) } }
+            Box(Modifier.animateItem()) {
+                GoalCard(vm, st, g, st.tasks.filter { it.goalId == g.id }) { taskId -> scope.launch { handoff = vm.handoff(taskId) } }
+            }
+        }
+        if (st.goals.isEmpty() && canCreate) item {
+            EmptyState(
+                Icons.Default.CheckCircle, "Henüz hedef yok",
+                "Ne yapılmasını istediğini yaz. Lider hesap işi görevlere böler, sen planı onaylarsın.",
+                "İlk hedefi ver",
+            ) { newGoal = true }
         }
     }
 
@@ -91,26 +131,47 @@ fun BoardScreen(vm: OcderViewModel, st: UiState) {
     handoff?.let { HandoffDialog(it) { handoff = null } }
 }
 
+@Composable
+private fun Requirement(text: String, ok: Boolean, action: String, onAction: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(if (ok) Icons.Default.CheckCircle else Icons.Default.Add, null, tint = if (ok) Tone.SUCCESS.color() else MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(8.dp))
+        Text(text, Modifier.weight(1f))
+        if (!ok) TextButton(onClick = onAction) { Text(action) }
+    }
+}
+
 private fun agentName(agents: List<AgentDto>, id: String?) = agents.firstOrNull { it.id == id }?.name ?: id ?: "-"
 
 @Composable
 private fun GoalCard(vm: OcderViewModel, st: UiState, g: GoalDto, tasks: List<TaskDto>, onHandoff: (String) -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(g.title, style = MaterialTheme.typography.titleMedium)
-            val done = tasks.count { it.state == TaskState.MERGED || it.state == TaskState.DONE }
-            Text("${goalLabel[g.state]} · lider ${agentName(st.agents, g.leadAgentId)} · $done/${tasks.size} görev", style = MaterialTheme.typography.labelMedium)
-            g.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-            Row {
-                when (g.state) {
-                    GoalState.AWAITING_APPROVAL -> TextButton(onClick = { vm.loadDraft(g.id) }) { Text("Planı gör ve onayla") }
-                    GoalState.DRAFT, GoalState.FAILED -> TextButton(onClick = { vm.replan(g.id) }) { Text("Yeniden planla") }
-                    GoalState.RUNNING -> TextButton(onClick = { vm.stopGoal(g.id) }) { Text("Durdur") }
-                    GoalState.STOPPED -> TextButton(onClick = { vm.resumeGoal(g.id) }) { Text("Devam et") }
-                    else -> {}
-                }
+    val progress by animateFloatAsState(goalProgress(tasks), tween(700), label = "goal")
+    var open by rememberSaveable(g.id) { mutableStateOf(g.state != GoalState.DONE) }
+    OcderCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(g.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            StatusChip(goalLabels[g.state].orEmpty(), goalTone(g.state), pulsing = g.state == GoalState.RUNNING || g.state == GoalState.PLANNING)
+        }
+        val done = tasks.count { it.state == TaskState.MERGED || it.state == TaskState.DONE }
+        Text("Lider: ${agentName(st.agents, g.leadAgentId)} · $done/${tasks.size} görev bitti", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (tasks.isNotEmpty()) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+        g.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            when (g.state) {
+                GoalState.AWAITING_APPROVAL -> Button(onClick = { vm.loadDraft(g.id) }) { Text("Planı gör ve onayla") }
+                GoalState.DRAFT, GoalState.FAILED -> OutlinedButton(onClick = { vm.replan(g.id) }) { Text("Yeniden planla") }
+                GoalState.RUNNING -> OutlinedButton(onClick = { vm.stopGoal(g.id) }) { Text("Durdur") }
+                GoalState.STOPPED -> Button(onClick = { vm.resumeGoal(g.id) }) { Text("Devam et") }
+                else -> {}
             }
-            tasks.forEach { t -> TaskRow(vm, st, t, onHandoff) }
+            Spacer(Modifier.weight(1f))
+            if (tasks.isNotEmpty()) TextButton(onClick = { open = !open }) { Text(if (open) "Görevleri gizle" else "Görevleri göster") }
+        }
+        AnimatedVisibility(open && tasks.isNotEmpty(), enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                HorizontalDivider()
+                tasks.forEach { t -> TaskRow(vm, st, t, onHandoff) }
+            }
         }
     }
 }
@@ -118,13 +179,21 @@ private fun GoalCard(vm: OcderViewModel, st: UiState, g: GoalDto, tasks: List<Ta
 @Composable
 private fun TaskRow(vm: OcderViewModel, st: UiState, t: TaskDto, onHandoff: (String) -> Unit) {
     var answer by remember { mutableStateOf("") }
-    Column(Modifier.padding(top = 6.dp)) {
-        Text("• ${t.title}  [${taskLabel[t.state]}]" + (t.agentId?.let { " · ${agentName(st.agents, it)}" } ?: ""), style = MaterialTheme.typography.bodyMedium)
-        t.agentId?.let { st.activity[it] }?.takeIf { t.state == TaskState.RUNNING }?.let { Text("  $it", style = MaterialTheme.typography.labelSmall) }
+    Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(t.title, style = MaterialTheme.typography.bodyMedium)
+                t.agentId?.let { Text(agentName(st.agents, it), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            StatusChip(taskLabels[t.state].orEmpty(), taskTone(t.state), pulsing = t.state == TaskState.RUNNING)
+        }
+        t.agentId?.let { st.activity[it] }?.takeIf { t.state == TaskState.RUNNING }?.let {
+            Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 2)
+        }
         t.prNumber?.let { n ->
             val ctx = LocalContext.current
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("  PR #$n · ", style = MaterialTheme.typography.labelSmall)
+                Text("PR #$n · ", style = MaterialTheme.typography.labelSmall)
                 Text(checksLabel(t.checks) + if (t.autoMerge) " · auto-merge" else "", color = checksColor(t.checks), style = MaterialTheme.typography.labelSmall)
                 TextButton(onClick = { openGithub(ctx, t.prUrl) }) { Text("Aç") }
             }

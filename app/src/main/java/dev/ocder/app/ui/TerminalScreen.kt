@@ -1,5 +1,13 @@
 package dev.ocder.app.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,7 +44,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun TerminalScreen(vm: OcderViewModel, st: UiState) {
     val a = st.agents.firstOrNull { it.id == st.selectedAgent }
-    if (a == null) { Text("Önce bir hesap seç.", Modifier.padding(16.dp)); return }
+    if (a == null) { EmptyState(Icons.Default.Build, "Önce bir hesap seç", "Terminal, seçili hesabın çalışma alanında komut çalıştırır."); return }
     var cmd by remember(a.id) { mutableStateOf("") }
     val lines = st.terminal[a.id].orEmpty()
     val list = rememberLazyListState()
@@ -49,7 +57,13 @@ fun TerminalScreen(vm: OcderViewModel, st: UiState) {
             TextButton(onClick = { vm.clearTerminal(a.id) }) { Text("Temizle") }
             TextButton(onClick = { vm.shellInTermux(a.id) }) { Text("Termux'ta aç") }
         }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list) {
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLowest, MaterialTheme.shapes.medium).padding(10.dp),
+            state = list, verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (lines.isEmpty()) item {
+                Text("Henüz komut yok. Aşağıdan bir hazır komuta dokunabilirsin.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             items(lines) { l ->
                 SelectionContainer {
                     Column(Modifier.horizontalScroll(rememberScrollState())) {
@@ -60,12 +74,16 @@ fun TerminalScreen(vm: OcderViewModel, st: UiState) {
                 }
             }
         }
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            quickCommands.forEach { c -> AssistChip(onClick = { cmd = c }, label = { Text(c, fontFamily = FontFamily.Monospace) }) }
+        }
         OutlinedTextField(
             cmd, { cmd = it }, Modifier.fillMaxWidth(), singleLine = true,
             textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
             placeholder = { Text("komut (ör. git status)") },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { send() }),
+            trailingIcon = { IconButton(enabled = cmd.isNotBlank(), onClick = ::send) { Icon(Icons.Default.PlayArrow, "Çalıştır") } },
         )
         Text("Çıktıdaki anahtarlar otomatik maskelenir.", style = MaterialTheme.typography.labelSmall)
     }
