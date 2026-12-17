@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -270,7 +269,7 @@ private fun LaneBar(current: Tab, attention: Int, onSelect: (Tab) -> Unit) {
                     Box(Modifier.height(2.dp).width(lane).background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.extraSmall))
                     Spacer(Modifier.height(10.dp))
                     BadgedBox(badge = {
-                        if (t == Tab.BOARD && attention > 0) Badge(containerColor = Tone.WARNING.color(), contentColor = Color.Black) { Text("$attention") }
+                        if (t == Tab.BOARD && attention > 0) Badge(containerColor = Tone.WARNING.color(), contentColor = MaterialTheme.colorScheme.background) { Text("$attention") }
                     }) { Icon(t.icon, null, tint = tint, modifier = Modifier.size(22.dp)) }
                     Spacer(Modifier.height(4.dp))
                     Text(
