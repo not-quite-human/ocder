@@ -22,6 +22,8 @@ class Router(
     /** Ek müsaitlik koşulu (anahtar sayaçları, bütçe). */
     private val available: (String) -> Boolean = { true },
     private val nowMillis: () -> Long = System::currentTimeMillis,
+    /** 3.5 Baş yönetici: "Zor iş" satırı boşsa zor işler ona gider. */
+    private val manager: () -> String? = { null },
 ) {
     val roles = db.table("roles", RoleDto.serializer()) { it.id }
     private val limitedUntil = ConcurrentHashMap<String, Long>()
@@ -63,12 +65,17 @@ class Router(
         limitedUntil.remove(agentId)
     }
 
-    fun roleOf(t: TaskDto): String = t.role?.takeIf { roles.get(it) != null } ?: TYPE_ROLE[t.type.lowercase()] ?: "routine"
+    fun roleOf(t: TaskDto): String = t.role?.takeIf { roles.get(it) != null }
+        ?: "hard".takeIf { t.files.size >= BIG_TASK_FILES } // 3.5: çok dosyaya dokunan büyük iş
+        ?: TYPE_ROLE[t.type.lowercase()] ?: "routine"
 
     /** Görev için aday ajanlar, öncelik sırasıyla. */
     fun candidates(t: TaskDto, fallback: List<String>): List<String> {
         t.preferAgentId?.let { return listOf(it) }
-        return roles.get(roleOf(t))?.agentIds?.takeIf { it.isNotEmpty() } ?: fallback
+        val role = roleOf(t)
+        roles.get(role)?.agentIds?.takeIf { it.isNotEmpty() }?.let { return it }
+        if (role == "hard") manager()?.let { m -> if (agentExists(m)) return listOf(m) }
+        return fallback
     }
 
     fun isAvailable(agentId: String, busy: Set<String>): Boolean =
@@ -93,6 +100,8 @@ class Router(
     }
 
     companion object {
+        /** Bu kadar ya da daha çok dosyaya dokunan görev "Zor iş" sayılır. */
+        const val BIG_TASK_FILES = 10
         private val ROLE_RX = Regex("^[a-z0-9_]{2,32}$")
         val DEFAULTS = linkedMapOf(
             "planning" to "Planlama",

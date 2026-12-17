@@ -34,6 +34,10 @@ data class BoardConfig(
     val taskTimeoutMs: Long = 45 * 60_000L,
     val maxAttempts: Int = 3,
     val tickMs: Long = 10_000L,
+    /** 3.5 Bu kadar başarısız denemeden sonra görev baş yöneticiye devredilir (yönetici varsa). */
+    val handoffAfter: Int = 2,
+    /** 3.5 Görev başına yöneticiye en fazla kaç soru danışılır. */
+    val maxEscalations: Int = 2,
 )
 
 /**
@@ -55,6 +59,8 @@ class Board(
     private val router: Router? = null,
     /** 2.13: depoyu kendisi gezemeyen (API) ajanlara deterministik bağlam özeti eklenir. */
     private val needsContext: (String) -> Boolean = { false },
+    /** 3.2/3.5 Baş yönetici: soruları yanıtlar, tekrarlanan başarısızlıkları devralır. */
+    private val escalation: dev.ocder.daemon.claude.Escalation? = null,
 ) {
     val goals = db.table("goals", GoalDto.serializer()) { it.id }
     val tasks = db.table("tasks", TaskDto.serializer()) { it.id }
@@ -204,7 +210,7 @@ class Board(
         val answer = p.answer
         if (answer != null) {
             require(t.state in setOf(TaskState.QUESTION, TaskState.BLOCKED, TaskState.FAILED)) { "görev yanıt beklemiyor" }
-            n = n.copy(body = n.body + "\n\nKullanıcının yanıtı (önceki soru: ${t.lastStatus ?: "-"}):\n" + answer.trim(), state = TaskState.QUEUED, agentId = null)
+            n = n.copy(body = n.body + "\n\nYanıt (önceki soru: ${t.lastStatus ?: "-"}):\n" + answer.trim(), state = TaskState.QUEUED, agentId = null)
         }
         tasks.put(n)
         events.emit("task.state", "id" to n.id, "state" to n.state.name)
@@ -302,9 +308,39 @@ class Board(
     }
 
     private fun attention(t: TaskDto, state: TaskState, text: String) {
-        tasks.put(t.copy(state = state, lastStatus = text.take(2000), updatedAt = now()))
+        val esc = escalation
+        val manager = esc?.managerId()
+        // 3.5: yönetici varsa (ve soran kendisi değilse) önce ona danışılır; kullanıcıya ancak o da karar veremezse gider.
+        val consult = esc != null && manager != null && t.agentId != manager && t.escalations < cfg.maxEscalations
+        val n = tasks.put(t.copy(state = state, lastStatus = text.take(2000), updatedAt = now(), escalations = t.escalations + if (consult) 1 else 0))
         events.emit("task.state", "id" to t.id, "state" to state.name, "text" to text.take(500))
-        events.emit("notify", "level" to "attention", "taskId" to t.id, "text" to "${if (state == TaskState.BLOCKED) "Takıldı" else "Soru"}: ${t.title}")
+        if (!consult) {
+            if (esc != null) esc.handoff(n, text)
+            else events.emit("notify", "level" to "attention", "taskId" to t.id, "text" to "${if (state == TaskState.BLOCKED) "Takıldı" else "Soru"}: ${t.title}")
+            return
+        }
+        scope.launch {
+            val g = goals.get(n.goalId) ?: return@launch
+            val ws = workspaces.get(g.workspaceId) ?: return@launch
+            val root = workspaces.worktreeDir(n.id).takeIf { File(it, ".git").exists() } ?: File(ws.path)
+            val answer = runCatching { esc!!.consult(n, g, text, root) }.onFailure { Log.error("yönetici danışması", it) }.getOrNull()
+            val cur = tasks.get(n.id) ?: return@launch
+            if (cur.state != state) return@launch // yönetici MCP ile zaten yanıtladı ya da kullanıcı müdahale etti
+            if (answer != null) {
+                answer(cur, answer, "Baş yöneticinin yanıtı")
+                events.emit("notify", "level" to "info", "taskId" to cur.id, "text" to "Baş yönetici yanıtladı: ${cur.title}")
+            } else {
+                events.emit("notify", "level" to "attention", "taskId" to cur.id, "text" to "${if (state == TaskState.BLOCKED) "Takıldı" else "Soru"} (yönetici karar veremedi): ${cur.title}")
+                esc!!.handoff(cur, text)
+            }
+            kick()
+        }
+    }
+
+    private fun answer(t: TaskDto, text: String, who: String): TaskDto {
+        val n = tasks.put(t.copy(body = t.body + "\n\n$who (önceki soru: ${t.lastStatus ?: "-"}):\n" + text.trim(), state = TaskState.QUEUED, agentId = null, updatedAt = now()))
+        events.emit("task.state", "id" to n.id, "state" to n.state.name)
+        return n
     }
 
     private suspend fun mergeTask(t: TaskDto, ws: dev.ocder.shared.WorkspaceDto) {
@@ -327,7 +363,20 @@ class Board(
     /** Görevi nedeniyle aynı ajana geri gönderir; deneme sınırı aşılırsa FAILED. */
     private fun retryOrFail(t: TaskDto, reason: String) {
         val attempts = t.attempts + 1
-        if (attempts >= cfg.maxAttempts) { fail(t.copy(attempts = attempts), reason); return }
+        val manager = escalation?.managerId()
+        // 3.5: tekrarlanan başarısızlık → baş yönetici görevi kendi ajanıyla devralır (bir kez).
+        if (attempts >= cfg.handoffAfter && manager != null && !t.handedOff && t.agentId != manager && agentExists(manager)) {
+            tasks.put(t.copy(state = TaskState.QUEUED, attempts = 0, handedOff = true, preferAgentId = manager, agentId = null,
+                lastStatus = ("$attempts deneme başarısız, baş yöneticiye devredildi. Son hata: $reason").take(4000), updatedAt = now()))
+            events.emit("task.state", "id" to t.id, "state" to "QUEUED", "text" to "baş yöneticiye devredildi")
+            events.emit("notify", "level" to "info", "taskId" to t.id, "text" to "Baş yöneticiye devredildi: ${t.title}")
+            return
+        }
+        if (attempts >= cfg.maxAttempts) {
+            fail(t.copy(attempts = attempts), reason)
+            escalation?.handoff(t, reason)
+            return
+        }
         tasks.put(t.copy(state = TaskState.QUEUED, attempts = attempts, lastStatus = reason.take(4000), updatedAt = now()))
         events.emit("task.state", "id" to t.id, "state" to "QUEUED", "text" to reason.take(300))
     }

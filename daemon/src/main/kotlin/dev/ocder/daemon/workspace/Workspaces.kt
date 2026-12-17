@@ -95,6 +95,9 @@ class Workspaces(
 
     fun branchFor(taskId: String) = "ocder/$taskId"
 
+    /** Görevin worktree dizini (oluşturmadan). */
+    fun worktreeDir(taskId: String): File = paths.worktree(taskId)
+
     /** Görevin worktree'sini hazırlar (varsa yeniden kullanır). */
     suspend fun worktree(ws: WorkspaceDto, taskId: String): File {
         val repo = File(ws.path)

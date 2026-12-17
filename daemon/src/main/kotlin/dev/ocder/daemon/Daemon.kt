@@ -42,10 +42,17 @@ class Daemon(val paths: OcderPaths, val version: String) : Closeable {
         install(HttpTimeout) { requestTimeoutMillis = 60_000; connectTimeoutMillis = 10_000 }
         expectSuccess = false
     }
+    /** HTTP portu (MCP adresi için; `serve` ayarlar). */
+    @Volatile var port: Int = dev.ocder.shared.DAEMON_PORT
     var policy = PermissionPolicy()
     val approvals = Approvals(db, events, scope)
     val github = GithubAccounts(paths, db, events, scope, ghCmd = { db.setting("ghCmd") ?: "gh" })
     val workspaces = Workspaces(paths, db, events, Git(), githubEnv = { github.env(it) }, clone = { a, r, d -> github.clone(a, r, d) })
+    val mcp = dev.ocder.daemon.mcp.McpServer(paths.mcpToken, version) {
+        dev.ocder.daemon.mcp.OcderTools.build(this) + dev.ocder.daemon.claude.PermissionTool.build({ policy }, approvals) { c, detail ->
+            events.emit("permission.denied", "agentId" to c.agentId, "taskId" to c.taskId, "detail" to detail)
+        }
+    }
     val secrets = SecretStore(paths.secrets)
     val keys: KeyRing = KeyRing(db, secrets, events, usable = { budget.keyOk(it) })
     val opencode = OpenCodeManager(
@@ -61,23 +68,34 @@ class Daemon(val paths: OcderPaths, val version: String) : Closeable {
         onUsage = { agentId, keyId, _, u -> budget.record(agentId, keyId, u.inputTokens, u.outputTokens) },
         agentOk = { budget.agentOk(it) },
     )
+    /** 3.4 Claude Code ajanları (başsız `claude -p`). */
+    val claude = dev.ocder.daemon.claude.ClaudeCodeRuntime(
+        paths, db, opencode.agents, events, mcp, mcpUrl = { mcpUrl(port) },
+        claudeCmd = { claudeCommand().split(' ').filter { it.isNotBlank() } },
+        isManager = { it == managerAgentId() },
+        workspaceRoot = { workspaces.root(it) },
+        onUsage = { id, r -> budget.record(id, null, r.inputTokens, r.outputTokens, r.cost) },
+    )
     val budget: Budget = Budget(db, events, agent = { opencode.agents.get(it) }, key = { keys.get(it) })
     val cache = ResponseCache(db)
     /** Ajanın türüne göre OpenCode ya da API çalışma zamanı; salt okunur işler önbellekten, OpenCode kullanımı bütçeye. */
     val runtime = AgentRuntimes(
-        { opencode.agents.get(it) }, opencode, api, cache,
+        { opencode.agents.get(it) }, opencode, api, cache, claude = claude,
         recordOpenCode = { id, r -> budget.record(id, null, r.inputTokens, r.outputTokens, r.cost) },
     )
-    val router = Router(db, events, agentExists = { opencode.agents.get(it) != null }, available = { apiAgentReady(it) && budget.agentOk(it) })
-    val board = Board(
+    val router = Router(db, events, agentExists = { opencode.agents.get(it) != null }, available = { apiAgentReady(it) && budget.agentOk(it) }, manager = { managerAgentId() })
+    /** 3.2/3.5 Baş yönetici kuralları (özet tembel: pano oluştuktan sonra). */
+    private val manager = dev.ocder.daemon.claude.Manager(runtime, events, summary = { summary }, manager = { managerAgentId() })
+    val board: Board = Board(
         db, events, workspaces, runtime, Planner(runtime), scope, agentExists = { opencode.agents.get(it) != null }, router = router,
-        needsContext = { opencode.agents.get(it)?.kind?.let { k -> k != AgentKind.OPENCODE } ?: false },
+        needsContext = { opencode.agents.get(it)?.kind?.let { k -> k != AgentKind.OPENCODE && k != AgentKind.CLAUDE_CODE } ?: false },
+        escalation = manager,
     )
 
     /** API ajanı: bağlı anahtarlarından biri kısa süre içinde kullanılabilir mi. OpenCode hesapları her zaman evet. */
     private fun apiAgentReady(agentId: String): Boolean {
         val a = opencode.agents.get(agentId) ?: return false
-        if (a.kind == AgentKind.OPENCODE) return true
+        if (a.kind == AgentKind.OPENCODE || a.kind == AgentKind.CLAUDE_CODE) return true
         val w = keys.waitMillis(a.keyIds) ?: return false
         return w <= 20_000
     }
@@ -90,14 +108,17 @@ class Daemon(val paths: OcderPaths, val version: String) : Closeable {
         testCommandOf = { workspaces.get(it)?.testCommand?.takeIf { c -> c.isNotBlank() } },
     )
 
-    val summary = dev.ocder.daemon.mcp.Summary(board, workspaces, agents = { opencode.list() }, pendingApprovals = { approvals.list().size })
-    val mcp = dev.ocder.daemon.mcp.McpServer(paths.mcpToken, version) { dev.ocder.daemon.mcp.OcderTools.build(this) }
+    val summary: dev.ocder.daemon.mcp.Summary = dev.ocder.daemon.mcp.Summary(board, workspaces, agents = { opencode.list() }, pendingApprovals = { approvals.list().size })
 
     /** 3.2 Baş yönetici ajan (Ayarlar'da seçilir); silinmişse null. */
     fun managerAgentId(): String? = db.setting("managerAgentId")?.takeIf { it.isNotBlank() && opencode.agents.get(it) != null }
 
     /** Ayar yoksa kurulumun yazdığı grun sarmalayıcısı (~/.ocder/bin/opencode), o da yoksa PATH'teki opencode. */
     fun opencodeCommand(): String = db.setting("opencodeCmd") ?: defaultOpencode(paths)
+
+    /** 3.4 Claude Code komutu: ayar, yoksa ~/.ocder/bin/claude, o da yoksa PATH'teki claude. */
+    fun claudeCommand(): String = db.setting("claudeCmd")
+        ?: java.io.File(paths.root, "bin/claude").takeIf { it.canExecute() }?.path ?: "claude"
 
     fun start() {
         runCatching { budget.prune() }
@@ -124,6 +145,7 @@ class AgentRuntimes(
     private val opencode: AgentRuntime,
     private val api: AgentRuntime,
     private val cache: ResponseCache? = null,
+    private val claude: AgentRuntime? = null,
     private val recordOpenCode: (String, PromptResult) -> Unit = { _, _ -> },
     private val headOf: suspend (java.io.File) -> String = { dir -> Proc.run(listOf("git", "rev-parse", "HEAD"), cwd = dir).stdout.trim() },
 ) : AgentRuntime {
@@ -133,11 +155,16 @@ class AgentRuntimes(
         // 2.11: yalnızca salt okunur işler (planlama, özet) önbelleğe girer; anahtar depo durumunu (HEAD) da içerir.
         val key = if (readOnly && cache != null && a != null) ResponseCache.key(a.kind.name, a.model, agentId, root.path, headOf(root), prompt) else null
         key?.let { k -> cache!!.get(k)?.let { return PromptResult(it) } }
-        val r = (if (isOpenCode) opencode else api).run(agentId, root, title, prompt, taskId, timeoutMs, readOnly)
+        val rt = when {
+            isOpenCode -> opencode
+            a?.kind == AgentKind.CLAUDE_CODE && claude != null -> claude
+            else -> api
+        }
+        val r = rt.run(agentId, root, title, prompt, taskId, timeoutMs, readOnly)
         if (isOpenCode) recordOpenCode(agentId, r)
         if (key != null && r.error == null) cache!!.put(key, r.text)
         return r
     }
 
-    override suspend fun abort(taskId: String) { opencode.abort(taskId); api.abort(taskId) }
+    override suspend fun abort(taskId: String) { opencode.abort(taskId); api.abort(taskId); claude?.abort(taskId) }
 }
