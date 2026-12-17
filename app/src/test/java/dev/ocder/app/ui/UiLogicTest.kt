@@ -94,4 +94,16 @@ class UiLogicTest {
         val risky = listOf("rm ", "push", "reset", "checkout", "> ", "sudo")
         quickCommands.forEach { c -> risky.forEach { r -> assertFalse("$c içinde $r", c.contains(r)) } }
     }
+
+    @Test fun daemonVersionComparison() {
+        assertEquals(DaemonVersion.OLDER, compareDaemon("1.1.30", "1.1.16"))
+        assertEquals(DaemonVersion.OLDER, compareDaemon("1.2.0", "1.1.99"))
+        assertEquals(DaemonVersion.SAME, compareDaemon("1.1.30", "1.1.30"))
+        assertEquals(DaemonVersion.SAME, compareDaemon("1.1", "1.1.0"))
+        assertEquals(DaemonVersion.NEWER, compareDaemon("1.1.16", "1.1.30"))
+        assertEquals(DaemonVersion.UNKNOWN, compareDaemon("0.0.0-dev", "1.1.16"))
+        assertEquals(DaemonVersion.UNKNOWN, compareDaemon("1.1.30", "0.0.0-dev"))
+        assertEquals(DaemonVersion.UNKNOWN, compareDaemon("1.1.30", null))
+        assertEquals(DaemonVersion.UNKNOWN, compareDaemon("1.1.30", "garip"))
+    }
 }

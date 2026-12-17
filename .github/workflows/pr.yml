@@ -22,6 +22,8 @@ jobs:
           validate-wrappers: true
       - name: Testler ve derleme
         run: ./gradlew --no-daemon :shared:test :daemon:test :daemon:fatJar :app:testDebugUnitTest :app:assembleDebug
+      - name: Termux betikleri (başlat, durdur, güncelle)
+        run: bash scripts/test-termux.sh
       - name: APK imza parmak izi (bilgi)
         run: |
           APKSIGNER=$(ls -1 "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)

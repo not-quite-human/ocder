@@ -20,7 +20,9 @@
 - Eski daemon sorunu: yeni kurulumdan sonra Termux'ta eski daemon (ör. 1.1.16) çalışmaya devam ediyor, `start.sh` "zaten çalışıyor"
   deyip yeni JAR'ı hiç açmıyordu; eski daemon yeni uç noktaları bilmediği için uygulama bağlanamıyordu. `start.sh` artık çalışan
   daemon'un hangi JAR'la açıldığını kaydeder, JAR değiştiyse eskisini kapatıp yenisini açar. Uygulama da daemon sürümünü kendi
-  sürümüyle karşılaştırır: farklıysa bir kez yeniden başlatır, yine eskiyse üstte "Güncelle" düğmeli bir şerit gösterir.
+  sürümüyle her açılışta ve bağlanmada karşılaştırır: daemon eskiyse APK'daki JAR'ı Termux'a kendisi verir (`upgrade.sh`,
+  paket kurmaz; veritabanı, anahtarlar ve ayarlar kalır), eski süreci kapatıp yenisini açar ve yeniden eşleştirir. Bu da
+  olmazsa üstte "Güncelle" düğmeli bir şerit gösterir.
 - "Yeniden kontrol et" artık gerçekten kontrol eder: bağlantıyı baştan kurar, gerekirse eşleştirir ve sonucu söyler.
 - Güncelleme düzeltmesi: yeni APK eski sürümün üzerine kurulmuyordu, çünkü imza secret'ları tanımlı olmadığından CI her sürümü
   farklı, rastgele bir debug anahtarıyla imzalıyordu. `scripts/imza-anahtari.sh` sabit anahtarı bir kez üretip secret'lara yazar;

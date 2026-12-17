@@ -124,3 +124,22 @@ val quickPrompts = listOf(
     "Son değişiklikleri açıkla ve riskleri listele.",
     "README'yi güncel hale getir.",
 )
+
+/** Daemon ile panel sürümü arasındaki ilişki. */
+enum class DaemonVersion { SAME, OLDER, NEWER, UNKNOWN }
+
+/**
+ * Çalışan daemon sürümünü panelinkiyle karşılaştırır ("1.1.16" < "1.1.30"). Geliştirme derlemeleri ("-dev") ve
+ * çözülemeyen sürümler UNKNOWN döner: o durumda hiçbir şey otomatik yapılmaz.
+ */
+fun compareDaemon(app: String, daemon: String?): DaemonVersion {
+    fun parse(v: String?): List<Int>? =
+        v?.trim()?.takeIf { it.isNotEmpty() && !it.endsWith("-dev") }?.split('.')?.map { it.toIntOrNull() ?: return null }
+    val a = parse(app) ?: return DaemonVersion.UNKNOWN
+    val d = parse(daemon) ?: return DaemonVersion.UNKNOWN
+    for (i in 0 until maxOf(a.size, d.size)) {
+        val c = d.getOrElse(i) { 0 }.compareTo(a.getOrElse(i) { 0 })
+        if (c != 0) return if (c < 0) DaemonVersion.OLDER else DaemonVersion.NEWER
+    }
+    return DaemonVersion.SAME
+}

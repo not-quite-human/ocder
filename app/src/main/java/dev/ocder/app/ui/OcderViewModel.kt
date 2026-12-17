@@ -202,24 +202,30 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private var lastAutoStart = 0L
-    private var versionRestartTried = false
+    private var upgradeTried = false
 
     /**
-     * Çalışan daemon bu APK'dan eski bir sürümse (ör. yeni kurulumdan sonra eski süreç kapanmamışsa) bir kez yeniden
-     * başlatır; start.sh, diskteki JAR değiştiyse eski süreci kapatıp yenisini açar. Yine eskiyse kullanıcıya
-     * "Yeniden kur" gösterilir. Yeniden başlatma yapıldıysa true döner.
+     * Uygulama güncellendiğinde Termux'ta eski daemon kalmışsa kendiliğinden düzeltir: APK'daki JAR'ı Termux'a
+     * verir (veri, anahtar ve ayarlar kalır), start.sh eski süreci kapatıp yenisini açar, sonra yeniden eşleştirir.
+     * Her açılışta ve her bağlanmada bakılır; oturum başına bir kez dener. Bir şey yaptıysa true döner.
      */
     private suspend fun checkDaemonVersion(): Boolean {
-        val app = dev.ocder.app.BuildConfig.VERSION_NAME
         val running = _state.value.health?.version
-        val outdated = running != null && !app.endsWith("-dev") && running != app
-        _state.update { it.copy(daemonOutdated = if (outdated) running else null) }
-        if (!outdated || versionRestartTried || _state.value.busy != null) return false
-        versionRestartTried = true
-        _state.update { it.copy(busy = "Eski daemon sürümü ($running) çalışıyor, yeniden başlatılıyor…") }
+        val older = compareDaemon(dev.ocder.app.BuildConfig.VERSION_NAME, running) == DaemonVersion.OLDER
+        _state.update { it.copy(daemonOutdated = if (older) running else null) }
+        if (!older || upgradeTried || _state.value.busy != null) return false
+        upgradeTried = true
+        _state.update { it.copy(busy = "Termux'taki eski daemon ($running) güncelleniyor…") }
         try {
+            val u = installer.upgrade()
+            if (!u.ok) {
+                _state.update { it.copy(log = (it.log + "\nGüncelleme: " + (u.error ?: (u.stdout + "\n" + u.stderr))).trim().takeLast(8_000)) }
+                return false
+            }
             val r = installer.start()
-            if (!r.ok) _state.update { it.copy(log = (r.error ?: (r.stdout + "\n" + r.stderr)).trim().takeLast(4_000)) }
+            if (!r.ok) _state.update { it.copy(log = (it.log + "\n" + (r.error ?: (r.stdout + "\n" + r.stderr))).trim().takeLast(8_000)) }
+            installer.pair().onSuccess { ctx.setToken(it) }
+            say("Daemon ${dev.ocder.app.BuildConfig.VERSION_NAME} sürümüne güncellendi.")
         } finally {
             _state.update { it.copy(busy = null) }
         }
@@ -349,7 +355,7 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
         val t = installer.pair().getOrThrow()
         ctx.setToken(t)
         authFails = 0
-        versionRestartTried = false
+        upgradeTried = false
         _state.update { it.copy(authFailed = false) }
         delay(1_500)
         check()

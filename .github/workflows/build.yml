@@ -37,6 +37,9 @@ jobs:
       - name: Testler
         run: ./gradlew --no-daemon :shared:test :daemon:test :app:testDebugUnitTest
 
+      - name: Termux betikleri
+        run: bash scripts/test-termux.sh
+
       - name: Daemon JAR
         run: |
           ./gradlew --no-daemon :daemon:fatJar -PocderVersion="$VERSION"
