@@ -2,6 +2,10 @@
 
 ## Yayınlanmamış
 
+### Codex
+- Kurulum OpenAI Codex CLI'ı da OpenAI'nin resmî komutuyla Ubuntu'ya kendisi kuruyor; `~/.ocder/bin/codex` ile Termux'tan açılıyor.
+- Sistem kontrolünde isteğe bağlı "codex" satırı; kurulum rehberinde Codex "Ocder kurar".
+
 ### Ubuntu ile kurulum
 - OpenCode ve Claude Code artık Termux'ta değil, Ocder'ın Termux içine kurduğu Ubuntu 24.04'te (proot-distro) çalışıyor.
   İkisinin resmî Linux sürümü glibc ister; Termux'ta çalışmıyordu (Claude Code için anthropics/claude-code #50270).

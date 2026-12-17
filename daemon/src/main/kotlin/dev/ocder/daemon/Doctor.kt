@@ -13,6 +13,7 @@ import kotlin.time.Duration.Companion.seconds
 object Doctor {
     /** Araçlar Ubuntu'da çalışır; Ubuntu'yu ve Claude Code'u Ocder kurulumu kurar. */
     const val UBUNTU_HINT = "Kurulumu yeniden çalıştır; Ocder Ubuntu'yu proot-distro ile kurar."
+    const val CODEX_HINT = "Sadece OpenAI Codex CLI kullanacaksan gerekir. Kurulumu yeniden çalıştır; Ocder Codex'i Ubuntu'ya resmî komutla kurar."
     const val CLAUDE_HINT = "Sadece Claude Code hesabı kullanacaksan gerekir. Kurulumu yeniden çalıştır; Ocder Claude Code'u Ubuntu'ya resmî komutla kurar."
 
     private data class Tool(val name: String, val argv: List<String>, val required: Boolean, val hint: String)
@@ -25,6 +26,7 @@ object Doctor {
             Tool("ubuntu", listOf("proot-distro", "login", "ubuntu", "--", "true"), false, UBUNTU_HINT),
             Tool("opencode", opencode + "--version", false, "Kurulumu yeniden çalıştır; Ocder OpenCode'u Ubuntu'da çalıştırır."),
             Tool("claude", claude + "--version", false, CLAUDE_HINT),
+            Tool("codex", listOf(File(paths.root, "bin/codex").takeIf { it.canExecute() }?.path ?: "codex", "--version"), false, CODEX_HINT),
         )
         val checks = tools.map { t ->
             val r = if (t.argv.firstOrNull().isNullOrBlank()) ProcResult(127, "", "komut boş")
