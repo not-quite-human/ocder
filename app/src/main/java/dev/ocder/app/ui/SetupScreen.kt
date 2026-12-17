@@ -118,8 +118,11 @@ fun SetupScreen(vm: OcderViewModel, st: UiState, modifier: Modifier = Modifier, 
                                 modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.small).padding(10.dp),
                             )
                         }
-                        if (copied) TextButton(onClick = ::copyAllowCmd) { Text("Komutu tekrar kopyala") }
-                        Text("Bu satır yalnızca izin verdiğin uygulamaların Termux'ta komut çalıştırmasını açar.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (copied) TextButton(onClick = ::copyAllowCmd) { Text("Komutu tekrar kopyala") }
+                            Spacer(Modifier.weight(1f))
+                            InfoButton("Bu komut ne yapar?", "Bu satır yalnızca izin verdiğin uygulamaların Termux'ta komut çalıştırmasını açar. Başka bir ayarı değiştirmez.")
+                        }
                     }
                     Conn.NOT_PAIRED -> {
                         PrimaryButton("Kur ve bağla", idle) { vm.installOrPair() }
@@ -127,10 +130,11 @@ fun SetupScreen(vm: OcderViewModel, st: UiState, modifier: Modifier = Modifier, 
                     }
                     Conn.OFFLINE -> {
                         PrimaryButton("Daemon'u başlat", idle) { vm.startDaemonAndPair() }
-                        Text("Ocder onu kendisi de yeniden başlatmayı dener. Olmazsa sebebi aşağıdaki kayıtta yazar.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             TextButton(enabled = idle, onClick = { vm.installOrPair() }) { Text("Yeniden kur") }
                             TextButton(onClick = { vm.unpair() }) { Text("Eşleşmeyi sil") }
+                            Spacer(Modifier.weight(1f))
+                            InfoButton("Daemon neden kapalı?", "Ocder daemon'u kendisi de yeniden başlatmayı dener. Olmazsa sebebi aşağıdaki kayıtta yazar.")
                         }
                     }
                     Conn.ONLINE -> PrimaryButton("Bağlandı", false) {}

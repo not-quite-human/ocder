@@ -56,7 +56,8 @@ fun checksLabel(c: CheckState?) = when (c) {
 
 @Composable
 fun checksColor(c: CheckState?): Color = when (c) {
-    CheckState.SUCCESS -> Color(0xFF2E7D32)
+    CheckState.SUCCESS -> LocalStatusColors.current.success
+    CheckState.PENDING -> LocalStatusColors.current.warning
     CheckState.FAILURE -> MaterialTheme.colorScheme.error
     else -> MaterialTheme.colorScheme.onSurfaceVariant
 }

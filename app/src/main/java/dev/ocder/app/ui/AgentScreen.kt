@@ -70,7 +70,7 @@ fun AgentScreen(vm: OcderViewModel, st: UiState, onNew: () -> Unit) {
         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.Center) {
             EmptyState(
                 Icons.Default.Person, "Henüz hesap yok",
-                "Hesap, işi yapan kodlama ajanıdır: OpenCode, Claude Code ya da bir API hesabı olabilir. Birden fazla ekleyip birlikte çalıştırabilirsin.",
+                "OpenCode, Claude Code ya da bir API hesabı ekle.",
                 "Hesap ekle", onNew,
             )
         }
@@ -122,7 +122,6 @@ fun AgentScreen(vm: OcderViewModel, st: UiState, onNew: () -> Unit) {
                 Column(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     BrandMark(size = 64.dp, animated = busy)
                     Text("Bu hesaba bir şey sor ya da iş ver", style = MaterialTheme.typography.titleSmall)
-                    Text("Bir öneriye dokunursan kutuya yazılır; göndermek senin elinde.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             items(lines) { l -> Bubble(l) }
@@ -154,13 +153,12 @@ fun AgentScreen(vm: OcderViewModel, st: UiState, onNew: () -> Unit) {
         var ws by remember { mutableStateOf(a.workspaceId) }
         AlertDialog(
             onDismissRequest = { edit = false },
-            title = { Text("Hesabı düzenle") },
+            title = { TitleWithInfo("Hesabı düzenle", "Değişiklikler ne zaman geçerli olur?", "Model ve çalışma alanı değişikliği hesap yeniden başlatılınca geçerli olur. Ad hemen değişir.") },
             text = {
-                Column {
-                    OutlinedTextField(name, { name = it.take(40) }, label = { Text("Ad") }, singleLine = true)
-                    OutlinedTextField(model, { model = it.take(120) }, label = { Text("Model") }, singleLine = true)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FormField(name, { name = it.take(40) }, "Ad")
+                    FormField(model, { model = it.take(120) }, "Model")
                     WorkspacePicker(st.workspaces, ws) { ws = it }
-                    Text("Model ve çalışma alanı değişikliği hesap yeniden başlatılınca geçerli olur.", style = MaterialTheme.typography.bodySmall)
                 }
             },
             confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { vm.updateAgent(a.id, AgentPatch(name.trim(), model.trim(), ws)); edit = false }) { Text("Kaydet") } },

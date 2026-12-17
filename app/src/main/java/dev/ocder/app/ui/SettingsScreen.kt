@@ -53,9 +53,10 @@ fun SettingsScreen(vm: OcderViewModel, st: UiState) {
         AppearanceSection(vm, st)
 
         ExpandableSection("Komutlar", "OpenCode ve GitHub CLI") {
-            OutlinedTextField(oc, { oc = it.take(200) }, label = { Text("OpenCode komutu") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Text("Termux'ta OpenCode'u hangi komutla çalıştırdığın (ör. opencode ya da bir Termux uyarlamasının yolu).", style = MaterialTheme.typography.bodySmall)
-            OutlinedTextField(gh, { gh = it.take(200) }, label = { Text("GitHub CLI komutu") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            FormField(oc, { oc = it.take(200) }, "OpenCode komutu", infoTitle = "OpenCode komutu",
+                info = "Termux'ta OpenCode'u hangi komutla çalıştırdığın: ör. opencode ya da bir Termux uyarlamasının yolu.")
+            FormField(gh, { gh = it.take(200) }, "GitHub CLI komutu", infoTitle = "GitHub CLI komutu",
+                info = "Termux'ta GitHub CLI'ı çalıştıran komut. Genellikle gh.")
             Button(onClick = { vm.saveSettings(mapOf("opencodeCmd" to oc.trim(), "ghCmd" to gh.trim())) }) { Text("Kaydet") }
         }
         ExpandableSection("Claude Code ve MCP", "Baş yönetici ve Ocder araçları") { ClaudeCodeSection(vm, st) }
