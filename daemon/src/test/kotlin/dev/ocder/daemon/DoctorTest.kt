@@ -23,6 +23,7 @@ class DoctorTest {
         assertFalse(ub.required)
         if (!ub.ok) assertEquals(Doctor.UBUNTU_HINT, ub.hint)
         assertEquals(Doctor.CLAUDE_HINT, r.checks.first { it.name == "claude" }.hint)
+        r.checks.first { it.name == "codex" }.let { cx -> assertFalse(cx.required); if (!cx.ok) assertEquals(Doctor.CODEX_HINT, cx.hint) }
     }
 
     @Test fun blankCommandDoesNotCrash() = runBlocking {

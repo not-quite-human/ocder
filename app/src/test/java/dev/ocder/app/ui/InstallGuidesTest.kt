@@ -45,6 +45,12 @@ class InstallGuidesTest {
         assertFalse(cmds.any { it.startsWith("npm ") })
     }
 
+    @Test fun codexUsesTheOfficialInstallerInUbuntu() {
+        val g = guidesFor(AgentKind.OPENAI).first()
+        assertEquals(GuideSupport.OCDER, g.support)
+        assertTrue(g.steps.mapNotNull { it.command }.contains("curl -fsSL https://chatgpt.com/codex/install.sh | sh"))
+    }
+
     @Test fun apiAccountsSayNothingToInstall() {
         listOf(AgentKind.GEMINI, AgentKind.OPENAI, AgentKind.ANTHROPIC).forEach { assertNotNull(guideIntro(it)) }
         assertNull(guideIntro(AgentKind.OPENCODE))
