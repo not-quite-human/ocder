@@ -38,6 +38,14 @@ import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.request.receive
+import io.ktor.server.request.path
+import io.ktor.server.request.receiveText
+import io.ktor.server.response.header
+import io.ktor.server.response.respondText
+import io.ktor.http.ContentType
+import dev.ocder.shared.McpInfoDto
+import dev.ocder.daemon.mcpAddCommand
+import dev.ocder.daemon.mcpUrl
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.delete
@@ -57,6 +65,8 @@ import kotlin.time.Duration.Companion.minutes
 private val BearerAuth = createApplicationPlugin("BearerAuth", ::AuthConfig) {
     val check = pluginConfig.check
     onCall { call ->
+        // 3.1 MCP ucu kendi token'ıyla doğrulanır (McpServer.authenticate).
+        if (call.request.path() == "/mcp") return@onCall
         if (!check(call.request.headers["Authorization"])) call.respond(HttpStatusCode.Unauthorized, ErrorDto("yetkisiz"))
     }
 }
@@ -96,6 +106,7 @@ fun Application.ocderModule(d: Daemon) {
                 send(ServerSentEvent(OcderJson.encodeToString(dev.ocder.shared.EventDto.serializer(), e), event = e.type, id = e.seq.toString()))
             }
         }
+        mcp(d)
         agents(d)
         keys(d)
         get("/usage") {
@@ -136,14 +147,34 @@ fun Application.ocderModule(d: Daemon) {
         }
         get("/handoff/{id}") { call.respond(d.handoff.forTask(call.id())) }
         route("/settings") {
-            get { call.respond(mapOf("opencodeCmd" to d.opencodeCommand(), "ghCmd" to (d.db.setting("ghCmd") ?: "gh"))) }
+            get { call.respond(mapOf("opencodeCmd" to d.opencodeCommand(), "ghCmd" to (d.db.setting("ghCmd") ?: "gh"), "managerAgentId" to (d.managerAgentId() ?: ""))) }
             put {
                 val body = call.receive<Map<String, String>>()
                 body["opencodeCmd"]?.let { require(it.matches(Regex("^[A-Za-z0-9_./ -]{1,200}$"))) { "geçersiz komut" }; d.db.setSetting("opencodeCmd", it) }
                 body["ghCmd"]?.let { require(it.matches(Regex("^[A-Za-z0-9_./-]{1,200}$"))) { "geçersiz komut" }; d.db.setSetting("ghCmd", it) }
+                body["managerAgentId"]?.let { require(it.isEmpty() || d.opencode.agents.get(it) != null) { "bilinmeyen ajan" }; d.db.setSetting("managerAgentId", it) }
                 call.respond(HttpStatusCode.NoContent)
             }
         }
+    }
+}
+
+/** 3.1 MCP (Streamable HTTP): yalnızca POST; sunucudan istemciye akış sunulmaz (GET 405). */
+private fun Route.mcp(d: Daemon) {
+    route("/mcp") {
+        post {
+            val r = d.mcp.handle(call.request.headers["Authorization"], call.request.headers["Origin"], call.request.headers["MCP-Protocol-Version"], call.receiveText())
+            if (r.status == 401) call.response.header("WWW-Authenticate", "Bearer")
+            if (r.body == null) call.respond(HttpStatusCode.fromValue(r.status), "")
+            else call.respondText(r.body, ContentType.Application.Json, HttpStatusCode.fromValue(r.status))
+        }
+        get { call.response.header("Allow", "POST"); call.respond(HttpStatusCode.MethodNotAllowed, "") }
+        delete { call.response.header("Allow", "POST"); call.respond(HttpStatusCode.MethodNotAllowed, "") }
+    }
+    // Panel token'ıyla: Claude Code'u bağlamak için adres ve komut.
+    get("/mcp-info") {
+        val port = call.request.local.localPort
+        call.respond(McpInfoDto(mcpUrl(port), d.mcp.token, mcpAddCommand(d.mcp.token, port), d.managerAgentId()))
     }
 }
 

@@ -156,4 +156,8 @@ class Workspaces(
 
     suspend fun diffStat(ws: WorkspaceDto, taskId: String): String =
         git.run(File(ws.path), "diff", "--stat", "${ws.branch}...${branchFor(taskId)}").stdout.trim().takeLast(2000)
+
+    /** Tek satırlık değişiklik özeti (`3 files changed, 10 insertions(+)`); özetler için. */
+    suspend fun shortStat(ws: WorkspaceDto, taskId: String): String =
+        git.run(File(ws.path), "diff", "--shortstat", "${ws.branch}...${branchFor(taskId)}").stdout.trim().take(200)
 }

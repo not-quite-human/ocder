@@ -90,6 +90,12 @@ class Daemon(val paths: OcderPaths, val version: String) : Closeable {
         testCommandOf = { workspaces.get(it)?.testCommand?.takeIf { c -> c.isNotBlank() } },
     )
 
+    val summary = dev.ocder.daemon.mcp.Summary(board, workspaces, agents = { opencode.list() }, pendingApprovals = { approvals.list().size })
+    val mcp = dev.ocder.daemon.mcp.McpServer(paths.mcpToken, version) { dev.ocder.daemon.mcp.OcderTools.build(this) }
+
+    /** 3.2 Baş yönetici ajan (Ayarlar'da seçilir); silinmişse null. */
+    fun managerAgentId(): String? = db.setting("managerAgentId")?.takeIf { it.isNotBlank() && opencode.agents.get(it) != null }
+
     /** Ayar yoksa kurulumun yazdığı grun sarmalayıcısı (~/.ocder/bin/opencode), o da yoksa PATH'teki opencode. */
     fun opencodeCommand(): String = db.setting("opencodeCmd") ?: defaultOpencode(paths)
 
