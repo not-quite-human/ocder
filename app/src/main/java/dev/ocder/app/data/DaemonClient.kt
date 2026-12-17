@@ -187,6 +187,7 @@ class DaemonClient(private val token: () -> String?) {
     suspend fun updateKey(id: String, p: ApiKeyPatch) = patchJson("/keys/$id", p, ApiKeyPatch.serializer(), ApiKeyDto.serializer())
     suspend fun deleteKey(id: String) = delete("/keys/$id")
 
+    suspend fun keyModels(id: String) = get("/keys/$id/models", ListSerializer(String.serializer()))
     suspend fun rules() = get("/rules", ListSerializer(RuleDto.serializer()))
     suspend fun rulesMap() = get("/rules/map", RulesMapDto.serializer())
     suspend fun createRule(r: RuleInput) = post("/rules", r, RuleInput.serializer(), RuleDto.serializer())!!

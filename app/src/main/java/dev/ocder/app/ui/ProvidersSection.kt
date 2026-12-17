@@ -1,6 +1,7 @@
 package dev.ocder.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -56,6 +58,7 @@ fun KeysSection(vm: OcderViewModel, st: UiState) {
                     Text("${k.hint} · ${k.requestsPerMin} istek/dk · ${k.tokensPerMin} token/dk" + limits(k.dailyTokenLimit, k.dailyCostLimit), style = MaterialTheme.typography.labelSmall)
                     if (users.isNotEmpty()) Text("Kullanan: $users", style = MaterialTheme.typography.labelSmall)
                 }
+                if (k.provider == AgentKind.GEMINI) TextButton(onClick = { vm.loadKeyModels(k.id) }) { Text("Dene") }
                 TextButton(enabled = users.isEmpty(), onClick = { vm.deleteKey(k.id) }) { Text("Sil") }
             }
         }
@@ -77,8 +80,8 @@ private fun keyPage(k: AgentKind) = when (k) {
 }
 
 @Composable
-private fun AddKeyDialog(onAdd: (NewApiKey) -> Unit, onDismiss: () -> Unit) {
-    var kind by remember { mutableStateOf(AgentKind.GEMINI) }
+fun AddKeyDialog(onAdd: (NewApiKey) -> Unit, onDismiss: () -> Unit, initialKind: AgentKind = AgentKind.GEMINI) {
+    var kind by remember { mutableStateOf(initialKind) }
     var label by remember { mutableStateOf("") }
     var value by remember { mutableStateOf("") }
     var rpm by remember { mutableStateOf("60") }
@@ -212,5 +215,41 @@ fun UsageSection(vm: OcderViewModel, st: UiState) {
     Row {
         TextButton(onClick = { vm.loadUsage() }) { Text("Yenile") }
         TextButton(onClick = { vm.clearCache() }) { Text("Yanıt önbelleğini temizle") }
+    }
+}
+
+/**
+ * Gemini (Google AI Studio) anahtarı seçimi: tek seçim, "Yok" seçeneğiyle. OpenCode hesabına bağlanan anahtarla
+ * OpenCode `google/…` modellerini kullanır. Anahtar yoksa buradan eklenir.
+ */
+@Composable
+fun GeminiKeyPicker(keys: List<dev.ocder.shared.ApiKeyDto>, selected: String?, onAddKey: () -> Unit, onPick: (String?) -> Unit) {
+    val gemini = keys.filter { it.provider == AgentKind.GEMINI }
+    GroupHeader(
+        "Gemini anahtarı (isteğe bağlı)", "Gemini anahtarı",
+        "Google AI Studio'dan aldığın Gemini API anahtarı. Bağlarsan bu OpenCode hesabı google/… modellerini " +
+            "bu anahtarla kullanır; OpenCode'da ayrıca giriş yapman gerekmez. Anahtar daemon'da şifreli durur ve hesabın klasöründe " +
+            "yalnızca OpenCode'un okuyabildiği bir dosyaya yazılır. Değişiklik hesap yeniden başlatılınca geçerli olur.",
+    )
+    Row(Modifier.fillMaxWidth().clickable { onPick(null) }, verticalAlignment = Alignment.CenterVertically) {
+        RadioButton(selected = selected == null, onClick = { onPick(null) }); Text("Yok")
+    }
+    gemini.forEach { k ->
+        Row(Modifier.fillMaxWidth().clickable { onPick(k.id) }, verticalAlignment = Alignment.CenterVertically) {
+            RadioButton(selected = selected == k.id, onClick = { onPick(k.id) }); Text("${k.label} ${k.hint}")
+        }
+    }
+    TextButton(onClick = onAddKey) { Text(if (gemini.isEmpty()) "AI Studio anahtarı ekle" else "Başka anahtar ekle") }
+}
+
+/** Anahtarın erişebildiği modeller; dokununca model alanına yazılır. */
+@Composable
+fun ModelChips(models: List<String>, selected: String, prefix: String = "", onPick: (String) -> Unit) {
+    if (models.isEmpty()) return
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        models.forEach { m ->
+            val v = prefix + m
+            androidx.compose.material3.FilterChip(selected = selected == v, onClick = { onPick(v) }, label = { Text(m, maxLines = 1) })
+        }
     }
 }

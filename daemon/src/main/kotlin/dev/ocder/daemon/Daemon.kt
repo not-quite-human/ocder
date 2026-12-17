@@ -67,10 +67,13 @@ class Daemon(val paths: OcderPaths, val version: String) : Closeable {
         opencodeCmd = { opencodeCommand().split(' ').filter { it.isNotBlank() } },
         workspaceRoot = { workspaces.root(it) },
         checkKeys = { k, ids -> keys.validate(k, ids) },
+        geminiKey = { a -> a.keyIds.firstOrNull()?.let { keys.value(it) } },
     )
+    /** Gemini API istemcisi (Google AI Studio anahtarı); model listesi için de kullanılır. */
+    val gemini = GeminiClient(http)
     val api = ApiRuntime(
         opencode.agents, keys,
-        mapOf(AgentKind.GEMINI to GeminiClient(http), AgentKind.OPENAI to OpenAiClient(http), AgentKind.ANTHROPIC to AnthropicClient(http)),
+        mapOf(AgentKind.GEMINI to gemini, AgentKind.OPENAI to OpenAiClient(http), AgentKind.ANTHROPIC to AnthropicClient(http)),
         { policy }, approvals, events, scope,
         onUsage = { agentId, keyId, _, u -> budget.record(agentId, keyId, u.inputTokens, u.outputTokens) },
         agentOk = { budget.agentOk(it) },

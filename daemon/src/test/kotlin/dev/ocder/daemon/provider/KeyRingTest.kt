@@ -38,7 +38,15 @@ class KeyRingTest {
         assertFailsWith<IllegalArgumentException> { ring.add(NewApiKey(AgentKind.OPENAI, "x", "boşluk var içinde")) }
         assertFailsWith<IllegalArgumentException> { ring.validate(AgentKind.OPENAI, listOf(g.id)) }
         assertFailsWith<IllegalArgumentException> { ring.validate(AgentKind.GEMINI, emptyList()) }
-        assertFailsWith<IllegalArgumentException> { ring.validate(AgentKind.OPENCODE, listOf(g.id)) }
+        // OpenCode hesabına isteğe bağlı tek bir Gemini (AI Studio) anahtarı bağlanabilir.
+        ring.validate(AgentKind.OPENCODE, listOf(g.id))
+        ring.validate(AgentKind.OPENCODE, emptyList())
+        val o = ring.add(NewApiKey(AgentKind.OPENAI, "o", "test-anahtar-2222"))
+        val g2 = ring.add(NewApiKey(AgentKind.GEMINI, "g2", "test-anahtar-3333"))
+        assertFailsWith<IllegalArgumentException> { ring.validate(AgentKind.OPENCODE, listOf(o.id)) }
+        assertFailsWith<IllegalArgumentException> { ring.validate(AgentKind.OPENCODE, listOf(g.id, g2.id)) }
+        assertFailsWith<IllegalArgumentException> { ring.validate(AgentKind.CLAUDE_CODE, listOf(g.id)) }
+        assertEquals("test-anahtar-1111", ring.value(g.id))
         ring.validate(AgentKind.GEMINI, listOf(g.id))
     }
 

@@ -2,6 +2,14 @@
 
 ## Yayınlanmamış
 
+### Gemini (Google AI Studio) anahtarı
+- Yeni Gemini hesabı açarken AI Studio anahtarını aynı pencereden ekleyebiliyorsun. "Modelleri getir" anahtarı deniyor ve
+  anahtarın erişebildiği modelleri listeliyor; dokununca model alanına yazılıyor. Elle model adı yazmak gerekmiyor.
+- Ayarlar > API anahtarları'nda Gemini anahtarlarının yanında "Dene" düğmesi: anahtar çalışıyor mu, kaç model görüyor.
+- OpenCode hesabına isteğe bağlı bir Gemini anahtarı bağlanabiliyor (yeni hesapta ya da Düzenle'de). OpenCode `google/…` modellerini
+  bu anahtarla kullanıyor, OpenCode'da ayrıca giriş gerekmiyor. Anahtar `opencode.json`'a düz yazılmıyor; hesabın klasöründe
+  yalnızca OpenCode'un okuduğu 600 izinli bir dosyadan okunuyor. Değişiklik hesap yeniden başlatılınca geçerli olur.
+
 ### Ortak kurallar
 - Ayarlar > Ortak kurallar: yazdığın kurallar Ocder'ın çalıştırdığı bütün yapay zekâlara (OpenCode, Claude Code, Gemini, OpenAI,
   Anthropic) ve bütün projelere geçiyor: pano görevleri, planlar, yönetici soruları ve doğrudan sohbet.

@@ -9,6 +9,7 @@ import dev.ocder.daemon.Proc
 import dev.ocder.daemon.newId
 import dev.ocder.daemon.randomSecret
 import dev.ocder.daemon.secureDir
+import dev.ocder.daemon.writeSecret
 import dev.ocder.daemon.policy.Approvals
 import dev.ocder.daemon.policy.Decision
 import dev.ocder.daemon.policy.PermissionPolicy
@@ -65,6 +66,8 @@ class OpenCodeManager(
     private val workspaceRoot: (String?) -> File?,
     /** Faz 2: API ajanlarının anahtarlarını doğrular (sağlayıcı uyumu, varlık). */
     private val checkKeys: (AgentKind, List<String>) -> Unit = { k, ids -> require(k == AgentKind.OPENCODE && ids.isEmpty()) { "API sağlayıcıları desteklenmiyor" } },
+    /** Hesaba bağlı Gemini (Google AI Studio) anahtarının değeri; OpenCode'un `google` sağlayıcısına verilir. */
+    private val geminiKey: (AgentDto) -> String? = { null },
 ) : AgentRuntime {
     val agents = db.table("agents", AgentDto.serializer()) { it.id }
     private val running = ConcurrentHashMap<String, Running>()
@@ -89,13 +92,13 @@ class OpenCodeManager(
             inputPricePerM = req.inputPricePerM, outputPricePerM = req.outputPricePerM,
             dailyTokenLimit = req.dailyTokenLimit, dailyCostLimit = req.dailyCostLimit,
         )
+        // 3.4 Claude Code: girişi Termux'ta kendi CLAUDE_CONFIG_DIR'ine yapılır.
+        if (req.kind == AgentKind.CLAUDE_CODE) { secureDir(paths.account(a.id)); secureDir(File(paths.account(a.id), "claude")) }
+        agents.put(a)
         if (req.kind == AgentKind.OPENCODE) {
             secureDir(paths.account(a.id))
             writeConfig(a.id)
         }
-        // 3.4 Claude Code: girişi Termux'ta kendi CLAUDE_CONFIG_DIR'ine yapılır.
-        if (req.kind == AgentKind.CLAUDE_CODE) { secureDir(paths.account(a.id)); secureDir(File(paths.account(a.id), "claude")) }
-        agents.put(a)
         events.emit("agent.created", "id" to a.id, "name" to a.name)
         return a
     }
@@ -114,6 +117,7 @@ class OpenCodeManager(
             checkPrices(n.inputPricePerM, n.outputPricePerM, n.dailyTokenLimit, n.dailyCostLimit)
             n
         } ?: throw NoSuchElementException("ajan yok")
+        if (a.kind == AgentKind.OPENCODE && patch.keyIds != null) writeConfig(id)
         events.emit("agent.updated", "id" to id)
         return a
     }
@@ -162,8 +166,34 @@ class OpenCodeManager(
             put("edit", "ask"); put("bash", "ask"); put("webfetch", "ask")
             put("external_directory", "deny"); put("doom_loop", "ask")
         }
-        val merged = JsonObject(existing + ("permission" to permission) + ("autoupdate" to kotlinx.serialization.json.JsonPrimitive(false)))
+        val merged = JsonObject(
+            withGeminiKey(id, existing) + ("permission" to permission) + ("autoupdate" to kotlinx.serialization.json.JsonPrimitive(false)),
+        )
         f.writeText(OcderJson.encodeToString(JsonObject.serializer(), merged))
+    }
+
+    /**
+     * Hesaba Gemini anahtarı bağlıysa anahtar hesabın klasöründe 600 izinli bir dosyaya yazılır ve OpenCode'un
+     * `google` sağlayıcısı onu `{file:…}` ile okur (anahtar opencode.json'a düz yazılmaz). Bağ kalkınca dosya da,
+     * Ocder'ın yazdığı ayar da silinir; kullanıcının kendi google ayarlarına dokunulmaz.
+     */
+    private fun withGeminiKey(id: String, cfg: JsonObject): JsonObject {
+        val file = File(paths.account(id), "gemini.key")
+        val ref = "{file:${file.path}}"
+        val key = agents.get(id)?.let(geminiKey)
+        val providers = cfg["provider"] as? JsonObject ?: JsonObject(emptyMap())
+        val google = providers["google"] as? JsonObject ?: JsonObject(emptyMap())
+        val options = google["options"] as? JsonObject ?: JsonObject(emptyMap())
+        val newOptions = if (key != null) {
+            writeSecret(file, key)
+            JsonObject(options + ("apiKey" to kotlinx.serialization.json.JsonPrimitive(ref)))
+        } else {
+            file.delete()
+            if ((options["apiKey"] as? kotlinx.serialization.json.JsonPrimitive)?.content == ref) JsonObject(options - "apiKey") else options
+        }
+        val newGoogle = JsonObject(google + ("options" to newOptions)).let { g -> if (newOptions.isEmpty() && g.size == 1) null else g }
+        val newProviders = JsonObject(if (newGoogle == null) providers - "google" else providers + ("google" to newGoogle))
+        return JsonObject(if (newProviders.isEmpty()) cfg - "provider" else cfg + ("provider" to newProviders))
     }
 
     fun client(id: String): OpenCodeClient? = running[id]?.client
