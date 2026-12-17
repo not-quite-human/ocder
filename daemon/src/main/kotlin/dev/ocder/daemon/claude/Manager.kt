@@ -4,6 +4,7 @@ import dev.ocder.daemon.EventBus
 import dev.ocder.daemon.mcp.Summary
 import dev.ocder.daemon.opencode.AgentRuntime
 import dev.ocder.shared.AgentStatus
+import dev.ocder.shared.FlowRole
 import dev.ocder.shared.GoalDto
 import dev.ocder.shared.TaskDto
 import dev.ocder.shared.parseStatus
@@ -14,8 +15,8 @@ interface Escalation {
     /** Ayarlarda seçili baş yönetici ajan; yoksa devir telefondaki Claude uygulamasına bildirimle yapılır. */
     fun managerId(): String?
 
-    /** QUESTION/BLOCKED görev için yöneticinin yanıtı; null → kullanıcıya devret. */
-    suspend fun consult(t: TaskDto, goal: GoalDto, question: String, root: File): String?
+    /** QUESTION/BLOCKED görev için yöneticinin yanıtı; null → kullanıcıya devret. [managerId]: akışın yöneticisi (yoksa ayarlardaki). */
+    suspend fun consult(t: TaskDto, goal: GoalDto, question: String, root: File, managerId: String? = null): String?
 
     /** Kullanıcıya "Claude'a devredilmeli" bildirimi (panelde "Claude'da aç" eylemiyle, 1.26). */
     fun handoff(t: TaskDto, reason: String)
@@ -30,8 +31,8 @@ class Manager(
 ) : Escalation {
     override fun managerId(): String? = manager()
 
-    override suspend fun consult(t: TaskDto, goal: GoalDto, question: String, root: File): String? {
-        val id = manager() ?: return null
+    override suspend fun consult(t: TaskDto, goal: GoalDto, question: String, root: File, managerId: String?): String? {
+        val id = managerId ?: manager() ?: return null
         val ctx = summary()?.let { runCatching { it.render(goal.id) }.getOrNull() }
         events.emit("manager.consult", "taskId" to t.id, "agentId" to id)
         val r = runCatching { runtime.run(id, root, "Yönetici: ${t.title}".take(80), prompt(t, goal, question, ctx), null, timeoutMs, readOnly = true) }.getOrNull() ?: return null
@@ -45,7 +46,9 @@ class Manager(
 
     companion object {
         fun prompt(t: TaskDto, goal: GoalDto, question: String, summary: String?) = buildString {
-            appendLine("Ocder'ın baş yöneticisisin. Bir işçi ajan bu görevde takıldı ya da soru sordu; onun devam edebilmesi için karar ver.")
+            val persona = goal.flow.firstOrNull { it.role == FlowRole.MANAGER }?.persona?.takeIf { it.isNotBlank() }
+            appendLine(if (persona != null) "Bu akışın yöneticisisin (koordinatör seni seçti): $persona" else "Ocder'ın baş yöneticisisin.")
+            appendLine("Bir işçi ajan bu görevde takıldı ya da soru sordu; onun devam edebilmesi için karar ver.")
             appendLine()
             appendLine("HEDEF: ${goal.title}")
             appendLine(goal.text.take(1500))

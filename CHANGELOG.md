@@ -2,6 +2,15 @@
 
 ## Yayınlanmamış
 
+### Yapay zekâ akışları ve roller
+- Yeni hedefte "Lider hesap" yerine **Koordinatör** seçiliyor. Koordinatör herhangi bir yapay zekâ olabilir (OpenCode, Claude Code,
+  Gemini, OpenAI, Anthropic). Akışı uygulama değil koordinatör kurar: hedefi görevlere böler ve işaretlediğin hesaplara rol verir.
+- Roller: **Yönetici** (görevlilerin sorularını yanıtlar, iki kez başarısız olan görevi devralır), **Görevli** (işi yapar),
+  **İnceleyici** (inceleme ve test görevleri). Koordinatör her role kısa bir tanım yazar; ajan görevini bu tanımla birlikte alır.
+- Onay penceresinde roller ve her görevi kimin yapacağı görünüyor. Hedef kartında koordinatör ve roller yazıyor.
+- Akışta yönetici varsa sorular ayarlardaki baş yöneticiye değil akışın yöneticisine gidiyor. Akışsız eski hedefler aynı çalışıyor.
+- MCP: `split_goal` artık `flow` (roller) de alıyor; `list_goals` akışı gösteriyor.
+
 ### Ubuntu ile kurulum
 - OpenCode ve Claude Code artık Termux'ta değil, Ocder'ın Termux içine kurduğu Ubuntu 24.04'te (proot-distro) çalışıyor.
   İkisinin resmî Linux sürümü glibc ister; Termux'ta çalışmıyordu (Claude Code için anthropics/claude-code #50270).

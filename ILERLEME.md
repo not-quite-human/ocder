@@ -7,6 +7,8 @@ Günlükte yalnızca son 10 satır tutulur.
 - PR akışı `pr-akisi` skill'inde. CI yeşil olunca GitHub auto-merge birleştirir.
 - OpenCode ve Claude Code Ubuntu'da (proot-distro) çalışıyor: `install.sh` Ubuntu 24.04'ü kurar, daemon `~/.ocder/bin/{opencode,claude}`
   başlatıcılarıyla araçları orada çalıştırır. Telefonda henüz denenmedi.
+- Akışlar: hedefin lideri artık "koordinatör". Koordinatör (kullanıcı seçer) planla birlikte rolleri de kurar (`GoalDto.flow`,
+  `FlowRole`: COORDINATOR, MANAGER, WORKER, REVIEWER). Doğrulama `Planner.normalizeFlow`'da; akış yöneticisi `Board.managerFor`.
 
 ## Sıradaki adımlar
 - [x] 1. İnceleme ve araştırma (skill'ler, Ubuntu yolu, PR akışı)
@@ -20,6 +22,7 @@ Günlükte yalnızca son 10 satır tutulur.
 - Gemini CLI ve Antigravity rehberi Termux'ta kaldı (Gemini CLI saf Node.js, Termux'ta genelde kurulur). Daemon bu araçları çalıştırmıyor.
 
 ## Günlük (en yeni üstte)
+- 2026-12-17: Yapay zekâ akışları: koordinatör akışı kurar, roller (yönetici, görevli, inceleyici) atar; panelde koordinatör seçimi ve rol görünümü.
 - 2026-12-17: OpenCode ve Claude Code Ubuntu'ya (proot-distro) taşındı; glibc-runner kalktı. Termux betik testi başlatıcıları da denetliyor.
 - 2026-12-17: `pr-akisi` skill'i eklendi. CLAUDE.md'deki PR kuralı auto-merge'e göre yazıldı.
 - 2026-12-17: Skill'ler eklendi (skill-creator, systematic-debugging, verification-before-completion, jetpack-compose-performance).

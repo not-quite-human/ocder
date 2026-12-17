@@ -8,7 +8,7 @@ Ayrıntılı plan: [YOL_HARITASI.md](YOL_HARITASI.md) · Tasarım: [docs/tasarim
 ## Ne yapar (Faz 1)
 - **Hesap seçici (sol üst):** her OpenCode hesabı ayrı bir `opencode serve` örneğidir; aynı arayüz, **+ Yeni hesap**.
   İkinci hesapta "Hesaplarınız tehlikede olabilir" uyarısı ve *Bir daha gösterme*.
-- **Pano:** bir hedef yazarsın, lider hesap bir kez görevlere böler, planı düzenleyip onaylarsın.
+- **Pano:** bir hedef yazarsın, seçtiğin koordinatör yapay zekâ akışı kurar (görevler ve roller: yönetici, görevli, inceleyici), sen düzenleyip onaylarsın.
   Sonrasını uygulama yürütür: boştaki hesaplara dağıtma, her göreve ayrı git dalı/worktree, test, birleştirme, yeniden deneme.
   Yapay zekâlar birbirine serbestçe mesaj atmaz; tüm koordinasyon uygulamanın kurallarıyla yapılır (token israfı yok).
 - **Onaylar:** riskli komutlar (silme, push, ağ, Ocder dışı klasör) bildirime "İzin ver / Reddet" olarak düşer.

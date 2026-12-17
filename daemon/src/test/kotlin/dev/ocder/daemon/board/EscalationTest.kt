@@ -8,6 +8,8 @@ import dev.ocder.daemon.gitRepo
 import dev.ocder.daemon.routing.Router
 import dev.ocder.daemon.tempDir
 import dev.ocder.daemon.workspace.Workspaces
+import dev.ocder.shared.FlowMemberDto
+import dev.ocder.shared.FlowRole
 import dev.ocder.shared.NewGoal
 import dev.ocder.shared.NewWorkspace
 import dev.ocder.shared.PlanDto
@@ -109,6 +111,30 @@ class EscalationTest {
         assertEquals(listOf("a1"), router.candidates(small, listOf("a1")))
         managerId = null
         assertEquals(listOf("a1"), router.candidates(hard, listOf("a1")))
+    }
+
+    @Test fun flowManagerChosenByCoordinatorAnswersInsteadOfGlobalManager() = runBlocking {
+        var asked = false
+        rt.default = { c ->
+            when {
+                c.agentId == "y1" -> { assertTrue(c.prompt.contains("akışın yöneticisisin") && c.prompt.contains("titiz")); "Postgres kullan.\nOCDER-STATUS: DONE" }
+                c.agentId == "boss" -> error("akışta yönetici varken genel yöneticiye gidilmemeli")
+                !asked -> {
+                    assertTrue(c.prompt.contains("Rolün: Görevli · hızlı yazar") && c.prompt.contains("Yönetici: y1"), c.prompt)
+                    asked = true; "OCDER-STATUS: QUESTION: Hangi veritabanı?"
+                }
+                else -> "OCDER-STATUS: DONE"
+            }
+        }
+        val b = board(); b.start()
+        val w = ws.create(NewWorkspace("proje", WorkspaceType.LOCAL, repo.path))
+        val g = b.createGoal(NewGoal("Hedef", "bir şey yap", w.id, "koord", listOf("a1", "y1")))
+        val flow = listOf(FlowMemberDto("y1", FlowRole.MANAGER, "titiz"), FlowMemberDto("a1", FlowRole.WORKER, "hızlı yazar"))
+        val running = b.approve(PlanDto(g.id, listOf(TaskDraft("t1", "Kayıt", "kayıt ekle", preferAgentId = "a1")), flow))
+        assertEquals(listOf("a1"), running.memberIds)
+        assertEquals(FlowRole.COORDINATOR, running.flow.first().role)
+        waitFor(b) { b.tasks.all().firstOrNull { it.goalId == g.id }?.state == TaskState.MERGED }
+        assertEquals(1, rt.calls.count { it.agentId == "y1" })
     }
 
     @Test fun managerAnswerParsing() {

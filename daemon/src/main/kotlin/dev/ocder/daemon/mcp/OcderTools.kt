@@ -6,6 +6,7 @@ import dev.ocder.daemon.mcp.McpServer.Companion.str
 import dev.ocder.daemon.mcp.McpServer.Companion.strList
 import dev.ocder.daemon.mcp.Summary.Companion.counts
 import dev.ocder.daemon.mcp.Summary.Companion.oneLine
+import dev.ocder.shared.FlowMemberDto
 import dev.ocder.shared.NewGoal
 import dev.ocder.shared.OcderJson
 import dev.ocder.shared.TaskDraft
@@ -36,6 +37,16 @@ object OcderTools {
         put("required", JsonArray(listOf("id", "title", "body").map { kotlinx.serialization.json.JsonPrimitive(it) }))
     }
 
+    private val flowItem = buildJsonObject {
+        put("type", "object")
+        putJsonObject("properties") {
+            put("agentId", str("Ajan"))
+            put("role", str("COORDINATOR (yalnızca hedefin lideri) | MANAGER | WORKER | REVIEWER"))
+            put("persona", str("Kısa kişilik ve sorumluluk tanımı"))
+        }
+        put("required", JsonArray(listOf("agentId", "role").map { kotlinx.serialization.json.JsonPrimitive(it) }))
+    }
+
     fun build(d: Daemon): List<McpTool> = listOf(
         McpTool("get_summary", "Panonun kısa özeti: hedefler, görev durumları, son hatalar/sorular, açık dalların diff istatistiği. Her işe bununla başla.",
             schema("goalId" to str("İsteğe bağlı: yalnızca bu hedef"))) { a, _ -> d.summary.render(a.str("goalId")) },
@@ -56,13 +67,16 @@ object OcderTools {
 
         McpTool("list_goals", "Hedefler ve görev sayıları.", schema()) { _, _ ->
             val ts = d.board.tasks.all()
-            d.board.goals.all().joinToString("\n") { g -> "${g.id} · [${g.state}] ${g.title} · ${counts(ts.filter { it.goalId == g.id })}" }.ifEmpty { "hedef yok" }
+            d.board.goals.all().joinToString("\n") { g ->
+                "${g.id} · [${g.state}] ${g.title} · ${counts(ts.filter { it.goalId == g.id })}" +
+                    (if (g.flow.isNotEmpty()) " · akış: " + g.flow.joinToString(", ") { "${it.agentId}=${dev.ocder.daemon.board.flowRoleName(it.role)}" } else "")
+            }.ifEmpty { "hedef yok" }
         },
 
         McpTool("create_goal", "Yeni hedef oluşturur (DRAFT). Ardından split_goal ile böl.",
             schema(
                 "title" to str("Başlık"), "text" to str("Hedefin tam metni"), "workspaceId" to str("Çalışma alanı"),
-                "leadAgentId" to str("Planlayıcı ajan; boşsa ilk üye ya da baş yönetici"), "memberIds" to strList("Görev alabilecek ajanlar"),
+                "leadAgentId" to str("Akışın koordinatörü (planlar, rolleri dağıtır); boşsa ilk üye ya da baş yönetici"), "memberIds" to strList("Görev alabilecek ajanlar"),
                 required = listOf("title", "text", "workspaceId"),
             )) { a, _ ->
             val members = a.strList("memberIds")
@@ -71,15 +85,20 @@ object OcderTools {
             "Hedef oluşturuldu: ${g.id} (${g.state})"
         },
 
-        McpTool("split_goal", "Hedefi görevlere böler. 'tasks' verirsen plan senin planındır; vermezsen lider ajan böler (eşzamansız). Plan approve_plan ile kuyruğa girer.",
-            schema("goalId" to str("Hedef"), "tasks" to buildJsonObject { put("type", "array"); put("items", taskItem); put("description", "En fazla 30 görev") }, required = listOf("goalId"))) { a, _ ->
+        McpTool("split_goal", "Hedefi görevlere böler. 'tasks' verirsen plan senin planındır; vermezsen lider ajan (akışın koordinatörü) böler ve rolleri dağıtır (eşzamansız). 'flow' ile rolleri sen de verebilirsin. Plan approve_plan ile kuyruğa girer.",
+            schema(
+                "goalId" to str("Hedef"), "tasks" to buildJsonObject { put("type", "array"); put("items", taskItem); put("description", "En fazla 30 görev") },
+                "flow" to buildJsonObject { put("type", "array"); put("items", flowItem); put("description", "Akış rolleri; boşsa eski düzen") },
+                required = listOf("goalId"),
+            )) { a, _ ->
             val goalId = a.need("goalId")
             val raw = a["tasks"]
             if (raw == null) { d.board.plan(goalId); "Lider ajan planlıyor; get_summary ile AWAITING_APPROVAL durumunu bekle." }
             else {
                 val list = runCatching { OcderJson.decodeFromJsonElement(ListSerializer(TaskDraft.serializer()), raw) }.getOrElse { throw McpToolError("tasks biçimi geçersiz: ${it.message?.take(200)}") }
-                d.board.setDraft(goalId, list)
-                "Plan kaydedildi (${list.size} görev). Kuyruğa almak için approve_plan."
+                val flow = a["flow"]?.let { f -> runCatching { OcderJson.decodeFromJsonElement(ListSerializer(FlowMemberDto.serializer()), f) }.getOrElse { throw McpToolError("flow biçimi geçersiz: ${it.message?.take(200)}") } } ?: emptyList()
+                d.board.setDraft(goalId, list, flow)
+                "Plan kaydedildi (${list.size} görev${if (flow.isNotEmpty()) ", ${flow.size} rol" else ""}). Kuyruğa almak için approve_plan."
             }
         },
 

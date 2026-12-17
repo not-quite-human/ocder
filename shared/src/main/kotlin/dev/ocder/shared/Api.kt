@@ -233,6 +233,31 @@ data class GoalDto(
     val memberIds: List<String>,
     val state: GoalState,
     val note: String? = null,
+    /** Akış: koordinatörün (lider ajan) belirlediği roller. Boşsa eski düzen (lider + üyeler). */
+    val flow: List<FlowMemberDto> = emptyList(),
+)
+
+/**
+ * Akıştaki roller. Akışı kullanıcının seçtiği koordinatör yapay zekâ kurar; kimin hangi rolde
+ * çalışacağına uygulama değil koordinatör karar verir.
+ */
+@Serializable enum class FlowRole {
+    /** Akışı kurar ve hedefi görevlere böler (kullanıcının seçtiği ajan). */
+    COORDINATOR,
+    /** Görevlilerin sorularını yanıtlar, tekrar tekrar başarısız olan görevi devralır. */
+    MANAGER,
+    /** Görevleri yapar. */
+    WORKER,
+    /** İnceleme ve test görevlerini yapar. */
+    REVIEWER,
+}
+
+@Serializable
+data class FlowMemberDto(
+    val agentId: String,
+    val role: FlowRole,
+    /** Koordinatörün bu ajana yazdığı kısa kişilik/sorumluluk tanımı; görev isteminin başına eklenir. */
+    val persona: String = "",
 )
 
 @Serializable
@@ -300,7 +325,7 @@ data class TaskDraft(
 )
 
 @Serializable
-data class PlanDto(val goalId: String, val tasks: List<TaskDraft>)
+data class PlanDto(val goalId: String, val tasks: List<TaskDraft>, val flow: List<FlowMemberDto> = emptyList())
 
 @Serializable
 data class TaskPatch(val title: String? = null, val body: String? = null, val answer: String? = null)

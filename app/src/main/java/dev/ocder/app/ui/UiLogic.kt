@@ -1,6 +1,8 @@
 package dev.ocder.app.ui
 
 import dev.ocder.shared.AgentState
+import dev.ocder.shared.FlowMemberDto
+import dev.ocder.shared.FlowRole
 import dev.ocder.shared.GoalState
 import dev.ocder.shared.RepoDto
 import dev.ocder.shared.TaskDto
@@ -43,6 +45,18 @@ fun goalTone(s: GoalState): Tone = when (s) {
     GoalState.AWAITING_APPROVAL -> Tone.WARNING
     GoalState.DONE -> Tone.SUCCESS
     GoalState.FAILED -> Tone.DANGER
+}
+
+val flowRoleLabels: Map<FlowRole, String> = mapOf(
+    FlowRole.COORDINATOR to "Koordinatör", FlowRole.MANAGER to "Yönetici", FlowRole.WORKER to "Görevli", FlowRole.REVIEWER to "İnceleyici",
+)
+
+/** Akışın tek satırlık özeti, rol sırasıyla: "Koordinatör: A · Yönetici: B · Görevli: C, D". Akış yoksa null. */
+fun flowSummary(flow: List<FlowMemberDto>, name: (String) -> String): String? {
+    if (flow.isEmpty()) return null
+    return FlowRole.entries.mapNotNull { r ->
+        flow.filter { it.role == r }.takeIf { it.isNotEmpty() }?.let { ms -> "${flowRoleLabels[r]}: ${ms.joinToString(", ") { name(it.agentId) }}" }
+    }.joinToString(" · ")
 }
 
 fun agentLabel(s: AgentState): String = when (s) {
