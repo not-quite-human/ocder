@@ -9,8 +9,11 @@ import dev.ocder.daemon.provider.AllKeysLimitedException
 import dev.ocder.daemon.routing.Router
 import dev.ocder.daemon.workspace.MergeResult
 import dev.ocder.daemon.workspace.Workspaces
+import dev.ocder.shared.AgentDto
 import dev.ocder.shared.AgentStatus
 import dev.ocder.shared.CheckState
+import dev.ocder.shared.FlowMemberDto
+import dev.ocder.shared.FlowRole
 import dev.ocder.shared.GoalDto
 import dev.ocder.shared.GoalState
 import dev.ocder.shared.NewGoal
@@ -67,10 +70,12 @@ class Board(
     /** 3.6-3.9 GITHUB çalışma alanlarında görevler PR olarak ilerler; yoksa yerel birleştirme. */
     private val prs: PrPipeline? = null,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Akış: koordinatöre gösterilecek ajanlar (id, ad, tür, model). Boşsa plan akışsız (eski düzen) yapılır. */
+    private val roster: () -> List<AgentDto> = { emptyList() },
 ) {
     val goals = db.table("goals", GoalDto.serializer()) { it.id }
     val tasks = db.table("tasks", TaskDto.serializer()) { it.id }
-    private val drafts = ConcurrentHashMap<String, List<TaskDraft>>()
+    private val drafts = ConcurrentHashMap<String, FlowPlan>()
     private val busyAgents = ConcurrentHashMap.newKeySet<String>()
     private val jobs = ConcurrentHashMap<String, Job>()
     private val kicks = Channel<Unit>(Channel.CONFLATED)
@@ -134,11 +139,14 @@ class Board(
         events.emit("goal.state", "id" to g.id, "state" to "PLANNING")
         scope.launch {
             val tree = runCatching { workspaces.tree(ws) }.getOrDefault("")
-            val r = runCatching { planner.plan(g.leadAgentId, File(ws.path), g.title, g.text, tree, g.id).getOrThrow() }
-            r.onSuccess { list ->
-                drafts[g.id] = list
+            // Akış: koordinatör (lider) hedefin aday ajanları arasından rolleri kendisi dağıtır.
+            val candidates = (listOf(g.leadAgentId) + g.memberIds).toSet()
+            val team = runCatching { roster() }.getOrDefault(emptyList()).filter { it.id in candidates }
+            val r = runCatching { planner.plan(g.leadAgentId, File(ws.path), g.title, g.text, tree, g.id, team).getOrThrow() }
+            r.onSuccess { p ->
+                drafts[g.id] = p
                 goals.update(g.id) { it.copy(state = GoalState.AWAITING_APPROVAL, note = null) }
-                events.emit("goal.planned", "id" to g.id, "count" to list.size.toString())
+                events.emit("goal.planned", "id" to g.id, "count" to p.tasks.size.toString())
             }.onFailure { e ->
                 goals.update(g.id) { it.copy(state = GoalState.DRAFT, note = "Plan üretilemedi: ${e.message?.take(2000)}") }
                 events.emit("goal.state", "id" to g.id, "state" to "DRAFT", "error" to e.message?.take(300))
@@ -150,31 +158,34 @@ class Board(
      * 3.1 `split_goal`: baş yönetici planı kendisi yazar; doğrulanıp taslak olarak saklanır ve
      * `approve` ile kuyruğa girer (lider ajana ayrıca böldürülmez).
      */
-    fun setDraft(goalId: String, list: List<TaskDraft>): GoalDto {
+    fun setDraft(goalId: String, list: List<TaskDraft>, flow: List<FlowMemberDto> = emptyList()): GoalDto {
         val g = goals.get(goalId) ?: throw NoSuchElementException("hedef yok")
         require(g.state in setOf(GoalState.DRAFT, GoalState.AWAITING_APPROVAL, GoalState.FAILED)) { "hedef şu an planlanamaz (${g.state})" }
         planner.validate(list)
         list.forEach { d -> d.preferAgentId?.let { require(agentExists(it)) { "bilinmeyen ajan: $it" } } }
-        drafts[g.id] = list
+        drafts[g.id] = FlowPlan(list, planner.normalizeFlow(flow, g.leadAgentId, agentExists))
         val n = goals.put(g.copy(state = GoalState.AWAITING_APPROVAL, note = null))
         events.emit("goal.planned", "id" to g.id, "count" to list.size.toString())
         return n
     }
 
-    fun draft(goalId: String): PlanDto = PlanDto(goalId, drafts[goalId] ?: emptyList())
+    fun draft(goalId: String): PlanDto = drafts[goalId].let { PlanDto(goalId, it?.tasks ?: emptyList(), it?.flow ?: emptyList()) }
 
     /** Kullanıcının düzenlediği (ya da elle yazdığı) planı onaylar ve görevleri kuyruğa koyar. */
     fun approve(plan: PlanDto): GoalDto {
         val g = goals.get(plan.goalId) ?: throw NoSuchElementException("hedef yok")
         require(g.state != GoalState.RUNNING) { "hedef zaten çalışıyor" }
         planner.validate(plan.tasks)
+        val flow = planner.normalizeFlow(plan.flow, g.leadAgentId, agentExists)
         val idMap = plan.tasks.associate { it.id to newId() }
         plan.tasks.forEach { d ->
             d.preferAgentId?.let { require(agentExists(it)) { "bilinmeyen ajan" } }
             tasks.put(TaskDto(idMap[d.id]!!, g.id, d.title.trim(), d.body.trim(), d.type, d.deps.map { idMap[it]!! }, d.files, TaskState.QUEUED, updatedAt = now(), role = d.role, preferAgentId = d.preferAgentId))
         }
         drafts.remove(g.id)
-        val ng = goals.put(g.copy(state = GoalState.RUNNING, note = null))
+        // Akış varsa görevleri koordinatörün seçtiği görevli ve inceleyiciler alır.
+        val doers = flow.filter { it.role == FlowRole.WORKER || it.role == FlowRole.REVIEWER }.map { it.agentId }
+        val ng = goals.put(g.copy(state = GoalState.RUNNING, note = null, flow = flow, memberIds = doers.ifEmpty { g.memberIds }))
         events.emit("goal.state", "id" to g.id, "state" to "RUNNING")
         kick()
         return ng
@@ -326,9 +337,13 @@ class Board(
         }
     }
 
+    /** Akışın yöneticisi; akışta yönetici yoksa ayarlardaki baş yönetici. */
+    private fun managerFor(goalId: String): String? =
+        goals.get(goalId)?.flow?.firstOrNull { it.role == FlowRole.MANAGER }?.agentId?.takeIf(agentExists) ?: escalation?.managerId()
+
     private fun attention(t: TaskDto, state: TaskState, text: String) {
         val esc = escalation
-        val manager = esc?.managerId()
+        val manager = managerFor(t.goalId)
         // 3.5: yönetici varsa (ve soran kendisi değilse) önce ona danışılır; kullanıcıya ancak o da karar veremezse gider.
         val consult = esc != null && manager != null && t.agentId != manager && t.escalations < cfg.maxEscalations
         val n = tasks.put(t.copy(state = state, lastStatus = text.take(2000), updatedAt = now(), escalations = t.escalations + if (consult) 1 else 0))
@@ -342,7 +357,7 @@ class Board(
             val g = goals.get(n.goalId) ?: return@launch
             val ws = workspaces.get(g.workspaceId) ?: return@launch
             val root = workspaces.worktreeDir(n.id).takeIf { File(it, ".git").exists() } ?: File(ws.path)
-            val answer = runCatching { esc!!.consult(n, g, text, root) }.onFailure { Log.error("yönetici danışması", it) }.getOrNull()
+            val answer = runCatching { esc!!.consult(n, g, text, root, manager) }.onFailure { Log.error("yönetici danışması", it) }.getOrNull()
             val cur = tasks.get(n.id) ?: return@launch
             if (cur.state != state) return@launch // yönetici MCP ile zaten yanıtladı ya da kullanıcı müdahale etti
             if (answer != null) {
@@ -421,7 +436,7 @@ class Board(
     /** Görevi nedeniyle aynı ajana geri gönderir; deneme sınırı aşılırsa FAILED. */
     private fun retryOrFail(t: TaskDto, reason: String) {
         val attempts = t.attempts + 1
-        val manager = escalation?.managerId()
+        val manager = managerFor(t.goalId)
         // 3.5: tekrarlanan başarısızlık → baş yönetici görevi kendi ajanıyla devralır (bir kez).
         if (attempts >= cfg.handoffAfter && manager != null && !t.handedOff && t.agentId != manager && agentExists(manager)) {
             tasks.put(t.copy(state = TaskState.QUEUED, attempts = 0, handedOff = true, preferAgentId = manager, agentId = null,
@@ -459,6 +474,7 @@ class Board(
     }.trimEnd()
 
     private fun taskPrompt(t: TaskDto, ws: dev.ocder.shared.WorkspaceDto): String = buildString {
+        goals.get(t.goalId)?.let { g -> flowContext(g, t.agentId)?.let { appendLine(it); appendLine() } }
         appendLine("GÖREV: ${t.title}")
         appendLine()
         appendLine(t.body)
@@ -469,5 +485,27 @@ class Board(
         append(STATUS_INSTRUCTION)
     }
 
+    /** Görevi yapan ajana akıştaki yerini söyler: rolü, koordinatörün yazdığı tanım ve diğer roller. */
+    internal fun flowContext(g: GoalDto, agentId: String?): String? {
+        if (g.flow.isEmpty() || agentId == null) return null
+        val mine = g.flow.filter { it.agentId == agentId && it.role != FlowRole.COORDINATOR }.firstOrNull()
+            ?: g.flow.firstOrNull { it.agentId == agentId } ?: return null
+        val names = runCatching { roster() }.getOrDefault(emptyList()).associate { it.id to it.name }
+        return buildString {
+            appendLine("AKIŞ: \"${g.title}\". Akışı koordinatör ${names[g.leadAgentId] ?: g.leadAgentId} kurdu.")
+            append("Rolün: ${flowRoleName(mine.role)}")
+            if (mine.persona.isNotBlank()) append(" · ${mine.persona}")
+            appendLine()
+            g.flow.filter { it.agentId != agentId }.forEach { m -> appendLine("- ${flowRoleName(m.role)}: ${names[m.agentId] ?: m.agentId}") }
+        }.trimEnd()
+    }
+
     private fun now() = System.currentTimeMillis()
+}
+
+fun flowRoleName(r: FlowRole): String = when (r) {
+    FlowRole.COORDINATOR -> "Koordinatör"
+    FlowRole.MANAGER -> "Yönetici"
+    FlowRole.WORKER -> "Görevli"
+    FlowRole.REVIEWER -> "İnceleyici"
 }

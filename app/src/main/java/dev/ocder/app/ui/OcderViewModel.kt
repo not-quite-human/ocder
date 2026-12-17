@@ -455,7 +455,7 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // --- Pano ---
-    fun createGoal(g: NewGoal) = run("Hedef oluşturuluyor…") { val created = api.createGoal(g); api.plan(created.id); refreshAll(); say("Lider hesap planı hazırlıyor…") }
+    fun createGoal(g: NewGoal) = run("Hedef oluşturuluyor…") { val created = api.createGoal(g); api.plan(created.id); refreshAll(); say("Koordinatör akışı kuruyor…") }
     fun replan(goalId: String) = run(null) { api.plan(goalId); refreshAll() }
     fun loadDraft(goalId: String) = run("Plan alınıyor…") { val p = api.draft(goalId); _state.update { it.copy(draft = p) } }
     fun closeDraft() { _state.update { it.copy(draft = null) } }

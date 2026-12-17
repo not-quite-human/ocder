@@ -36,7 +36,7 @@ private data class Intro(val title: String, val text: String, val icon: ImageVec
 
 private val pages = listOf(
     Intro("Ocder'e hoş geldin", "Telefonundaki kodlama ajanlarını tek yerden yönet: OpenCode, Claude Code ve API hesapları birlikte çalışır.", null),
-    Intro("Sen hedef ver, onlar çalışsın", "Ne istediğini yaz. Lider hesap işi görevlere böler, sen planı onaylarsın. Takılan bir şey olursa sana sorar.", OcderIcons.Done),
+    Intro("Sen hedef ver, onlar çalışsın", "Ne istediğini yaz. Seçtiğin koordinatör akışı kurar, sen onaylarsın. Takılan bir şey olursa sana sorar.", OcderIcons.Done),
     Intro("Her şey telefonunda kalır", "Ajanlar Termux içinde, yalnızca bu telefondan erişilebilen bir adreste çalışır. Anahtarlar şifreli saklanır.", OcderIcons.Lock),
 )
 

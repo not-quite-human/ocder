@@ -2,6 +2,8 @@ package dev.ocder.app.ui
 
 import dev.ocder.shared.AgentDto
 import dev.ocder.shared.AgentState
+import dev.ocder.shared.FlowMemberDto
+import dev.ocder.shared.FlowRole
 import dev.ocder.shared.GoalDto
 import dev.ocder.shared.GoalState
 import dev.ocder.shared.RepoDto
@@ -24,6 +26,15 @@ class UiLogicTest {
         assertEquals("İyi günler", greeting(14))
         assertEquals("İyi akşamlar", greeting(20))
         assertEquals("İyi geceler", greeting(2))
+    }
+
+    @Test fun flowSummaryListsRolesInOrder() {
+        val flow = listOf(
+            FlowMemberDto("w2", FlowRole.WORKER), FlowMemberDto("c", FlowRole.COORDINATOR), FlowMemberDto("m", FlowRole.MANAGER), FlowMemberDto("w1", FlowRole.WORKER),
+        )
+        assertEquals("Koordinatör: C · Yönetici: M · Görevli: W2, W1", flowSummary(flow) { it.uppercase() })
+        assertEquals(null, flowSummary(emptyList()) { it })
+        FlowRole.entries.forEach { assertTrue("rol: $it", flowRoleLabels[it]?.isNotBlank() == true) }
     }
 
     @Test fun everyStateHasALabel() {

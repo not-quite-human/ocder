@@ -55,6 +55,7 @@ import dev.ocder.shared.GoalDto
 import dev.ocder.shared.GoalState
 import dev.ocder.shared.HandoffDto
 import dev.ocder.shared.NewGoal
+import dev.ocder.shared.FlowRole
 import dev.ocder.shared.PlanDto
 import dev.ocder.shared.TaskDto
 import dev.ocder.shared.TaskState
@@ -115,14 +116,14 @@ fun BoardScreen(
         if (st.goals.isEmpty() && canCreate) item {
             EmptyState(
                 OcderIcons.Done, "Henüz hedef yok",
-                "Ne yapılmasını istediğini yaz. Lider hesap işi görevlere böler, sen planı onaylarsın.",
+                "Ne yapılmasını istediğini yaz. Seçtiğin koordinatör akışı kurar, sen onaylarsın.",
                 "İlk hedefi ver",
             ) { newGoal = true }
         }
     }
 
     if (newGoal) NewGoalDialog(st.agents, st.workspaces, onCreate = { vm.createGoal(it); newGoal = false }, onDismiss = { newGoal = false })
-    st.draft?.let { PlanEditor(it, onApprove = vm::approve, onDismiss = vm::closeDraft) }
+    st.draft?.let { PlanEditor(it, st.agents, onApprove = vm::approve, onDismiss = vm::closeDraft) }
     handoff?.let { HandoffDialog(it) { handoff = null } }
 }
 
@@ -148,7 +149,10 @@ private fun GoalCard(vm: OcderViewModel, st: UiState, g: GoalDto, tasks: List<Ta
             StatusChip(goalLabels[g.state].orEmpty(), goalTone(g.state), pulsing = g.state == GoalState.RUNNING || g.state == GoalState.PLANNING)
         }
         val done = tasks.count { it.state == TaskState.MERGED || it.state == TaskState.DONE }
-        Text("Lider: ${agentName(st.agents, g.leadAgentId)} · $done/${tasks.size} görev bitti", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Koordinatör: ${agentName(st.agents, g.leadAgentId)} · $done/${tasks.size} görev bitti", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        flowSummary(g.flow.filter { it.role != FlowRole.COORDINATOR }) { agentName(st.agents, it) }?.let {
+            Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         if (tasks.isNotEmpty()) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
         g.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -226,14 +230,14 @@ private fun NewGoalDialog(agents: List<AgentDto>, workspaces: List<WorkspaceDto>
                 FormField(title, { title = it.take(120) }, "Başlık")
                 OutlinedTextField(text, { text = it.take(20_000) }, label = { Text("Ne yapılsın?") }, modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp))
                 WorkspacePicker(workspaces, ws) { ws = it }
-                GroupHeader("Lider hesap", "Lider hesap", "Lider hesap hedefi bir kez görevlere böler; sen planı onaylarsın. Görevler sonra üye hesaplara dağıtılır.")
+                GroupHeader("Koordinatör", "Koordinatör", FLOW_INFO)
                 agents.forEach { a ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = lead == a.id, onCheckedChange = { lead = a.id })
                         Text(a.name)
                     }
                 }
-                Text("Görev alacak hesaplar:", style = MaterialTheme.typography.labelMedium)
+                Text("Akışa katılabilecek hesaplar:", style = MaterialTheme.typography.labelMedium)
                 agents.forEach { a ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = a.id in members, onCheckedChange = { if (it) members.add(a.id) else members.remove(a.id) })
@@ -246,26 +250,38 @@ private fun NewGoalDialog(agents: List<AgentDto>, workspaces: List<WorkspaceDto>
             TextButton(
                 enabled = title.isNotBlank() && text.isNotBlank() && ws != null && lead != null && members.isNotEmpty(),
                 onClick = { onCreate(NewGoal(title.trim(), text.trim(), ws!!, lead!!, members.toList())) },
-            ) { Text("Planlat") }
+            ) { Text("Akışı kur") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } },
     )
 }
 
-/** Lider hesabın planını gösterir; kullanıcı başlık/açıklama düzenleyip görev silebilir, sonra onaylar. */
+private const val FLOW_INFO = "Koordinatör akışı kuran yapay zekâdır. Hedefi görevlere böler ve aşağıda işaretlediğin hesaplara rol verir: " +
+    "yönetici soruları yanıtlar ve takılan görevi devralır, görevliler işi yapar, inceleyiciler inceleme ve test görevlerini alır. " +
+    "Kimin hangi rolde çalışacağına koordinatör karar verir; sen akışı onaylamadan hiçbir görev başlamaz."
+
+/** Koordinatörün kurduğu akışı gösterir: roller ve görevler. Kullanıcı başlık/açıklama düzenleyip görev silebilir, sonra onaylar. */
 @Composable
-private fun PlanEditor(plan: PlanDto, onApprove: (PlanDto) -> Unit, onDismiss: () -> Unit) {
+private fun PlanEditor(plan: PlanDto, agents: List<AgentDto>, onApprove: (PlanDto) -> Unit, onDismiss: () -> Unit) {
     val tasks = remember(plan) { mutableStateListOf(*plan.tasks.toTypedArray()) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Plan (${tasks.size} görev)") },
+        title = { Text(if (plan.flow.isEmpty()) "Plan (${tasks.size} görev)" else "Akış (${tasks.size} görev)") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                plan.flow.forEach { m ->
+                    Column {
+                        Text("${flowRoleLabels[m.role]}: ${agentName(agents, m.agentId)}", style = MaterialTheme.typography.labelLarge)
+                        if (m.persona.isNotBlank()) Text(m.persona, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                if (plan.flow.isNotEmpty()) HorizontalDivider()
                 tasks.forEachIndexed { i, t ->
                     Card {
                         Column(Modifier.padding(8.dp)) {
                             OutlinedTextField(t.title, { v -> tasks[i] = t.copy(title = v.take(120)) }, label = { Text("${t.id} başlık") })
                             OutlinedTextField(t.body, { v -> tasks[i] = t.copy(body = v.take(8_000)) }, label = { Text("Açıklama") })
+                            t.preferAgentId?.let { Text("Yapacak: ${agentName(agents, it)}", style = MaterialTheme.typography.labelSmall) }
                             if (t.deps.isNotEmpty()) Text("Önce: ${t.deps.joinToString()}", style = MaterialTheme.typography.labelSmall)
                             OutlinedButton(shape = MaterialTheme.shapes.small, onClick = {
                                 val removed = tasks.removeAt(i)

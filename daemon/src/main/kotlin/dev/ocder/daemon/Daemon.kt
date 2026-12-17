@@ -93,6 +93,7 @@ class Daemon(val paths: OcderPaths, val version: String) : Closeable {
         needsContext = { opencode.agents.get(it)?.kind?.let { k -> k != AgentKind.OPENCODE && k != AgentKind.CLAUDE_CODE } ?: false },
         escalation = manager,
         prs = dev.ocder.daemon.board.PrPipeline(prApi, workspaces, events),
+        roster = { opencode.list() },
     )
 
     /** API ajanı: bağlı anahtarlarından biri kısa süre içinde kullanılabilir mi. OpenCode hesapları her zaman evet. */
