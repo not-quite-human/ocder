@@ -78,21 +78,22 @@ class OpenCodeManager(
         val name = req.name.trim()
         require(name.isNotEmpty() && name.length <= 40) { "ad 1-40 karakter olmalı" }
         require(agents.all().none { it.name.equals(name, true) }) { "bu ad kullanılıyor" }
-        require(req.kind != AgentKind.CLAUDE_CODE) { "Claude Code ajanları Faz 3'te" }
         checkKeys(req.kind, req.keyIds)
-        val api = req.kind != AgentKind.OPENCODE
+        val api = req.kind != AgentKind.OPENCODE && req.kind != AgentKind.CLAUDE_CODE
         if (api) require(req.model.isNotBlank()) { "model gerekli" }
         checkPrices(req.inputPricePerM, req.outputPricePerM, req.dailyTokenLimit, req.dailyCostLimit)
         val a = AgentDto(
             id = newId(), name = name, kind = req.kind, model = req.model.trim(), workspaceId = req.workspaceId,
-            state = if (api) AgentState.IDLE else AgentState.STOPPED, keyIds = req.keyIds,
+            state = if (req.kind == AgentKind.OPENCODE) AgentState.STOPPED else AgentState.IDLE, keyIds = req.keyIds,
             inputPricePerM = req.inputPricePerM, outputPricePerM = req.outputPricePerM,
             dailyTokenLimit = req.dailyTokenLimit, dailyCostLimit = req.dailyCostLimit,
         )
-        if (!api) {
+        if (req.kind == AgentKind.OPENCODE) {
             secureDir(paths.account(a.id))
             writeConfig(a.id)
         }
+        // 3.4 Claude Code: girişi Termux'ta kendi CLAUDE_CONFIG_DIR'ine yapılır.
+        if (req.kind == AgentKind.CLAUDE_CODE) { secureDir(paths.account(a.id)); secureDir(File(paths.account(a.id), "claude")) }
         agents.put(a)
         events.emit("agent.created", "id" to a.id, "name" to a.name)
         return a
@@ -102,7 +103,7 @@ class OpenCodeManager(
         patch.name?.let { n -> require(agents.all().none { it.id != id && it.name.equals(n.trim(), true) }) { "bu ad kullanılıyor" } }
         val cur = agents.get(id) ?: throw NoSuchElementException("ajan yok")
         patch.keyIds?.let { checkKeys(cur.kind, it) }
-        if (cur.kind != AgentKind.OPENCODE) patch.model?.let { require(it.isNotBlank()) { "model gerekli" } }
+        if (cur.kind != AgentKind.OPENCODE && cur.kind != AgentKind.CLAUDE_CODE) patch.model?.let { require(it.isNotBlank()) { "model gerekli" } }
         val a = agents.update(id) {
             val n = it.copy(
                 name = patch.name?.trim() ?: it.name, model = patch.model?.trim() ?: it.model, workspaceId = patch.workspaceId ?: it.workspaceId, keyIds = patch.keyIds ?: it.keyIds,
@@ -169,7 +170,7 @@ class OpenCodeManager(
 
     suspend fun start(id: String) {
         val a = agents.get(id) ?: throw NoSuchElementException("ajan yok")
-        if (a.kind != AgentKind.OPENCODE) { setState(id, AgentState.IDLE); return } // API ajanının süreci yok
+        if (a.kind != AgentKind.OPENCODE) { setState(id, AgentState.IDLE); return } // API ve Claude Code ajanlarının kalıcı süreci yok
         ensureStarted(id)
     }
 

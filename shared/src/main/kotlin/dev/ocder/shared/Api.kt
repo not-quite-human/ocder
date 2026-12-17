@@ -34,6 +34,8 @@ data class AgentDto(
     /** 2.12 Günlük sınırlar; 0 = sınırsız. */
     val dailyTokenLimit: Long = 0,
     val dailyCostLimit: Double = 0.0,
+    /** 3.4 Claude Code ajanlarının son çıktısı (en fazla 2000 karakter). */
+    val lastOutput: String? = null,
 )
 
 @Serializable
@@ -250,6 +252,10 @@ data class TaskDto(
     val preferAgentId: String? = null,
     /** Ajanın son yanıtı (en fazla 8000 karakter); playbook değişkenleri için. */
     val result: String? = null,
+    /** 3.5 Baş yöneticiye danışılan soru sayısı (görev başına en fazla 2). */
+    val escalations: Int = 0,
+    /** 3.5 Tekrarlanan başarısızlıktan sonra baş yöneticiye devredildi mi. */
+    val handedOff: Boolean = false,
 )
 
 /** Planlayıcının ürettiği ve kullanıcının onayladığı görev taslağı. */

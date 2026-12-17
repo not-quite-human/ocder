@@ -28,6 +28,7 @@ private fun serve(paths: OcderPaths, port: Int) {
     Log.init(paths.logs)
     val d = Daemon(paths, daemonVersion())
     d.tokens.token // ilk çalıştırmada üret
+    d.port = port
     Runtime.getRuntime().addShutdownHook(Thread { runCatching { d.close() } })
     d.start()
     Log.info("ocder-daemon ${d.version} 127.0.0.1:$port üzerinde")

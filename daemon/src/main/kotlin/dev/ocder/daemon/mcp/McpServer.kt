@@ -43,6 +43,8 @@ class McpTool(
     val scopes: Set<McpScope> = setOf(McpScope.LEAD),
     /** Yalnızca daemon'un başlattığı oturumlara görünür (ör. izin aracı). */
     val sessionOnly: Boolean = false,
+    /** Çıktı maskelenmez ve kısaltılmaz (izin aracı girdiyi aynen geri döndürmeli). */
+    val raw: Boolean = false,
     val handler: suspend (args: JsonObject, caller: McpCaller) -> String,
 )
 
@@ -136,7 +138,7 @@ class McpServer(
                 } catch (e: kotlinx.coroutines.CancellationException) { throw e
                 } catch (e: Exception) { Log.error("mcp aracı $name", e); "iç hata" to true }
                 result(id, buildJsonObject {
-                    put("content", buildJsonArray { add(buildJsonObject { put("type", "text"); put("text", mask(text).take(MAX_TEXT)) }) })
+                    put("content", buildJsonArray { add(buildJsonObject { put("type", "text"); put("text", if (tool.raw && !isError) text else mask(text).take(MAX_TEXT)) }) })
                     put("isError", isError)
                 })
             }

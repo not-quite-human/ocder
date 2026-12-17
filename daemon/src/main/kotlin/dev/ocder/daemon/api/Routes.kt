@@ -147,11 +147,12 @@ fun Application.ocderModule(d: Daemon) {
         }
         get("/handoff/{id}") { call.respond(d.handoff.forTask(call.id())) }
         route("/settings") {
-            get { call.respond(mapOf("opencodeCmd" to d.opencodeCommand(), "ghCmd" to (d.db.setting("ghCmd") ?: "gh"), "managerAgentId" to (d.managerAgentId() ?: ""))) }
+            get { call.respond(mapOf("opencodeCmd" to d.opencodeCommand(), "ghCmd" to (d.db.setting("ghCmd") ?: "gh"), "claudeCmd" to d.claudeCommand(), "managerAgentId" to (d.managerAgentId() ?: ""))) }
             put {
                 val body = call.receive<Map<String, String>>()
                 body["opencodeCmd"]?.let { require(it.matches(Regex("^[A-Za-z0-9_./ -]{1,200}$"))) { "geçersiz komut" }; d.db.setSetting("opencodeCmd", it) }
                 body["ghCmd"]?.let { require(it.matches(Regex("^[A-Za-z0-9_./-]{1,200}$"))) { "geçersiz komut" }; d.db.setSetting("ghCmd", it) }
+                body["claudeCmd"]?.let { require(it.matches(Regex("^[A-Za-z0-9_./ -]{1,200}$"))) { "geçersiz komut" }; d.db.setSetting("claudeCmd", it) }
                 body["managerAgentId"]?.let { require(it.isEmpty() || d.opencode.agents.get(it) != null) { "bilinmeyen ajan" }; d.db.setSetting("managerAgentId", it) }
                 call.respond(HttpStatusCode.NoContent)
             }
@@ -184,20 +185,25 @@ private fun Route.agents(d: Daemon) = route("/agents") {
     patch("/{id}") { call.respond(d.opencode.update(call.id(), call.receive<AgentPatch>())) }
     delete("/{id}") { val id = call.id(); d.opencode.delete(id); d.router.forgetAgent(id); call.respond(HttpStatusCode.NoContent) }
     post("/{id}/start") { d.opencode.start(call.id()); call.respond(HttpStatusCode.NoContent) }
-    post("/{id}/stop") { d.opencode.stop(call.id()); call.respond(HttpStatusCode.NoContent) }
+    post("/{id}/stop") { val id = call.id(); d.claude.abortChat(id); d.opencode.stop(id); call.respond(HttpStatusCode.NoContent) }
     post("/{id}/chat") {
         val id = call.id(); val req = call.receive<ChatRequest>()
         require(req.text.isNotBlank()) { "mesaj boş" }
         d.events.emit("chat.user", "agentId" to id, "text" to req.text.take(20_000))
         val agent = d.opencode.agents.get(id) ?: throw NoSuchElementException("ajan yok")
         val r = if (agent.kind == AgentKind.OPENCODE) d.opencode.chat(id, req.text, req.newSession).also { d.budget.record(id, null, it.inputTokens, it.outputTokens, it.cost) }
+        else if (agent.kind == AgentKind.CLAUDE_CODE) d.claude.chat(id, req.text, req.newSession)
         else d.api.chat(id, d.workspaces.root(agent.workspaceId)?.takeIf { it.isDirectory } ?: File(System.getProperty("user.home")), req.text, req.newSession)
         d.events.emit("chat.agent", "agentId" to id, "text" to r.text.take(50_000), "error" to r.error)
         call.respond(ExecResult(if (r.error == null) 0 else 1, r.error?.let { "${r.text}\n[$it]".trim() } ?: r.text))
     }
     post("/{id}/abort") {
         val id = call.id()
-        if (d.opencode.agents.get(id)?.kind == AgentKind.OPENCODE) d.opencode.abortChat(id) else d.api.abortChat(id)
+        when (d.opencode.agents.get(id)?.kind) {
+            AgentKind.OPENCODE -> d.opencode.abortChat(id)
+            AgentKind.CLAUDE_CODE -> d.claude.abortChat(id)
+            else -> d.api.abortChat(id)
+        }
         call.respond(HttpStatusCode.NoContent)
     }
     post("/{id}/exec") {
@@ -206,7 +212,7 @@ private fun Route.agents(d: Daemon) = route("/agents") {
         val agent = d.opencode.agents.get(id) ?: throw NoSuchElementException("ajan yok")
         require(req.command.isNotBlank() && req.command.length <= 10_000) { "komut boş ya da çok uzun" }
         val cwd = d.workspaces.root(agent.workspaceId)?.takeIf { it.isDirectory } ?: File(System.getProperty("user.home"))
-        val env = if (agent.kind == AgentKind.OPENCODE) d.opencode.env(id) else emptyMap()
+        val env = when (agent.kind) { AgentKind.OPENCODE -> d.opencode.env(id); AgentKind.CLAUDE_CODE -> d.claude.env(id); else -> emptyMap() }
         val r = Proc.run(listOf("bash", "-lc", req.command), cwd = cwd, env = env, timeout = 10.minutes)
         call.respond(ExecResult(r.exit, mask(r.output.takeLast(200_000)) + if (r.timedOut) "\n[zaman aşımı]" else ""))
     }
