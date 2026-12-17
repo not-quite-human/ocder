@@ -2,6 +2,13 @@
 
 ## Yayınlanmamış
 
+### Yapay zekâya playbook yazdırma
+- Otomasyon ekranında "Yazdır": ne istediğini yazıp bir hesap seçiyorsun, yapay zekâ adımları ve tetikleri kuruyor. Taslak
+  düzenleyicide açılıyor; bakıp kaydediyorsun. Geçersiz taslağı yapay zekâ bir kez kendisi düzeltiyor. Dosyalara dokunmuyor.
+- Var olan playbook'ta "Değiştir": ne değişsin, yaz; yapay zekâ playbook'u güncelliyor, kaydedince eskisinin yerine geçiyor.
+- Ocder araçlarıyla çalışan yapay zekâlar (MCP) playbook'u okuyup (`get_playbook`), yeni playbook yazıp (`create_playbook`)
+  ve değiştirip (`update_playbook`) kaydedebiliyor. Yapay zekânın açtığı playbook kapalı başlıyor; sen açınca çalışıyor.
+
 ### Görev ve hedef iptali
 - Pano'da birleşmemiş her görevin altında "İptal et" var (sırada, çalışıyor, bitti, PR açık, başarısız...). Çalışan görevde yapay zekâ
   durdurulur; iptal edilen görev ajan sonradan bitse de iptal kalır ve bir daha alınmaz. Açık PR GitHub'da kalır, yalnızca izlenmez.

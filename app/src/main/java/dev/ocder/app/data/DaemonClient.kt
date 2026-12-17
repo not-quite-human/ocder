@@ -7,6 +7,8 @@ import dev.ocder.shared.BudgetStatusDto
 import dev.ocder.shared.NewApiKey
 import dev.ocder.shared.NewPlaybook
 import dev.ocder.shared.NewRole
+import dev.ocder.shared.PlaybookDraftDto
+import dev.ocder.shared.PlaybookDraftRequest
 import dev.ocder.shared.PlaybookDto
 import dev.ocder.shared.RoleDto
 import dev.ocder.shared.RolePatch
@@ -207,6 +209,8 @@ class DaemonClient(private val token: () -> String?) {
     suspend fun createPlaybook(p: NewPlaybook) = post("/playbooks", p, NewPlaybook.serializer(), PlaybookDto.serializer())!!
     suspend fun updatePlaybook(id: String, p: NewPlaybook) = putJson("/playbooks/$id", p, NewPlaybook.serializer(), PlaybookDto.serializer())
     suspend fun deletePlaybook(id: String) = delete("/playbooks/$id")
+    /** Yapay zekâya playbook yazdırır; birkaç dakika sürebilir, sonuç kaydedilmez. */
+    suspend fun draftPlaybook(r: PlaybookDraftRequest) = post("/playbooks/draft", r, PlaybookDraftRequest.serializer(), PlaybookDraftDto.serializer())!!
     suspend fun runPlaybook(id: String) = post<Unit, RunDto>("/playbooks/$id/run", null, null, RunDto.serializer())!!
     suspend fun playbookRuns() = get("/runs", ListSerializer(RunDto.serializer()))
     suspend fun stopRun(id: String) = postEmpty("/runs/$id/stop")

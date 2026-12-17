@@ -163,6 +163,35 @@ object OcderTools {
             "# ${r.title}\n${r.whenToUse.takeIf { it.isNotBlank() }?.let { "Ne zaman: $it\n" } ?: ""}\n${r.body}"
         },
 
+        McpTool("get_playbook", "Playbook'un tam JSON'u (update_playbook için temel).", schema("playbookId" to str("Playbook"), required = listOf("playbookId"))) { a, _ ->
+            val p = d.playbooks.playbooks.get(a.need("playbookId")) ?: throw NoSuchElementException("playbook yok")
+            OcderJson.encodeToString(dev.ocder.shared.PlaybookDto.serializer(), p)
+        },
+
+        McpTool(
+            "create_playbook",
+            "Yeni playbook (otomasyon) ekler. Güvenlik için kapalı eklenir; kullanıcı panelde açınca tetikleri çalışır, run_playbook ile hemen de çalıştırılabilir.\n" +
+                dev.ocder.daemon.playbook.PlaybookWriter.SCHEMA + "\nAjan, rol ve çalışma alanı kimlikleri için list_agents ve list_workspaces kullan.",
+            schema("json" to str("NewPlaybook JSON nesnesi (metin olarak)"), required = listOf("json")),
+        ) { a, _ ->
+            val req = dev.ocder.daemon.playbook.PlaybookWriter.parse(a.need("json")).copy(enabled = false)
+            val p = d.playbooks.create(req)
+            d.events.emit("notify", "level" to "info", "text" to "Yapay zekâ playbook ekledi (kapalı): ${p.name}")
+            "Eklendi: ${p.id} · ${p.name} · ${p.steps.size} adım (kapalı; kullanıcı açınca tetikler çalışır)"
+        },
+
+        McpTool(
+            "update_playbook",
+            "Var olan playbook'u değiştirir (önce get_playbook ile al). Açık/kapalı durumu korunur; yalnızca kullanıcı değiştirir.",
+            schema("playbookId" to str("Playbook"), "json" to str("NewPlaybook JSON nesnesi (metin olarak)"), required = listOf("playbookId", "json")),
+        ) { a, _ ->
+            val id = a.need("playbookId")
+            val cur = d.playbooks.playbooks.get(id) ?: throw NoSuchElementException("playbook yok")
+            val p = d.playbooks.update(id, dev.ocder.daemon.playbook.PlaybookWriter.parse(a.need("json")).copy(enabled = cur.enabled))
+            d.events.emit("notify", "level" to "info", "text" to "Yapay zekâ playbook'u güncelledi: ${p.name}")
+            "Güncellendi: ${p.id} · ${p.name} · ${p.steps.size} adım"
+        },
+
         McpTool("list_playbooks", "Playbook'lar.", schema()) { _, _ ->
             d.playbooks.list().joinToString("\n") { "${it.id} · ${it.name}${if (!it.enabled) " (kapalı)" else ""} · ${it.steps.size} adım" }.ifEmpty { "playbook yok" }
         },

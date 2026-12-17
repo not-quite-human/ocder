@@ -126,6 +126,15 @@ fun Application.ocderModule(d: Daemon) {
         route("/playbooks") {
             get { call.respond(d.playbooks.list()) }
             post { call.respond(HttpStatusCode.Created, d.playbooks.create(call.receive<NewPlaybook>())) }
+            // Yapay zekâ anlatılanı playbook'a çevirir; doğrulanır ama kaydedilmez (panel gösterir, kullanıcı kaydeder).
+            post("/draft") {
+                val req = call.receive<dev.ocder.shared.PlaybookDraftRequest>()
+                val agent = d.opencode.agents.get(req.agentId) ?: throw NoSuchElementException("ajan yok")
+                val existing = req.playbookId?.let { d.playbooks.playbooks.get(it) ?: throw NoSuchElementException("playbook yok") }
+                val ws = req.workspaceId ?: existing?.workspaceId ?: agent.workspaceId
+                val root = d.workspaces.root(ws)?.takeIf { it.isDirectory } ?: File(System.getProperty("user.home"))
+                call.respond(d.playbookWriter.draft(req.description, agent.id, root, ws, existing))
+            }
             put("/{id}") { call.respond(d.playbooks.update(call.id(), call.receive<NewPlaybook>())) }
             delete("/{id}") { d.playbooks.delete(call.id()); call.respond(HttpStatusCode.NoContent) }
             post("/{id}/run") { call.respond(HttpStatusCode.Created, d.playbooks.runNow(call.id())) }

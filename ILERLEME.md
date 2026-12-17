@@ -20,6 +20,8 @@ Günlükte yalnızca son 10 satır tutulur.
   tek Gemini anahtarı bağlanabilir (`Keys.validate`); `OpenCodeManager.withGeminiKey` onu `provider.google.options.apiKey = {file:…}` yapar.
 
 - İptal: `Board.cancel` (birleşmiş hariç her görev) ve `Board.cancelGoal` (`GoalState.CANCELLED`); iptal edilen görevi `fail`/`retryOrFail` ezmez.
+- Playbook yazdırma: `playbook/PlaybookWriter.kt` (`POST /playbooks/draft`, salt okunur çalıştırır, `Playbooks.check` ile doğrular, bir kez düzelttirir).
+  MCP: `get_playbook`, `create_playbook` (kapalı başlar), `update_playbook`.
 - Model listesi: `Daemon.agentModels` (`GET /agents/{id}/models`) ve `Daemon.keyModels` (`GET /keys/{id}/models`); `LlmClient.listModels`.
 
 ## Sıradaki adımlar
@@ -34,6 +36,7 @@ Günlükte yalnızca son 10 satır tutulur.
 - Gemini CLI ve Antigravity rehberi Termux'ta kaldı (Gemini CLI saf Node.js, Termux'ta genelde kurulur). Daemon bu araçları çalıştırmıyor.
 
 ## Günlük (en yeni üstte)
+- 2026-12-17: Yapay zekâya playbook yazdırma (Otomasyon > Yazdır / Değiştir) ve MCP ile playbook oluşturma/güncelleme.
 - 2026-12-17: Görev ve hedef iptali; platforma özel model seçme ekranı (OpenCode, Claude Code, Gemini, OpenAI, Anthropic).
 - 2026-12-17: Gemini AI Studio anahtarı: hesap açarken ekleme, anahtarı deneme ve modelleri listeleme; OpenCode'a Gemini anahtarı bağlama.
 - 2026-12-17: Ortak kurallar: bütün yapay zekâlara ve projelere, haritalı (her zaman / anahtar kelime / yalnızca harita); Ayarlar'da düzenlenir.
@@ -44,6 +47,3 @@ Günlükte yalnızca son 10 satır tutulur.
 - 2026-12-17: Kullanıcı telefonda Ubuntu kurulumunun çalıştığını doğruladı. Codex de kurulumla Ubuntu'ya kuruluyor (`~/.ocder/bin/codex`).
 - 2026-12-17: OpenCode ve Claude Code Ubuntu'ya (proot-distro) taşındı; glibc-runner kalktı. Termux betik testi başlatıcıları da denetliyor.
 - 2026-12-17: `pr-akisi` skill'i eklendi. CLAUDE.md'deki PR kuralı auto-merge'e göre yazıldı.
-- 2026-12-17: Skill'ler eklendi (skill-creator, systematic-debugging, verification-before-completion, jetpack-compose-performance).
-  CLAUDE.md baştan yazıldı. HARITA.md, ILERLEME.md ve oturum başı hook'u eklendi. Tasarım belgesi `docs/tasarim.md`'ye taşındı.
-  "Claude Code adımı Doctor'daki npm komutuyla aynı kalmalı" kuralı ve testi kaldırıldı.

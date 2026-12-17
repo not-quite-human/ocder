@@ -63,6 +63,8 @@ fun PlaybooksScreen(vm: OcderViewModel, st: UiState) {
     var openRun by remember { mutableStateOf<String?>(null) }
 
     var deleting by remember { mutableStateOf<PlaybookDto?>(null) }
+    // Yapay zekâya yazdırma: null kapalı; Unit yeni playbook; PlaybookDto var olanı değiştirme.
+    var asking by remember { mutableStateOf<Any?>(null) }
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -70,6 +72,7 @@ fun PlaybooksScreen(vm: OcderViewModel, st: UiState) {
     ) {
         item {
             ScreenHeader("Otomasyon", "Sıralı prompt'lar: saatte, bir iş bitince ya da elle çalışır") {
+                TextButton(enabled = st.agents.isNotEmpty(), onClick = { asking = Unit }) { Icon(OcderIcons.Edit, null); Spacer(Modifier.width(4.dp)); Text("Yazdır") }
                 Button(shape = MaterialTheme.shapes.small, onClick = { creating = true }) { Icon(OcderIcons.Add, null); Spacer(Modifier.width(4.dp)); Text("Yeni") }
             }
         }
@@ -95,6 +98,7 @@ fun PlaybooksScreen(vm: OcderViewModel, st: UiState) {
                     if (running) StatusChip("çalışıyor", Tone.ACTIVE, pulsing = true)
                     else FilledTonalButton(shape = MaterialTheme.shapes.small, onClick = { vm.runPlaybook(p.id) }) { Icon(OcderIcons.Play, null); Spacer(Modifier.width(4.dp)); Text("Çalıştır") }
                     Spacer(Modifier.weight(1f))
+                    TextButton(enabled = st.agents.isNotEmpty(), onClick = { asking = p }) { Text("Değiştir") }
                     TextButton(onClick = { editing = p }) { Text("Düzenle") }
                     TextButton(onClick = { deleting = p }) { Text("Sil", color = MaterialTheme.colorScheme.error) }
                 }
@@ -116,6 +120,51 @@ fun PlaybooksScreen(vm: OcderViewModel, st: UiState) {
     }
     if (creating) PlaybookEditor(null, st, onSave = { vm.savePlaybook(null, it); creating = false }, onDismiss = { creating = false })
     editing?.let { p -> PlaybookEditor(p, st, onSave = { vm.savePlaybook(p.id, it); editing = null }, onDismiss = { editing = null }) }
+
+    val draft = st.playbookDraft
+    if (draft == null) asking?.let { a ->
+        AskPlaybookDialog(a as? PlaybookDto, st, onAsk = { text, agent, ws -> vm.draftPlaybook(text, agent, ws, (a as? PlaybookDto)?.id) }, onDismiss = { asking = null })
+    } else {
+        // Taslak düzenleyicide açılır; kullanıcı bakıp kaydeder. Var olanı değiştirdiyse onun yerine kaydedilir.
+        val forId = st.playbookDraftFor
+        val d = draft.playbook
+        val close = { vm.clearPlaybookDraft(); asking = null }
+        PlaybookEditor(
+            PlaybookDto(forId.orEmpty(), d.name, d.description, d.enabled, d.workspaceId, d.steps, d.triggers, d.catchUp), st,
+            heading = "Yapay zekânın taslağı", note = draft.note,
+            onSave = { vm.savePlaybook(forId, it); close() }, onDismiss = close,
+        )
+    }
+}
+
+/** Ne istendiğini ve yazacak hesabı sorar; yazma sürerken düğme kapalı kalır. */
+@Composable
+private fun AskPlaybookDialog(existing: PlaybookDto?, st: UiState, onAsk: (String, String, String?) -> Unit, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf("") }
+    var agent by remember { mutableStateOf(st.selectedAgent?.takeIf { id -> st.agents.any { it.id == id } } ?: st.agents.firstOrNull()?.id) }
+    var ws by remember { mutableStateOf(existing?.workspaceId ?: st.workspaces.firstOrNull()?.id) }
+    val working = st.busy != null
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { TitleWithInfo(
+            if (existing == null) "Yapay zekâya yazdır" else "${existing.name}: yapay zekâyla değiştir", "Yapay zekâya yazdırma",
+            "Seçtiğin hesap isteğini adımlara ve tetiklere çevirir; dosyalara dokunmaz. Taslak düzenleyicide açılır, " +
+                "bakıp kaydedersin. Birkaç dakika sürebilir.",
+        ) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedTextField(
+                    text, { text = it.take(20_000) }, minLines = 3, modifier = Modifier.fillMaxWidth(),
+                    label = { Text(if (existing == null) "Ne yapsın? (ör. her sabah 9'da testleri çalıştırıp özetlesin)" else "Ne değişsin?") },
+                )
+                Picker("Yazacak hesap", st.agents.firstOrNull { it.id == agent }?.name ?: "seç", st.agents.map { it.id to it.name }) { agent = it }
+                WorkspacePicker(st.workspaces, ws) { ws = it }
+                if (working) Text(st.busy.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = { TextButton(enabled = !working && text.isNotBlank() && agent != null, onClick = { onAsk(text.trim(), agent!!, ws) }) { Text("Yaz") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } },
+    )
 }
 
 private fun stateMark(s: StepRunState) = when (s) {
@@ -201,7 +250,10 @@ private class TriggerDraft(t: TriggerDto) {
 }
 
 @Composable
-private fun PlaybookEditor(p: PlaybookDto?, st: UiState, onSave: (NewPlaybook) -> Unit, onDismiss: () -> Unit) {
+private fun PlaybookEditor(
+    p: PlaybookDto?, st: UiState, onSave: (NewPlaybook) -> Unit, onDismiss: () -> Unit,
+    heading: String? = null, note: String? = null,
+) {
     var name by remember { mutableStateOf(p?.name ?: "") }
     var desc by remember { mutableStateOf(p?.description ?: "") }
     var ws by remember { mutableStateOf(p?.workspaceId ?: st.workspaces.firstOrNull()?.id) }
@@ -213,9 +265,10 @@ private fun PlaybookEditor(p: PlaybookDto?, st: UiState, onSave: (NewPlaybook) -
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.padding(12.dp),
-        title = { Text(if (p == null) "Yeni playbook" else "Playbook'u düzenle") },
+        title = { Text(heading ?: if (p == null) "Yeni playbook" else "Playbook'u düzenle") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 OutlinedTextField(name, { name = it.take(60) }, label = { Text("Ad (ör. Gece bakımı)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(desc, { desc = it.take(2000) }, label = { Text("Açıklama") }, modifier = Modifier.fillMaxWidth())
                 WorkspacePicker(st.workspaces, ws) { ws = it }

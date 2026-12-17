@@ -58,7 +58,7 @@ Kısaltmalar: `app/…` = `app/src/main/java/dev/ocder/app/`, `daemon/…` = `da
 | `daemon/…/provider/` | API sağlayıcıları (Gemini, OpenAI, Anthropic), anahtarlar, hız sınırı |
 | `daemon/…/board/` | Pano: planlama, görev kuyruğu, PR hattı |
 | `daemon/…/routing/Router.kt`, `budget/` | Yönlendirme tablosu; bütçe ve yanıt önbelleği |
-| `daemon/…/playbook/` | Playbook'lar, cron, adım değişkenleri |
+| `daemon/…/playbook/` | Playbook'lar, cron, adım değişkenleri; `PlaybookWriter.kt` yapay zekâya playbook yazdırır |
 | `daemon/…/policy/` | İzin kuralları ve kullanıcı onayları |
 | `daemon/…/github/`, `workspace/` | GitHub hesapları ve PR'lar; git ve çalışma alanları |
 | `daemon/…/mcp/` | Baş yöneticinin bağlandığı MCP sunucusu ve araçları |
