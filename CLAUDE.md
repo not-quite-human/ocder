@@ -1,73 +1,56 @@
 # Ocder: Claude için çalışma notları
 
-Ocder, telefonda birden çok yapay zekâ hesabını (OpenCode, Claude Code, Gemini, ChatGPT ve Claude API) tek yerden yöneten bir Android uygulamasıdır.
-Bütün mantık Termux'ta çalışan tek bir daemon'dadır; Android uygulaması bu daemon'un ince panelidir.
-Ayrıntı: [README.md](README.md), plan: [YOL_HARITASI.md](YOL_HARITASI.md), görsel kimlik: [docs/marka/serit.md](docs/marka/serit.md).
+## Önce bunlar (her oturumda, her işte)
+1. **Okuma sırası:** önce `ILERLEME.md` (nerede kaldık), sonra `HARITA.md` (hangi dosya ne iş yapar).
+   Yalnızca işin gerektirdiği dosyaları aç; projeyi baştan tarama, geniş arama yapma.
+2. **PR akışı:** her görev için tek dal ve tek PR. CI yeşil olmadan "bitti" deme.
+   PR'ı birleştirme; birleştirmeyi kullanıcı yapar.
+3. **Soru sorma:** kullanıcıya yalnızca geri alınamayan ya da hedefi değiştiren bir karar için sor. Tek soru sor ve önerini de yaz.
+   Geri kalan her şeye kendin karar ver ve ne yaptığını tek cümleyle söyle. Gereksiz soru hem zaman hem token kaybıdır.
+4. **İş bitince:** `ILERLEME.md`'yi aynı PR'da güncelle. Kullanıcıya görünen değişiklikleri `CHANGELOG.md`'de "Yayınlanmamış" başlığının altına yaz.
+   Dosya ekler, siler ya da taşırsan `HARITA.md`'yi de güncelle.
+5. **Dil:** arayüz metinleri, kod yorumları, commit mesajları, PR açıklamaları ve belgeler Türkçe.
+   Commit mesajı `Alan: ne değişti` biçiminde yazılır, ör. `Daemon: ...`, `Panel: ...`, `Kurulum: ...`, `Belgeler: ...`.
 
-## Yapı
-- `app/`: Jetpack Compose panel (`dev.ocder.app`).
-  - `ui/`: ekranlar. Ortak bileşenler `Components.kt`, tema `Theme.kt`, simgeler `OcderIcons.kt`.
-  - `ui/UiLogic.kt`: ekran dışı kurallar, birim testli. Yeni mantığı ekrana değil buraya koy.
-  - `ui/InstallGuides.kt`: yapay zekâ araçlarının Termux kurulum rehberi (veri); ekranı `InstallGuideUi.kt`, testi `InstallGuidesTest`.
-  - `data/DaemonClient.kt` daemon istemcisi, `termux/` Termux kurulumu ve güncellemesi, `notify/` bildirimler.
-- `daemon/`: Termux'ta çalışan Kotlin/Ktor sunucusu (`dev.ocder.daemon`). Yalnızca `127.0.0.1:7420`'yi dinler, Bearer token ister.
-  Pano, OpenCode/Claude Code/API sağlayıcıları, yönlendirme, bütçe, playbook'lar, onay kuralları, GitHub, MCP ve sistem kontrolü (`Doctor.kt`) burada.
-- `shared/`: iki tarafın ortak DTO'ları (`Api.kt`) ve anahtar maskeleme (`Mask.kt`).
-- `termux/`: `install.sh`, `upgrade.sh`, `start.sh`, `stop.sh`, `pair.sh`, `account.sh`. APK'nın assets'ine girer; uygulama bunları Termux'ta `RUN_COMMAND` ile çalıştırır.
-- `scripts/`: `test-termux.sh` (Termux betiklerinin davranış testi), `imza-anahtari.sh` (isteğe bağlı gizli anahtar).
-
-## Daemon APK'nın içinde
-- `app/build.gradle.kts`'teki `bundleDaemon` her derlemede taze `:daemon:fatJar` çıktısını APK'nın assets'ine koyar. Daemon ayrıca indirilmez.
-- Kurulumda uygulama JAR'ı kısa süreliğine yalnızca `127.0.0.1`'de sunar; `install.sh` onu SHA-256 ile doğrulayıp `~/.ocder/bin`'e koyar.
-- Otomatik güncelleme: uygulama güncellenip Termux'ta eski sürüm daemon çalışıyorsa panel bunu fark eder, `upgrade.sh` ile APK'daki yeni JAR'ı yerleştirir ve daemon'u yeniden başlatır.
-  Veritabanı, anahtarlar ve ayarlar (`~/.ocder`) olduğu gibi kalır. Bu zinciri bozma; daemon ile panel aynı sürümle derlenir.
-
-## Derleme ve test
-JDK 21 ve Android SDK gerekir. PR denetiminin (`.github/workflows/pr.yml`) çalıştırdığı komutlar:
-
+## Komutlar
+PR denetiminin (`.github/workflows/pr.yml`) çalıştırdıkları (JDK 21 ve Android SDK gerekir):
 ```
 ./gradlew --no-daemon :shared:test :daemon:test :daemon:fatJar :app:testDebugUnitTest :app:assembleDebug
 bash scripts/test-termux.sh
 ```
-
-Android SDK'sı olmayan ortamda yalnızca daemon ve shared için:
-
+Android SDK yoksa yalnızca daemon ve shared:
 ```
 ./gradlew --no-daemon -Pocder.skipAndroid=true :shared:test :daemon:test :daemon:fatJar
 ```
+Tek test sınıfı: `./gradlew --no-daemon :daemon:test --tests 'dev.ocder.daemon.board.BoardTest'`
 
-PR denetimi ayrıca APK imzasının sabit debug anahtarıyla yapıldığını ve repoya anahtar ya da sır girmediğini kontrol eder.
+## Dokunma
+- **İmza:** `app/debug.keystore` ve `app/build.gradle.kts`'teki imza ayarı değişmez. İmza değişirse yeni APK telefondaki sürümün üzerine kurulmaz.
+  PR denetimi sertifikayı (SHA-256 `15ffb2a5…d51a`) kontrol eder. Başka anahtar dosyası (`.jks`, `.keystore`, `.p12`, `.pem`) ya da API anahtarı ekleme.
+- **Güvenlik:** daemon yalnızca `127.0.0.1:7420`'yi dinler ve Bearer token ister. Komutlar argv ile çalışır, kabuk dizesi kullanılmaz.
+  Log ve olaylar maskelemeden (`shared/Mask.kt`) geçer. Bunları gevşetme.
+- **Daemon ile panel aynı sürümdür:** `bundleDaemon` her derlemede `:daemon:fatJar`'ı APK'ya gömer. `install.sh` JAR'ı SHA-256 ile doğrular.
+  `upgrade.sh` eski daemon'u APK'daki yenisiyle değiştirir; `~/.ocder` olduğu gibi kalır. Bu zinciri bozma.
 
-## CI ve sürüm
-- `main`'e her push (`.github/workflows/build.yml`): testler, Termux betik testi, `ocder-daemon.jar`, daemon gömülü debug APK ve `v1.1.<n>` sürümüyle "latest" release.
-- Yani birleştirilen her PR telefona yeni bir sürüm olarak gider. Kullanıcıya görünen değişiklikleri `CHANGELOG.md`'de "Yayınlanmamış" altına yaz.
+## Proje kısaca
+Ocder, telefonda birden çok yapay zekâ hesabını tek yerden yöneten bir Android uygulaması. Bütün mantık Termux'taki tek daemon'dadır (`daemon/`).
+Android uygulaması (`app/`) bu daemon'un ince panelidir. İki tarafın ortak modelleri `shared/` altındadır. Ayrıntı için: `HARITA.md`, `README.md`, `YOL_HARITASI.md`.
+- `main`'e her push (`build.yml`) testleri çalıştırır ve `v1.1.<n>` "latest" release çıkarır. Yani birleştirilen her PR telefona yeni bir sürüm olarak gider.
+- Termux betiklerini (`termux/`) değiştirirsen `scripts/test-termux.sh`'i çalıştır; gerekiyorsa testi genişlet.
+- Ekran dışı kurallar `app/.../ui/UiLogic.kt`'ye yazılır ve birim testlidir. Yeni mantığı ekrana değil buraya koy.
 
-## İmza
-- Debug APK'lar repodaki sabit `app/debug.keystore` ile imzalanır (sertifika SHA-256 `15ffb2a5…d51a`, PR denetiminde sabit).
-- Bu dosyaya ve `app/build.gradle.kts`'teki imza ayarına dokunma: imza değişirse yeni APK telefondaki sürümün üzerine kurulmaz.
-- Başka anahtar dosyası (`.jks`, `.keystore`, `.p12`, `.pem`) ya da API anahtarı ekleme.
+## Arayüz
+Logoya, renge ya da yazı tipine dokunmadan önce `docs/marka/serit.md`'yi oku. Kısaca:
+- Renkler yalnızca `ui/Theme.kt`'deki `Brand` ve `StatusColors`'tan alınır. Kırmızı yalnızca hata için kullanılır. Gölge ve degrade yok.
+- Yazı tipi olarak `OcderSans`, `OcderDisplay` ve `OcderMono` kullanılır, `FontFamily.Monospace` kullanılmaz. Simgeler `ui/OcderIcons.kt`'den gelir.
+- Ekranlar `ui/Components.kt`'deki bileşenlerle kurulur. Ekranda kısa etiket ve tek cümle olur; "nasıl" ve "neden" anlatan metin `InfoButton`'ın arkasına konur.
+- Metinler doğrudan Kotlin'de yazılır, `strings.xml` kullanılmaz.
 
-## Tasarım: "Şerit"
-Ayrıntılar [docs/marka/serit.md](docs/marka/serit.md)'de; logoya, renge ya da yazıya dokunmadan önce oku.
+## Kurulum rehberi (`ui/InstallGuides.kt`)
+Komutları yalnızca üreticinin resmî belgesinden ya da Termux'un paket deposundan al, uydurma. Resmî Android/Termux desteği yoksa rehberde bunu açıkça yaz.
 
-- **Renk:** koyu tema AMOLED saf siyah (`#000000`) zemin ve kâğıt beyazı yazı. Tek vurgu sinyal yeşili (ana eylem, seçili, "çalışıyor").
-  Kırmızı yalnızca hata. Amber ve mavi yalnızca küçük durum noktaları ve çiplerde. Gölge ve degrade yok.
-  Renkler `ui/Theme.kt`'deki `Brand` ve `StatusColors`'ta; yeni renk ekleme, bunları kullan.
-- **Yazı:** arayüz `OcderSans`/`OcderDisplay` (Instrument Sans), komut, terminal ve kayıt metni `OcderMono` (JetBrains Mono). `FontFamily.Monospace` kullanma.
-- **Bileşenler:** sade ve az. Yeni ekranlar `Components.kt`'dekilerle kurulur: `OcderCard` (ince çizgili liste öğesi), `Panel`, `ExpandableSection`,
-  `PickerField`, `StatusChip`, `InfoButton`, `TitleWithInfo`, `BrandMark`. Kutu yerine ince çizgi.
-- **Açıklamalar:** ekranda yalnızca kısa etiket ve tek cümle. "Nasıl" ve "neden" anlatan her metin `InfoButton`'ın ("i") arkasına konur.
-- **Simgeler:** `ui/OcderIcons.kt`'den. Material simge paketinden yeni simge ekleme; gerekirse aynı çizgi dilinde oraya çiz.
-- **Hareket:** animasyonlar kısa (150-260 ms).
-
-## Kurulum rehberi
-- Yardım > Kurulum rehberi ve yeni hesap penceresindeki sağlayıcının "i" düğmesi `InstallGuides.kt`'deki verileri gösterir.
-- Komutları yalnızca üreticinin resmî belgesinden ya da Termux'un paket deposundan al; uydurma. Resmî Android/Termux desteği yoksa rehberde açıkça yaz.
-- Claude Code adımı, sistem kontrolünün (`Doctor.kt`) önerdiği npm komutuyla aynı kalmalı; test bunu denetler.
-
-## Kurallar
-- **Termux betikleri:** değiştirirsen `scripts/test-termux.sh`'i çalıştır, gerekiyorsa testi genişlet.
-- **Güvenlik:** daemon yalnızca 127.0.0.1'i dinler; komutlar argv ile çalışır (kabuk dizesi yok); log ve olaylar maskelemeden geçer. Bunları gevşetme.
-- **Dil:** arayüz metinleri Türkçe ve doğrudan Kotlin'de yazılı (strings.xml yok). Kod yorumları, commit mesajları, PR açıklamaları ve belgeler Türkçe.
-  Commit mesajları `Alan: ne değişti` biçiminde (ör. `Daemon: ...`, `Panel: ...`, `Kurulum: ...`, `Belgeler: ...`).
-- **İş akışı:** her görev için tek dal ve tek PR. CI yeşil olmadan "bitti" deme. PR'ı birleştirme; birleştirmeyi kullanıcı yapar.
+## Skill'ler (`.claude/skills/`)
+- `systematic-debugging`: bir hata ya da başarısız test görünce, düzeltme önermeden önce.
+- `verification-before-completion`: "bitti" ya da "düzeldi" demeden önce.
+- `jetpack-compose-performance`: panelde yavaşlık ya da gereksiz recomposition varsa.
+- `skill-creator`: yeni bir proje skill'i yazarken ya da var olanı düzeltirken.

@@ -1,6 +1,6 @@
 # Ocder yol haritası ve uygulama planı
 
-> Bu dosya Ocder'da yapılacak **her şeyin** tek kaynağıdır: fazlar, özellikler, görevler, kabul ölçütleri ve sıralama. Tasarımın gerekçeleri [docs/superpowers/specs/2026-12-16-ocder-design.md](docs/superpowers/specs/2026-12-16-ocder-design.md) içindedir. Bir madde bittiğinde kutusu işaretlenir (`- [x]`).
+> Bu dosya Ocder'da yapılacak **her şeyin** tek kaynağıdır: fazlar, özellikler, görevler, kabul ölçütleri ve sıralama. Tasarımın gerekçeleri [docs/tasarim.md](docs/tasarim.md) içindedir. Bir madde bittiğinde kutusu işaretlenir (`- [x]`).
 >
 > Son güncelleme: 2026-12-17 · Durum: Faz 3 tamamlandı (cihazda kabul testi bekliyor)
 
@@ -153,7 +153,7 @@ ocder/
 ├─ termux/                         ← Termux tarafı betikler (APK assets'e kopyalanır)
 │  ├─ install.sh                   ← bağımlılık + daemon JAR kurulumu (SHA-256 doğrulamalı)
 │  └─ start.sh                     ← daemon başlatma (wake-lock)
-├─ docs/superpowers/specs/         ← tasarım dokümanları
+├─ docs/tasarim.md                 ← tasarım belgesi (gerekçeler)
 └─ .github/workflows/
    ├─ build.yml                    ← main: test + APK + JAR + release
    └─ pr.yml                       ← PR: sadece test + derleme

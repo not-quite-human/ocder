@@ -3,7 +3,7 @@
 Telefonda birden fazla **OpenCode** hesabını (ve ileride Gemini, ChatGPT, Claude Code ajanlarını) tek yerden yöneten Android uygulaması.
 Ajanlar **Termux**'ta çalışan tek bir yönetici süreçte (daemon) koşar; Ocder uygulaması bu daemon'un ince panelidir.
 
-Ayrıntılı plan: [YOL_HARITASI.md](YOL_HARITASI.md) · Tasarım: [docs/superpowers/specs](docs/superpowers/specs/)
+Ayrıntılı plan: [YOL_HARITASI.md](YOL_HARITASI.md) · Tasarım: [docs/tasarim.md](docs/tasarim.md)
 
 ## Ne yapar (Faz 1)
 - **Hesap seçici (sol üst):** her OpenCode hesabı ayrı bir `opencode serve` örneğidir; aynı arayüz, **+ Yeni hesap**.
