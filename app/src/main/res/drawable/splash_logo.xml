@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12+ açılış simgesi: şeritler yukarıdan aşağı sırayla belirir, yeşil parça en son yanar.
+  Renkler gündüz/gece kaynaklarından gelir (values ve values-night'taki splash_*).
+-->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector android:width="108dp" android:height="108dp"
+            android:viewportWidth="108" android:viewportHeight="108">
+            <path android:name="p0" android:fillAlpha="0"
+                android:fillColor="@color/splash_ring"
+                android:pathData="M54,24 L54,24 A30,30 0 0,1 78,36 L30,36 A30,30 0 0,1 54,24 Z" />
+            <path android:name="p1" android:fillAlpha="0"
+                android:fillColor="@color/splash_ring"
+                android:pathData="M44.36,40 L27.47,40 A30,30 0 0,0 24.07,52 L37.12,52 A17,17 0 0,1 44.36,40 Z" />
+            <path android:name="p2" android:fillAlpha="0"
+                android:fillColor="@color/splash_ring"
+                android:pathData="M63.64,40 L80.53,40 A30,30 0 0,1 83.93,52 L70.88,52 A17,17 0 0,0 63.64,40 Z" />
+            <path android:name="p3" android:fillAlpha="0"
+                android:fillColor="@color/splash_ring"
+                android:pathData="M37.12,56 L24.07,56 A30,30 0 0,0 27.47,68 L44.36,68 A17,17 0 0,1 37.12,56 Z" />
+            <path android:name="p4" android:fillAlpha="0"
+                android:fillColor="@color/splash_lit"
+                android:pathData="M70.88,56 L83.93,56 A30,30 0 0,1 80.53,68 L63.64,68 A17,17 0 0,0 70.88,56 Z" />
+            <path android:name="p5" android:fillAlpha="0"
+                android:fillColor="@color/splash_ring"
+                android:pathData="M30,72 L78,72 A30,30 0 0,1 54,84 L54,84 A30,30 0 0,1 30,72 Z" />
+        </vector>
+    </aapt:attr>
+    <target android:name="p0">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1"
+                android:startOffset="0" android:duration="180"
+                android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </aapt:attr>
+    </target>
+    <target android:name="p1">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1"
+                android:startOffset="90" android:duration="180"
+                android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </aapt:attr>
+    </target>
+    <target android:name="p2">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1"
+                android:startOffset="90" android:duration="180"
+                android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </aapt:attr>
+    </target>
+    <target android:name="p3">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1"
+                android:startOffset="180" android:duration="180"
+                android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </aapt:attr>
+    </target>
+    <target android:name="p4">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1"
+                android:startOffset="380" android:duration="180"
+                android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </aapt:attr>
+    </target>
+    <target android:name="p5">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1"
+                android:startOffset="270" android:duration="180"
+                android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </aapt:attr>
+    </target>
+</animated-vector>

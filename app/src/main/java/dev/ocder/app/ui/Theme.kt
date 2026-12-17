@@ -17,141 +17,190 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.ocder.app.R
 
 /** Görünüm tercihi. Koyu tema AMOLED ekranlar için saf siyahtır. */
 enum class ThemeMode(val label: String) { SYSTEM("Sistem"), LIGHT("Açık"), DARK("Koyu") }
 
 /**
- * Marka renkleri: AMOLED siyah üzerinde kırmızı, yeşil ve beyaz.
- * Sarı/turuncu, mavi ve mor yalnızca küçük durum işaretlerinde kullanılır (bkz. [StatusColors]).
+ * "Şerit" paleti. Zemin saf siyah, yazı kâğıt beyazı, tek vurgu sinyal yeşili (eylem ve "çalışıyor").
+ * Kırmızı yalnızca hata içindir. Amber ve mavi yalnızca küçük durum işaretlerinde görünür (bkz. [StatusColors]).
  */
 object Brand {
-    val Red = Color(0xFFFF4D4D)
-    val RedDeep = Color(0xFFD92B2B)
-    val Green = Color(0xFF3DE38A)
-    val GreenDeep = Color(0xFF0F8F4C)
-    val White = Color(0xFFF7F7F7)
-    val Black = Color.Black
-    /** Logodaki "O" (beyaz zeminde). */
-    val Ink = Color(0xFF0A0A0A)
-    /** Logodaki imleç: beyaz zeminde okunan yeşil (res/values/colors.xml logo_green ile aynı). */
-    val LogoGreen = Color(0xFF14B866)
+    val Black = Color(0xFF000000)
+    /** Koyu temada yazı ve logodaki şeritler. Saf beyaz değil; siyah üzerinde gözü yormaz. */
+    val Paper = Color(0xFFECEFEA)
+    /** Açık temanın zemini. */
+    val PaperLight = Color(0xFFF6F7F4)
+    /** Açık temada yazı. */
+    val Ink = Color(0xFF0B0D0C)
+    /** Sinyal yeşili: koyu temada ana renk. */
+    val Signal = Color(0xFF3CCB7F)
+    /** Açık zeminde metin kontrastı (4.5:1) tutan yeşil. */
+    val SignalDeep = Color(0xFF127A44)
+    val Error = Color(0xFFF0524A)
+    val ErrorDeep = Color(0xFFC4302B)
 }
 
 /** Material renk şemasında olmayan durum renkleri. Bunlar yalnızca nokta, çip ve küçük simgelerde görünür. */
 @Immutable
 data class StatusColors(val success: Color, val warning: Color, val info: Color, val danger: Color)
 
-val LocalStatusColors = staticCompositionLocalOf {
-    StatusColors(Brand.Green, Color(0xFFFFB020), Color(0xFF5AA9FF), Brand.Red)
-}
+private val DarkStatus = StatusColors(success = Brand.Signal, warning = Color(0xFFE8A33D), info = Color(0xFF6AA6F0), danger = Brand.Error)
+private val LightStatus = StatusColors(success = Brand.SignalDeep, warning = Color(0xFF9A5B00), info = Color(0xFF1F5FB8), danger = Brand.ErrorDeep)
 
-private val DarkStatus = StatusColors(success = Brand.Green, warning = Color(0xFFFFB020), info = Color(0xFF5AA9FF), danger = Brand.Red)
-private val LightStatus = StatusColors(success = Brand.GreenDeep, warning = Color(0xFFB26A00), info = Color(0xFF1565C0), danger = Brand.RedDeep)
+val LocalStatusColors = staticCompositionLocalOf { DarkStatus }
 
 /**
- * AMOLED: zemin saf siyah, kartlar çok koyu nötr gri, yazılar beyaz.
- * Ana renk yeşil (düğmeler, anahtarlar, seçimler); kırmızı marka ve uyarı rengi.
- * Mor/mavi tonlu kaplar yok: her şey siyah-gri, renk yalnızca vurguda.
+ * Koyu (AMOLED): zemin ve yüzey saf siyah; yükseltilmiş yüzeyler griye çok az yeşil karışmış nötr tonlar.
+ * outline kenarlık gereken alanlar içindir (siyaha karşı 3:1); outlineVariant yalnızca ayırıcı çizgi.
  */
-private val AmoledColors = darkColorScheme(
-    primary = Brand.Green,
-    onPrimary = Color(0xFF00210F),
-    primaryContainer = Color(0xFF0C2418),
-    onPrimaryContainer = Color(0xFFC4F7DA),
-    inversePrimary = Brand.GreenDeep,
-    secondary = Brand.Red,
-    onSecondary = Color(0xFF2B0000),
-    secondaryContainer = Color(0xFF1C1C1C),
-    onSecondaryContainer = Brand.White,
-    tertiary = Brand.White,
-    onTertiary = Color.Black,
-    tertiaryContainer = Color(0xFF1C1C1C),
-    onTertiaryContainer = Brand.White,
-    background = Color.Black,
-    onBackground = Brand.White,
-    surface = Color.Black,
-    onSurface = Brand.White,
-    surfaceVariant = Color(0xFF161616),
-    onSurfaceVariant = Color(0xFF9E9E9E),
+private val DarkColors = darkColorScheme(
+    primary = Brand.Signal,
+    onPrimary = Color(0xFF00230F),
+    primaryContainer = Color(0xFF0F2A1C),
+    onPrimaryContainer = Color(0xFFBFF2D3),
+    inversePrimary = Brand.SignalDeep,
+    secondary = Color(0xFFC9CEC9),
+    onSecondary = Brand.Black,
+    secondaryContainer = Color(0xFF1B1E1D),
+    onSecondaryContainer = Brand.Paper,
+    tertiary = Brand.Paper,
+    onTertiary = Brand.Black,
+    tertiaryContainer = Color(0xFF1B1E1D),
+    onTertiaryContainer = Brand.Paper,
+    background = Brand.Black,
+    onBackground = Brand.Paper,
+    surface = Brand.Black,
+    onSurface = Brand.Paper,
+    surfaceVariant = Color(0xFF141716),
+    onSurfaceVariant = Color(0xFF8C928D),
     surfaceTint = Color.Transparent,
-    surfaceDim = Color.Black,
-    surfaceBright = Color(0xFF222222),
-    surfaceContainerLowest = Color.Black,
-    surfaceContainerLow = Color(0xFF070707),
-    surfaceContainer = Color(0xFF0B0B0B),
-    surfaceContainerHigh = Color(0xFF101010),
-    surfaceContainerHighest = Color(0xFF171717),
-    outline = Color(0xFF3A3A3A),
-    outlineVariant = Color(0xFF1F1F1F),
-    error = Brand.Red,
-    onError = Color(0xFF2B0000),
-    errorContainer = Color(0xFF240808),
-    onErrorContainer = Color(0xFFFFD6D6),
-    inverseSurface = Brand.White,
-    inverseOnSurface = Color(0xFF111111),
-    scrim = Color.Black,
+    surfaceDim = Brand.Black,
+    surfaceBright = Color(0xFF222624),
+    surfaceContainerLowest = Brand.Black,
+    surfaceContainerLow = Color(0xFF080A09),
+    surfaceContainer = Color(0xFF0E100F),
+    surfaceContainerHigh = Color(0xFF141716),
+    surfaceContainerHighest = Color(0xFF1B1E1D),
+    outline = Color(0xFF5E6460),
+    outlineVariant = Color(0xFF23272A),
+    error = Brand.Error,
+    onError = Color(0xFF2B0503),
+    errorContainer = Color(0xFF2A0E0C),
+    onErrorContainer = Color(0xFFFFD9D5),
+    inverseSurface = Brand.Paper,
+    inverseOnSurface = Brand.Ink,
+    scrim = Brand.Black,
 )
 
 private val LightColors = lightColorScheme(
-    primary = Brand.GreenDeep,
+    primary = Brand.SignalDeep,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFDDF7E8),
-    onPrimaryContainer = Color(0xFF002912),
-    secondary = Brand.RedDeep,
+    primaryContainer = Color(0xFFD5F2E1),
+    onPrimaryContainer = Color(0xFF00290F),
+    inversePrimary = Brand.Signal,
+    secondary = Color(0xFF3B413E),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFEDEDED),
-    onSecondaryContainer = Color(0xFF111111),
-    tertiary = Color(0xFF111111),
+    secondaryContainer = Color(0xFFE3E6E1),
+    onSecondaryContainer = Brand.Ink,
+    tertiary = Brand.Ink,
     onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFEDEDED),
-    onTertiaryContainer = Color(0xFF111111),
-    background = Color.White,
-    onBackground = Color(0xFF111111),
-    surface = Color.White,
-    onSurface = Color(0xFF111111),
-    surfaceVariant = Color(0xFFF0F0F0),
-    onSurfaceVariant = Color(0xFF5C5C5C),
+    tertiaryContainer = Color(0xFFE3E6E1),
+    onTertiaryContainer = Brand.Ink,
+    background = Brand.PaperLight,
+    onBackground = Brand.Ink,
+    surface = Brand.PaperLight,
+    onSurface = Brand.Ink,
+    surfaceVariant = Color(0xFFE6E9E4),
+    onSurfaceVariant = Color(0xFF5A605C),
     surfaceTint = Color.Transparent,
+    surfaceDim = Color(0xFFE6E9E4),
+    surfaceBright = Color.White,
     surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Color(0xFFF7F7F7),
-    surfaceContainer = Color(0xFFF2F2F2),
-    surfaceContainerHigh = Color(0xFFF5F5F5),
-    surfaceContainerHighest = Color(0xFFEAEAEA),
-    outline = Color(0xFF9A9A9A),
-    outlineVariant = Color(0xFFE2E2E2),
-    error = Brand.RedDeep,
-    errorContainer = Color(0xFFFFE3E3),
-    onErrorContainer = Color(0xFF410000),
+    surfaceContainerLow = Color(0xFFF0F2EE),
+    surfaceContainer = Color(0xFFEBEDE9),
+    surfaceContainerHigh = Color(0xFFE6E9E4),
+    surfaceContainerHighest = Color(0xFFDFE2DD),
+    outline = Color(0xFF7E8480),
+    outlineVariant = Color(0xFFDDE0DB),
+    error = Brand.ErrorDeep,
+    onError = Color.White,
+    errorContainer = Color(0xFFFCE3E0),
+    onErrorContainer = Color(0xFF410603),
+    inverseSurface = Brand.Ink,
+    inverseOnSurface = Brand.Paper,
+    scrim = Brand.Black,
 )
 
 /** Dinamik (Material You) renklerde de koyu tema saf siyah kalır. */
 private fun ColorScheme.amoled() = copy(
-    background = Color.Black, surface = Color.Black, surfaceDim = Color.Black,
-    surfaceContainerLowest = Color.Black, surfaceContainerLow = Color(0xFF070707), surfaceContainer = Color(0xFF0B0B0B),
-    surfaceContainerHigh = Color(0xFF101010), surfaceContainerHighest = Color(0xFF171717),
+    background = Brand.Black, surface = Brand.Black, surfaceDim = Brand.Black,
+    surfaceContainerLowest = Brand.Black, surfaceContainerLow = Color(0xFF080A09), surfaceContainer = Color(0xFF0E100F),
+    surfaceContainerHigh = Color(0xFF141716), surfaceContainerHighest = Color(0xFF1B1E1D),
 )
 
+/**
+ * Köşeler hiyerarşiye göre: çip ve rozet 6, alan ve düğme 10, yüzey 14, pencere 20.
+ * Her şeye aynı yarıçapı vermiyoruz; küçük öğe küçük köşe alır.
+ */
 private val OcderShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp),
     large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    extraLarge = RoundedCornerShape(20.dp),
 )
 
-private val OcderTypography = Typography().let { t ->
-    t.copy(
-        headlineMedium = t.headlineMedium.copy(fontWeight = FontWeight.Bold),
-        headlineSmall = t.headlineSmall.copy(fontWeight = FontWeight.Bold),
-        titleLarge = t.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-        titleMedium = t.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-        titleSmall = t.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-        labelLarge = t.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-    )
-}
+// Yazı: arayüzün tamamı Instrument Sans (değişken yazı tipi; başlıklarda dar genişlik),
+// terminal ve log metni JetBrains Mono. İkisi de OFL lisanslı, res/font altında gömülü.
+private fun sans(weight: Int, width: Float = 100f) = Font(
+    R.font.instrument_sans, FontWeight(weight),
+    variationSettings = FontVariation.Settings(FontVariation.weight(weight), FontVariation.width(width)),
+)
+
+private fun mono(weight: Int) = Font(
+    R.font.jetbrains_mono, FontWeight(weight),
+    variationSettings = FontVariation.Settings(FontVariation.weight(weight)),
+)
+
+val OcderSans = FontFamily(sans(400), sans(500), sans(600), sans(700))
+
+/** Büyük başlıklar ve sayılar: aynı aile, %84 genişlik. Kimliğin tipografik imzası. */
+val OcderDisplay = FontFamily(sans(600, 84f), sans(700, 84f))
+
+/** Yalnızca terminal çıktısı, komutlar ve kayıtlar için. */
+val OcderMono = FontFamily(mono(400), mono(500), mono(700))
+
+private fun style(family: FontFamily, weight: Int, size: Float, line: Float, tracking: Float = 0f) = TextStyle(
+    fontFamily = family, fontWeight = FontWeight(weight), fontSize = size.sp, lineHeight = line.sp, letterSpacing = tracking.sp,
+)
+
+/** Ölçek 1.2 oranlı (12 · 14 · 16 · 20 · 24 · 28 · 34 · 40); gövde satır aralığı 1.5. */
+private val OcderTypography = Typography(
+    displayLarge = style(OcderDisplay, 700, 48f, 52f, -0.8f),
+    displayMedium = style(OcderDisplay, 700, 40f, 44f, -0.6f),
+    displaySmall = style(OcderDisplay, 700, 34f, 38f, -0.5f),
+    headlineLarge = style(OcderDisplay, 700, 32f, 36f, -0.4f),
+    headlineMedium = style(OcderDisplay, 700, 28f, 32f, -0.3f),
+    headlineSmall = style(OcderDisplay, 600, 24f, 28f, -0.2f),
+    titleLarge = style(OcderSans, 600, 20f, 26f, -0.1f),
+    titleMedium = style(OcderSans, 600, 16f, 22f),
+    titleSmall = style(OcderSans, 600, 14f, 20f),
+    bodyLarge = style(OcderSans, 400, 16f, 24f),
+    bodyMedium = style(OcderSans, 400, 14f, 21f),
+    bodySmall = style(OcderSans, 400, 12.5f, 18f, 0.1f),
+    labelLarge = style(OcderSans, 600, 14f, 20f, 0.1f),
+    labelMedium = style(OcderSans, 500, 12f, 16f, 0.2f),
+    labelSmall = style(OcderSans, 500, 11f, 16f, 0.2f),
+)
 
 @Composable
 fun isDark(mode: ThemeMode): Boolean = when (mode) {
@@ -166,7 +215,7 @@ fun OcderTheme(mode: ThemeMode = ThemeMode.DARK, dynamicColor: Boolean = false, 
     val ctx = LocalContext.current
     val colors = when {
         dynamicColor && Build.VERSION.SDK_INT >= 31 -> if (dark) dynamicDarkColorScheme(ctx).amoled() else dynamicLightColorScheme(ctx)
-        dark -> AmoledColors
+        dark -> DarkColors
         else -> LightColors
     }
     CompositionLocalProvider(LocalStatusColors provides if (dark) DarkStatus else LightStatus) {

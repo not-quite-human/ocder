@@ -1,22 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Ocder logosu: beyaz zemin üzerinde kalın, pürüzsüz siyah "O"; hemen ardından yeşil terminal imleci "_"
-  (O yazılmış, imleç bekliyor) ve sağ üstte kırmızı "canlı" noktası (arka planda çalışan daemon).
-  108dp tuval; her şey 66dp'lik güvenli dairenin içinde. Arka plan: @color/ic_bg (beyaz).
+  Ocder logosu "Şerit": yatay boşluklarla dört şeride bölünmüş kalın bir O.
+  Her şerit tek daemon'da yan yana çalışan bir ajan; sağdaki yeşil parça o an çalışan iş.
+  108dp tuval, logo 30 yarıçaplı (güvenli 33'ün içinde). Arka plan: @color/ic_bg.
+  Şekiller /docs/marka/serit.md'deki ölçülerle üretildi; ui/Components.kt'deki BrandMark aynı yolları çizer.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <!-- O -->
-    <path
-        android:strokeColor="@color/logo_ink" android:strokeWidth="11"
-        android:pathData="M32,52 a16.5,16.5 0 1,0 33,0 a16.5,16.5 0 1,0 -33,0" />
-    <!-- imleç -->
-    <path
-        android:strokeColor="@color/logo_green" android:strokeWidth="6" android:strokeLineCap="round"
-        android:pathData="M66.5,74.5 L76.5,74.5" />
-    <!-- canlı noktası -->
-    <path
-        android:fillColor="@color/brand_red"
-        android:pathData="M68.5,33.5 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0" />
+    <path android:fillColor="@color/ic_ring"
+        android:pathData="M54,24 L54,24 A30,30 0 0,1 78,36 L30,36 A30,30 0 0,1 54,24 Z" />
+    <path android:fillColor="@color/ic_ring"
+        android:pathData="M44.36,40 L27.47,40 A30,30 0 0,0 24.07,52 L37.12,52 A17,17 0 0,1 44.36,40 Z" />
+    <path android:fillColor="@color/ic_ring"
+        android:pathData="M63.64,40 L80.53,40 A30,30 0 0,1 83.93,52 L70.88,52 A17,17 0 0,0 63.64,40 Z" />
+    <path android:fillColor="@color/ic_ring"
+        android:pathData="M37.12,56 L24.07,56 A30,30 0 0,0 27.47,68 L44.36,68 A17,17 0 0,1 37.12,56 Z" />
+    <path android:fillColor="@color/ic_lit"
+        android:pathData="M70.88,56 L83.93,56 A30,30 0 0,1 80.53,68 L63.64,68 A17,17 0 0,0 70.88,56 Z" />
+    <path android:fillColor="@color/ic_ring"
+        android:pathData="M30,72 L78,72 A30,30 0 0,1 54,84 L54,84 A30,30 0 0,1 30,72 Z" />
 </vector>

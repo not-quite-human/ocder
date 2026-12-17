@@ -2,9 +2,6 @@ package dev.ocder.app.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -33,7 +30,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 
@@ -44,7 +40,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun TerminalScreen(vm: OcderViewModel, st: UiState) {
     val a = st.agents.firstOrNull { it.id == st.selectedAgent }
-    if (a == null) { EmptyState(Icons.Default.Build, "Önce bir hesap seç", "Terminal, seçili hesabın çalışma alanında komut çalıştırır."); return }
+    if (a == null) { EmptyState(OcderIcons.Terminal, "Önce bir hesap seç", "Terminal, seçili hesabın çalışma alanında komut çalıştırır."); return }
     var cmd by remember(a.id) { mutableStateOf("") }
     val lines = st.terminal[a.id].orEmpty()
     val list = rememberLazyListState()
@@ -58,7 +54,7 @@ fun TerminalScreen(vm: OcderViewModel, st: UiState) {
             TextButton(onClick = { vm.shellInTermux(a.id) }) { Text("Termux'ta aç") }
         }
         LazyColumn(
-            Modifier.weight(1f).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLowest, MaterialTheme.shapes.medium).padding(10.dp),
+            Modifier.weight(1f).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.small).padding(12.dp),
             state = list, verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (lines.isEmpty()) item {
@@ -67,23 +63,23 @@ fun TerminalScreen(vm: OcderViewModel, st: UiState) {
             items(lines) { l ->
                 SelectionContainer {
                     Column(Modifier.horizontalScroll(rememberScrollState())) {
-                        Text("$ ${l.command}", fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.primary)
-                        Text(l.output, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
-                        if (l.exitCode != 0) Text("[çıkış ${l.exitCode}]", fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.error)
+                        Text("$ ${l.command}", fontFamily = OcderMono, color = MaterialTheme.colorScheme.primary)
+                        Text(l.output, fontFamily = OcderMono, style = MaterialTheme.typography.bodySmall)
+                        if (l.exitCode != 0) Text("[çıkış ${l.exitCode}]", fontFamily = OcderMono, color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
         }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            quickCommands.forEach { c -> AssistChip(onClick = { cmd = c }, label = { Text(c, fontFamily = FontFamily.Monospace) }) }
+            quickCommands.forEach { c -> AssistChip(onClick = { cmd = c }, label = { Text(c, fontFamily = OcderMono) }) }
         }
         OutlinedTextField(
-            cmd, { cmd = it }, Modifier.fillMaxWidth(), singleLine = true,
-            textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+            cmd, { cmd = it }, Modifier.fillMaxWidth(), singleLine = true, shape = MaterialTheme.shapes.small,
+            textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = OcderMono),
             placeholder = { Text("komut (ör. git status)") },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { send() }),
-            trailingIcon = { IconButton(enabled = cmd.isNotBlank(), onClick = ::send) { Icon(Icons.Default.PlayArrow, "Çalıştır") } },
+            trailingIcon = { IconButton(enabled = cmd.isNotBlank(), onClick = ::send) { Icon(OcderIcons.Play, "Çalıştır") } },
         )
         Text("Çıktıdaki anahtarlar otomatik maskelenir.", style = MaterialTheme.typography.labelSmall)
     }

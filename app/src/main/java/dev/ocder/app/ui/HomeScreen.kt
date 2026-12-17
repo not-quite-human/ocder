@@ -18,13 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,7 +35,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.ocder.shared.AgentState
@@ -70,14 +62,14 @@ fun HomeScreen(
 
     LazyColumn(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp),
     ) {
         item {
             // Sade karşılama: çerçevesiz başlık, tek satır özet ve gerçek bağlantı durumu.
             val online = st.conn == Conn.ONLINE
             Column(Modifier.padding(top = 8.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(greeting(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)), style = MaterialTheme.typography.headlineMedium)
+                Text(greeting(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)), style = MaterialTheme.typography.displaySmall)
                 Text(
                     when {
                         !online -> "Daemon'a ulaşılamıyor; bilgiler güncel olmayabilir."
@@ -101,14 +93,12 @@ fun HomeScreen(
         }
 
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Dört sayı tek satırda; kutu yok, sayılar dar yazıyla büyük.
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 StatTile("Çalışan hesap", busy, Tone.ACTIVE, Modifier.weight(1f)) { onNavigate(Tab.AGENT) }
                 StatTile("Açık görev", activeTasks(st.tasks), Tone.SUCCESS, Modifier.weight(1f)) { onNavigate(Tab.BOARD) }
-            }
-            Spacer(Modifier.size(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StatTile("Karar bekleyen", attention.size + st.approvals.size, Tone.WARNING, Modifier.weight(1f)) { onNavigate(Tab.BOARD) }
-                StatTile("Etkin otomasyon", st.playbooks.count { it.enabled }, Tone.SUCCESS, Modifier.weight(1f)) { onNavigate(Tab.AUTOMATION) }
+                StatTile("Otomasyon", st.playbooks.count { it.enabled }, Tone.SUCCESS, Modifier.weight(1f)) { onNavigate(Tab.AUTOMATION) }
             }
         }
 
@@ -119,14 +109,14 @@ fun HomeScreen(
                         Text("Başlarken", style = MaterialTheme.typography.titleMedium)
                         Text("${guide.count { it.done }}/${guide.size} adım tamam", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    IconButton(onClick = { vm.setGuideHidden(true) }) { Icon(Icons.Default.Close, "Rehberi gizle") }
+                    IconButton(onClick = { vm.setGuideHidden(true) }) { Icon(OcderIcons.Close, "Rehberi gizle") }
                 }
                 val p by animateFloatAsState(guide.count { it.done }.toFloat() / guide.size, tween(700), label = "guide")
                 LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
                 guide.forEachIndexed { i, g ->
                     Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-                            if (g.done) Icon(Icons.Default.CheckCircle, null, tint = Tone.SUCCESS.color())
+                            if (g.done) Icon(OcderIcons.Done, null, tint = Tone.SUCCESS.color())
                             else Text("${i + 1}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                         }
                         Spacer(Modifier.width(10.dp))
@@ -138,10 +128,10 @@ fun HomeScreen(
                 }
                 val next = guide.indexOfFirst { !it.done }
                 when (next) {
-                    0 -> Button(onClick = onNewAccount) { Text("Hesap ekle") }
-                    1 -> Button(onClick = { onNavigate(Tab.AGENT) }) { Text("Hesaba git") }
-                    2 -> Button(onClick = { onNavigate(Tab.REPOS) }) { Text("Depolara git") }
-                    3 -> Button(onClick = { onIntent(QuickIntent.NEW_GOAL) }) { Text("Hedef ver") }
+                    0 -> Button(shape = MaterialTheme.shapes.small, onClick = onNewAccount) { Text("Hesap ekle") }
+                    1 -> Button(shape = MaterialTheme.shapes.small, onClick = { onNavigate(Tab.AGENT) }) { Text("Hesaba git") }
+                    2 -> Button(shape = MaterialTheme.shapes.small, onClick = { onNavigate(Tab.REPOS) }) { Text("Depolara git") }
+                    3 -> Button(shape = MaterialTheme.shapes.small, onClick = { onIntent(QuickIntent.NEW_GOAL) }) { Text("Hedef ver") }
                 }
             }
         }
@@ -149,10 +139,10 @@ fun HomeScreen(
         item { SectionTitle("Hızlı işlemler") }
         item {
             Row(Modifier.fillMaxWidth()) {
-                QuickAction(Icons.Default.Add, "Yeni hedef", Modifier.weight(1f)) { onIntent(QuickIntent.NEW_GOAL) }
-                QuickAction(Icons.Default.Person, "Yeni hesap", Modifier.weight(1f), onClick = onNewAccount)
-                QuickAction(Icons.AutoMirrored.Filled.List, "Klasör ekle", Modifier.weight(1f)) { onIntent(QuickIntent.ADD_FOLDER) }
-                QuickAction(Icons.Default.PlayArrow, "Otomasyon", Modifier.weight(1f)) { onNavigate(Tab.AUTOMATION) }
+                QuickAction(OcderIcons.Add, "Yeni hedef", Modifier.weight(1f)) { onIntent(QuickIntent.NEW_GOAL) }
+                QuickAction(OcderIcons.Account, "Yeni hesap", Modifier.weight(1f), onClick = onNewAccount)
+                QuickAction(OcderIcons.Repo, "Klasör ekle", Modifier.weight(1f)) { onIntent(QuickIntent.ADD_FOLDER) }
+                QuickAction(OcderIcons.Play, "Otomasyon", Modifier.weight(1f)) { onNavigate(Tab.AUTOMATION) }
             }
         }
 
@@ -160,10 +150,10 @@ fun HomeScreen(
         items(st.approvals, key = { "ap" + it.id }) { a ->
             OcderCard(Modifier.animateItem()) {
                 Text("${st.agents.firstOrNull { it.id == a.agentId }?.name ?: a.agentId} izin istiyor · ${a.kind}", style = MaterialTheme.typography.labelLarge)
-                Text(a.detail, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                Text(a.detail, style = MaterialTheme.typography.bodySmall, fontFamily = OcderMono, maxLines = 4, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); vm.decide(a.id, true) }) { Text("İzin ver") }
-                    OutlinedButton(onClick = { vm.decide(a.id, false) }) { Text("Reddet") }
+                    Button(shape = MaterialTheme.shapes.small, onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); vm.decide(a.id, true) }) { Text("İzin ver") }
+                    OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { vm.decide(a.id, false) }) { Text("Reddet") }
                 }
             }
         }
@@ -191,7 +181,7 @@ fun HomeScreen(
         }
 
         if (st.agents.isEmpty() && !guideOpen) item {
-            EmptyState(Icons.Default.Person, "Henüz hesap yok", "Bir OpenCode, Claude Code ya da API hesabı ekleyerek başla.", "Hesap ekle", onNewAccount)
+            EmptyState(OcderIcons.Account, "Henüz hesap yok", "Bir OpenCode, Claude Code ya da API hesabı ekleyerek başla.", "Hesap ekle", onNewAccount)
         }
         item {
             AnimatedVisibility(st.guideHidden && guide.any { !it.done }, enter = fadeIn(), exit = shrinkVertically() + fadeOut()) {

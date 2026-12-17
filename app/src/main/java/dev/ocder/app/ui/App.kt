@@ -12,12 +12,15 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.foundation.layout.Arrangement
@@ -32,14 +35,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.ButtonDefaults
@@ -52,9 +47,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -85,15 +77,15 @@ import dev.ocder.shared.AgentState
 import dev.ocder.shared.WorkspaceDto
 
 enum class Tab(val label: String, val icon: ImageVector, val inBar: Boolean = true) {
-    HOME("Özet", Icons.Default.Home),
-    BOARD("Pano", Icons.Default.CheckCircle),
-    AGENT("Hesap", Icons.Default.Person),
-    REPOS("Depolar", Icons.AutoMirrored.Filled.List),
-    AUTOMATION("Otomasyon", Icons.Default.DateRange),
+    HOME("Özet", OcderIcons.Summary),
+    BOARD("Pano", OcderIcons.Board),
+    AGENT("Hesap", OcderIcons.Account),
+    REPOS("Depolar", OcderIcons.Repo),
+    AUTOMATION("Otomasyon", OcderIcons.Automation),
     // Alt çubukta değil, üst menüden açılır (alt çubuk 5 sekmeyle sade kalsın).
-    TERMINAL("Terminal", Icons.Default.Build, inBar = false),
-    SETTINGS("Ayarlar", Icons.Default.Settings, inBar = false),
-    HELP("Yardım", Icons.Default.Info, inBar = false),
+    TERMINAL("Terminal", OcderIcons.Terminal, inBar = false),
+    SETTINGS("Ayarlar", OcderIcons.Settings, inBar = false),
+    HELP("Yardım", OcderIcons.Info, inBar = false),
 }
 
 /** Ana sayfadaki hızlı işlemlerin başka sekmede açtırdığı pencere. */
@@ -117,7 +109,7 @@ fun OcderRoot(vm: OcderViewModel) {
         st.conn == Conn.OFFLINE && wasOnline && !forceSetup -> Stage.MAIN
         else -> Stage.SETUP
     }
-    Crossfade(stage, animationSpec = tween(400), label = "stage") { s ->
+    Crossfade(stage, animationSpec = tween(260), label = "stage") { s ->
         when (s) {
             Stage.WELCOME -> WelcomeScreen(onDone = { vm.setOnboarded(true) })
             Stage.SETUP -> SetupStage(vm, st, snack)
@@ -135,7 +127,7 @@ private fun SetupStage(vm: OcderViewModel, st: UiState, snack: SnackbarHostState
         topBar = {
             if (help) TopAppBar(
                 title = { Text("Yardım") },
-                navigationIcon = { IconButton(onClick = { help = false }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Geri") } },
+                navigationIcon = { IconButton(onClick = { help = false }) { Icon(OcderIcons.Back, "Geri") } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
@@ -163,65 +155,42 @@ private fun MainStage(vm: OcderViewModel, st: UiState, snack: SnackbarHostState,
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    if (!tab.inBar) IconButton(onClick = { tab = Tab.HOME }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Geri") }
-                    else BrandMark(Modifier.padding(start = 12.dp, end = 4.dp), size = 30.dp)
+                    if (!tab.inBar) IconButton(onClick = { tab = Tab.HOME }) { Icon(OcderIcons.Back, "Geri") }
+                    else BrandMark(Modifier.padding(start = 16.dp, end = 4.dp), size = 22.dp)
                 },
                 title = {
                     if (tab.inBar) AccountSwitcher(st.agents, st.selectedAgent, onSelect = { vm.select(it); tab = Tab.AGENT }, onNew = ::askNewAccount)
                     else Text(tab.label)
                 },
                 actions = {
-                    IconButton(onClick = { tab = Tab.SETTINGS }) { Icon(Icons.Default.Settings, "Ayarlar") }
+                    IconButton(onClick = { tab = Tab.SETTINGS }) { Icon(OcderIcons.Settings, "Ayarlar") }
                     Box {
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Diğer") }
+                        IconButton(onClick = { menu = true }) { Icon(OcderIcons.More, "Diğer") }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text("Terminal") }, leadingIcon = { Icon(Icons.Default.Build, null) }, onClick = { menu = false; tab = Tab.TERMINAL })
-                            DropdownMenuItem(text = { Text("Yardım ve sistem kontrolü") }, leadingIcon = { Icon(Icons.Default.Info, null) }, onClick = { menu = false; tab = Tab.HELP })
-                            DropdownMenuItem(text = { Text("Yenile") }, leadingIcon = { Icon(Icons.Default.Refresh, null) }, onClick = { menu = false; vm.refresh() })
+                            DropdownMenuItem(text = { Text("Terminal") }, leadingIcon = { Icon(OcderIcons.Terminal, null) }, onClick = { menu = false; tab = Tab.TERMINAL })
+                            DropdownMenuItem(text = { Text("Yardım ve sistem kontrolü") }, leadingIcon = { Icon(OcderIcons.Info, null) }, onClick = { menu = false; tab = Tab.HELP })
+                            DropdownMenuItem(text = { Text("Yenile") }, leadingIcon = { Icon(OcderIcons.Refresh, null) }, onClick = { menu = false; vm.refresh() })
                         }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
-        bottomBar = {
-            Column {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            NavigationBar(containerColor = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {
-                Tab.entries.filter { it.inBar }.forEach { t ->
-                    NavigationBarItem(
-                        selected = tab == t, onClick = { tab = t },
-                        icon = {
-                            if (t == Tab.BOARD && attention > 0) BadgedBox(badge = { Badge { Text("$attention") } }) { Icon(t.icon, null) }
-                            else Icon(t.icon, null)
-                        },
-                        label = { Text(t.label, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                            selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                            indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        ),
-                    )
-                }
-            }
-            }
-        },
+        bottomBar = { LaneBar(tab, attention) { tab = it } },
         snackbarHost = { SnackbarHost(snack) },
         containerColor = MaterialTheme.colorScheme.background,
     ) { p ->
         Column(Modifier.padding(p).fillMaxSize()) {
             AnimatedVisibility(st.daemonOutdated != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                 Row(
-                    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 16.dp, vertical = 6.dp),
+                    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 16.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         "Termux'ta eski daemon (${st.daemonOutdated}) çalışıyor; bu uygulama ${dev.ocder.app.BuildConfig.VERSION_NAME}. Yeniden kurunca güncellenir.",
-                        Modifier.weight(1f), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.labelMedium,
+                        Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelMedium,
                     )
-                    TextButton(enabled = st.busy == null, onClick = { vm.install() }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer)) { Text("Güncelle") }
+                    TextButton(enabled = st.busy == null, onClick = { vm.install() }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary)) { Text("Güncelle") }
                 }
             }
             AnimatedVisibility(st.conn != Conn.ONLINE && st.daemonOutdated == null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
@@ -250,7 +219,7 @@ private fun MainStage(vm: OcderViewModel, st: UiState, snack: SnackbarHostState,
             }
             AnimatedContent(
                 targetState = tab,
-                transitionSpec = { (fadeIn(tween(220)) + slideInVertically(tween(220)) { it / 30 }) togetherWith fadeOut(tween(120)) },
+                transitionSpec = { (fadeIn(tween(180, delayMillis = 60)) + slideInVertically(tween(220)) { it / 40 }) togetherWith fadeOut(tween(90)) },
                 label = "tab",
                 modifier = Modifier.weight(1f),
             ) { t ->
@@ -278,6 +247,41 @@ private fun MainStage(vm: OcderViewModel, st: UiState, snack: SnackbarHostState,
     if (newAccount) NewAccountDialog(st.workspaces, st.keys, onCreate = { a -> vm.createAgent(a); newAccount = false }, onDismiss = { newAccount = false })
 }
 
+/**
+ * Alt gezinme: kutu ya da hap yok. Seçili sekmenin üstünde logodaki şeritlerden biri gibi kısa yeşil bir çizgi
+ * belirir ve simge yeşile döner. Her öğe en az 48dp dokunma alanıdır.
+ */
+@Composable
+private fun LaneBar(current: Tab, attention: Int, onSelect: (Tab) -> Unit) {
+    Column(Modifier.background(MaterialTheme.colorScheme.background).navigationBarsPadding()) {
+        Hairline()
+        Row(Modifier.fillMaxWidth().height(64.dp).selectableGroup()) {
+            Tab.entries.filter { it.inBar }.forEach { t ->
+                val selected = t == current
+                val lane by animateDpAsState(if (selected) 20.dp else 0.dp, tween(200), label = "lane")
+                val tint by animateColorAsState(
+                    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, tween(200), label = "tint",
+                )
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().selectable(selected, role = Role.Tab, onClick = { onSelect(t) }),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(Modifier.height(2.dp).width(lane).background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.extraSmall))
+                    Spacer(Modifier.height(10.dp))
+                    BadgedBox(badge = {
+                        if (t == Tab.BOARD && attention > 0) Badge(containerColor = Tone.WARNING.color(), contentColor = MaterialTheme.colorScheme.background) { Text("$attention") }
+                    }) { Icon(t.icon, null, tint = tint, modifier = Modifier.size(22.dp)) }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        t.label, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                        color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun AccountSwitcher(agents: List<AgentDto>, selected: String?, onSelect: (String) -> Unit, onNew: () -> Unit) {
     var open by remember { mutableStateOf(false) }
@@ -286,7 +290,7 @@ private fun AccountSwitcher(agents: List<AgentDto>, selected: String?, onSelect:
         TextButton(onClick = { open = true }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) {
             cur?.let { PulseDot(agentTone(it.state).color(), pulsing = it.state == AgentState.BUSY, size = 8.dp); Spacer(Modifier.width(8.dp)) }
             Text(cur?.name ?: "Hesap yok", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-            Icon(Icons.Default.ArrowDropDown, null)
+            Icon(OcderIcons.ChevronDown, null)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             agents.forEach { a ->
@@ -296,7 +300,7 @@ private fun AccountSwitcher(agents: List<AgentDto>, selected: String?, onSelect:
                 )
             }
             if (agents.isNotEmpty()) HorizontalDivider()
-            DropdownMenuItem(text = { Text("Yeni hesap") }, leadingIcon = { Icon(Icons.Default.Add, null) }, onClick = { open = false; onNew() })
+            DropdownMenuItem(text = { Text("Yeni hesap") }, leadingIcon = { Icon(OcderIcons.Add, null) }, onClick = { open = false; onNew() })
         }
     }
 }

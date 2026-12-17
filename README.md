@@ -25,9 +25,10 @@ Ayrıntılı plan: [YOL_HARITASI.md](YOL_HARITASI.md) · Tasarım: [docs/superpo
 - **Playbook'lar (Otomasyon sekmesi):** sıralı istemler; cron, belirli saat, "X bitince" tetikleyicileri; koşullar, hata durumunda yeniden dene/atla/dur; `{{tarih}}`, `{{çalışma_alanı}}` gibi değişkenler. Çalıştırma geçmişi ve elle başlat/durdur.
 
 ## Görünüm ve kolaylıklar
-- **Logo ve renkler:** beyaz zemin üzerinde kalın, pürüzsüz siyah bir `O`; ardından yeşil terminal imleci `_` ve sağ üstte kırmızı "canlı" noktası. Uygulama yalnızca siyah, beyaz, yeşil ve kırmızı kullanır;
-  başka renkler küçük durum işaretlerinde kalır. Uyarlanabilir simge (Android 13+ tek renkli tema simgesi dahil), açılış ekranı ve bildirim simgesi aynı çizimden.
-- **AMOLED uyumlu tema:** koyu tema saf siyah (`#000000`) zemin ve çok koyu kartlarla gelir, varsayılan budur. Ayarlar > *Görünüm*'den Sistem / Açık / Koyu seçilir;
+- **Logo ve renkler ("Şerit"):** dört yatay şeride bölünmüş kalın bir `O`; her şerit bir ajan, sağdaki yeşil parça çalışan iş.
+  Saf siyah zemin, kâğıt beyazı yazı, sinyal yeşili vurgu; kırmızı yalnızca hata. Uyarlanabilir simge (Android 13+ tek renkli tema simgesi dahil),
+  açılış ekranı, bildirim simgesi ve uygulama içi logo aynı çizimden. Ölçüler ve kullanım: [docs/marka/serit.md](docs/marka/serit.md).
+- **AMOLED uyumlu tema:** koyu tema saf siyah (`#000000`) zemin ve ince çizgiyle ayrılmış listelerle gelir, varsayılan budur. Ayarlar > *Görünüm*'den Sistem / Açık / Koyu seçilir;
   Android 12+ cihazlarda istersen renkler duvar kâğıdından alınır (zemin yine siyah kalır).
 - **Özet sekmesi:** selamlama, daemon durumu, dört sayaç (çalışan hesap, açık görev, karar bekleyen, etkin otomasyon), kararını bekleyen onay ve görevler,
   hızlı işlemler ve son hareketler. İlk günlerde "Başlarken" rehberi kendiliğinden işaretlenen dört adım gösterir.

@@ -11,10 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -22,7 +18,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -86,7 +81,7 @@ fun BoardScreen(
     ) {
         item {
             ScreenHeader("Pano", "Hedefler, görevler ve onaylar") {
-                Button(enabled = canCreate, onClick = { newGoal = true }) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(4.dp)); Text("Hedef") }
+                Button(shape = MaterialTheme.shapes.small, enabled = canCreate, onClick = { newGoal = true }) { Icon(OcderIcons.Add, null); Spacer(Modifier.width(4.dp)); Text("Hedef") }
             }
         }
         if (!canCreate) item {
@@ -100,14 +95,14 @@ fun BoardScreen(
         items(st.approvals, key = { "a" + it.id }) { a ->
             OcderCard(Modifier.animateItem()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Warning, null, tint = Tone.WARNING.color())
+                    Icon(OcderIcons.Warning, null, tint = Tone.WARNING.color())
                     Spacer(Modifier.width(8.dp))
                     Text("${agentName(st.agents, a.agentId)} · ${a.kind}", style = MaterialTheme.typography.labelLarge)
                 }
-                Text(a.detail, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                Text(a.detail, style = MaterialTheme.typography.bodySmall, fontFamily = OcderMono)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); vm.decide(a.id, true) }) { Text("İzin ver") }
-                    OutlinedButton(onClick = { vm.decide(a.id, false) }) { Text("Reddet") }
+                    Button(shape = MaterialTheme.shapes.small, onClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); vm.decide(a.id, true) }) { Text("İzin ver") }
+                    OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { vm.decide(a.id, false) }) { Text("Reddet") }
                 }
             }
         }
@@ -119,7 +114,7 @@ fun BoardScreen(
         }
         if (st.goals.isEmpty() && canCreate) item {
             EmptyState(
-                Icons.Default.CheckCircle, "Henüz hedef yok",
+                OcderIcons.Done, "Henüz hedef yok",
                 "Ne yapılmasını istediğini yaz. Lider hesap işi görevlere böler, sen planı onaylarsın.",
                 "İlk hedefi ver",
             ) { newGoal = true }
@@ -134,7 +129,7 @@ fun BoardScreen(
 @Composable
 private fun Requirement(text: String, ok: Boolean, action: String, onAction: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(if (ok) Icons.Default.CheckCircle else Icons.Default.Add, null, tint = if (ok) Tone.SUCCESS.color() else MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(if (ok) OcderIcons.Done else OcderIcons.Add, null, tint = if (ok) Tone.SUCCESS.color() else MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.width(8.dp))
         Text(text, Modifier.weight(1f))
         if (!ok) TextButton(onClick = onAction) { Text(action) }
@@ -158,10 +153,10 @@ private fun GoalCard(vm: OcderViewModel, st: UiState, g: GoalDto, tasks: List<Ta
         g.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             when (g.state) {
-                GoalState.AWAITING_APPROVAL -> Button(onClick = { vm.loadDraft(g.id) }) { Text("Planı gör ve onayla") }
-                GoalState.DRAFT, GoalState.FAILED -> OutlinedButton(onClick = { vm.replan(g.id) }) { Text("Yeniden planla") }
-                GoalState.RUNNING -> OutlinedButton(onClick = { vm.stopGoal(g.id) }) { Text("Durdur") }
-                GoalState.STOPPED -> Button(onClick = { vm.resumeGoal(g.id) }) { Text("Devam et") }
+                GoalState.AWAITING_APPROVAL -> Button(shape = MaterialTheme.shapes.small, onClick = { vm.loadDraft(g.id) }) { Text("Planı gör ve onayla") }
+                GoalState.DRAFT, GoalState.FAILED -> OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { vm.replan(g.id) }) { Text("Yeniden planla") }
+                GoalState.RUNNING -> OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { vm.stopGoal(g.id) }) { Text("Durdur") }
+                GoalState.STOPPED -> Button(shape = MaterialTheme.shapes.small, onClick = { vm.resumeGoal(g.id) }) { Text("Devam et") }
                 else -> {}
             }
             Spacer(Modifier.weight(1f))
@@ -272,7 +267,7 @@ private fun PlanEditor(plan: PlanDto, onApprove: (PlanDto) -> Unit, onDismiss: (
                             OutlinedTextField(t.title, { v -> tasks[i] = t.copy(title = v.take(120)) }, label = { Text("${t.id} başlık") })
                             OutlinedTextField(t.body, { v -> tasks[i] = t.copy(body = v.take(8_000)) }, label = { Text("Açıklama") })
                             if (t.deps.isNotEmpty()) Text("Önce: ${t.deps.joinToString()}", style = MaterialTheme.typography.labelSmall)
-                            OutlinedButton(onClick = {
+                            OutlinedButton(shape = MaterialTheme.shapes.small, onClick = {
                                 val removed = tasks.removeAt(i)
                                 for (j in tasks.indices) tasks[j] = tasks[j].copy(deps = tasks[j].deps - removed.id)
                             }) { Text("Görevi çıkar") }

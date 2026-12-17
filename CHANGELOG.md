@@ -3,15 +3,21 @@
 ## Yayınlanmamış
 
 ### Görünüm
-- Yeni sade renk düzeni: AMOLED siyah zemin, beyaz yazı, ana renk yeşil, marka ve hata rengi kırmızı. Mor/mavi geçişler kalktı;
-  sarı, mavi gibi renkler yalnızca küçük durum noktalarında ve çiplerde.
-- Yeni logo: beyaz zemin üzerinde kalın, pürüzsüz siyah bir "O"; ardından yeşil terminal imleci "_" (O yazılmış, imleç bekliyor)
-  ve sağ üstte kırmızı "canlı" noktası (arka planda çalışan daemon). Uyarlanabilir simge, tek renkli tema simgesi, açılış ekranı,
-  bildirim simgesi ve uygulama içi işaret aynı çizimden; uygulama içinde imleç yanıp söner, nokta nabız atar.
+- Görsel kimlik baştan yenilendi ("Şerit"). Yeni logo: dört yatay şeride bölünmüş kalın bir "O"; her şerit tek daemon'da
+  yan yana çalışan bir ajan, sağdaki yeşil parça o an çalışan iş. Uygulama simgesi (siyah zemin), tek renkli tema simgesi,
+  bildirim simgesi (üç şeritli sade sürüm), uygulama içi logo ve "ocder" yazı logosu aynı çizimden.
+- Android 12+ açılış ekranında şeritler yukarıdan aşağı sırayla belirir; açılış zemini telefonun açık/koyu temasına uyar.
+- Yeni palet: saf siyah zemin, kâğıt beyazı yazı (#ECEFEA), sinyal yeşili (#3CCB7F) ana renk; kırmızı yalnızca hata için.
+- Yeni yazı tipleri (uygulamaya gömülü, OFL): arayüz Instrument Sans, büyük başlık ve sayılar onun dar kesimi;
+  terminal, komut ve kayıtlar JetBrains Mono.
+- Kendi simge takımı: alt çubuk, menüler ve düğmelerdeki simgeler tek çizgi kalınlığında yeniden çizildi.
+- Kutulu kartlar kalktı: listeler ince çizgiyle ayrılıyor. Alt çubukta seçili sekmenin üstünde kısa yeşil bir şerit beliriyor.
+- Sohbet sade: senin mesajın sağda dolgulu, hesabın yanıtı kutusuz ve solunda ince şeritle; "yazıyor" göstergesi üç kısa şerit.
+- Ayarlar, kurulum, depolar ve otomasyondaki uzun açıklamalar ekrandan "i" düğmelerine taşındı.
+- Animasyonlar kısaldı (150-260 ms); boş ekranlardaki süzülen simge ve logodaki sürekli yanıp sönme kalktı.
 - Özet ekranı sadeleşti: renkli üst kart yerine düz başlık, sayaçlar yalnızca sayı ve küçük bir nokta. Bağlantı yokken "Daemon çalışıyor" yazmıyor.
 - Hesap ve API anahtarı formları düzenlendi: tüm kutular aynı genişlik ve boyda, seçimler açılır kutu; nasıl/neden açıklamaları ekranda değil, alanların yanındaki "i" düğmelerinde.
 - AMOLED uyumlu koyu tema (saf siyah zemin) varsayılan; Sistem / Açık / Koyu seçimi ve Android 12+ için duvar kâğıdı renkleri.
-- Tüm ekranlar ortak bileşenlerle yenilendi: ince çerçeveli kartlar, durum etiketleri, boş liste ekranları, yumuşak geçişler.
 
 ### Kurulum
 - Bağlantı: kurulumdan sonra daemon her zaman yeniden başlatılıp eşleştirilir (eski sürüm çalışıyorsa yeni JAR açılır).

@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Uygulama simgesi: beyaz zemin, siyah O, yeşil imleç, kırmızı nokta. -->
-    <color name="ic_bg">#FFFFFF</color>
-    <color name="logo_ink">#0A0A0A</color>
-    <!-- Beyaz zeminde okunsun diye simgedeki imleç, uygulama yeşilinin koyu tonu. -->
-    <color name="logo_green">#14B866</color>
-    <color name="brand_red">#FF4D4D</color>
-    <color name="brand_green">#3DE38A</color>
-    <color name="amoled">#000000</color>
+    <!-- Uygulama simgesi (her temada aynı): saf siyah zemin, kâğıt beyazı şeritler, sinyal yeşili parça. -->
+    <color name="ic_bg">#000000</color>
+    <color name="ic_ring">#ECEFEA</color>
+    <color name="ic_lit">#3CCB7F</color>
+    <!-- Açılış ekranı (açık tema); koyu karşılıkları values-night/colors.xml'de. -->
+    <color name="splash_bg">#F6F7F4</color>
+    <color name="splash_ring">#0B0D0C</color>
+    <color name="splash_lit">#178A4E</color>
     <color name="window_bg">#000000</color>
 </resources>

@@ -10,18 +10,13 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -38,11 +33,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material.icons.Icons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -69,7 +61,7 @@ fun AgentScreen(vm: OcderViewModel, st: UiState, onNew: () -> Unit) {
     if (a == null) {
         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.Center) {
             EmptyState(
-                Icons.Default.Person, "Henüz hesap yok",
+                OcderIcons.Account, "Henüz hesap yok",
                 "OpenCode, Claude Code ya da bir API hesabı ekle.",
                 "Hesap ekle", onNew,
             )
@@ -90,27 +82,27 @@ fun AgentScreen(vm: OcderViewModel, st: UiState, onNew: () -> Unit) {
         OcderCard(Modifier.padding(top = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(a.name, style = MaterialTheme.typography.titleLarge)
+                    Text(a.name, style = MaterialTheme.typography.headlineSmall)
                     Text(
                         "${kindLabel(a.kind)} · ${a.model.ifBlank { "varsayılan model" }} · ${st.workspaces.firstOrNull { it.id == a.workspaceId }?.name ?: "çalışma alanı yok"}",
                         style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Hesap işlemleri") }
+                    IconButton(onClick = { menu = true }) { Icon(OcderIcons.More, "Hesap işlemleri") }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         if (a.kind == AgentKind.OPENCODE) DropdownMenuItem(text = { Text("Termux'ta giriş yap") }, onClick = { menu = false; vm.loginInTermux(a.id) })
                         if (a.kind == AgentKind.CLAUDE_CODE) DropdownMenuItem(text = { Text("Termux'ta giriş yap") }, onClick = { menu = false; vm.claudeLoginInTermux(a.id) })
-                        DropdownMenuItem(text = { Text("Düzenle") }, leadingIcon = { Icon(Icons.Default.Edit, null) }, onClick = { menu = false; edit = true })
-                        DropdownMenuItem(text = { Text("Sil") }, leadingIcon = { Icon(Icons.Default.Delete, null) }, onClick = { menu = false; confirmDelete = true })
+                        DropdownMenuItem(text = { Text("Düzenle") }, leadingIcon = { Icon(OcderIcons.Edit, null) }, onClick = { menu = false; edit = true })
+                        DropdownMenuItem(text = { Text("Sil") }, leadingIcon = { Icon(OcderIcons.Delete, null) }, onClick = { menu = false; confirmDelete = true })
                     }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 StateDot(a.state)
                 Spacer(Modifier.weight(1f))
-                if (a.state == AgentState.STOPPED || a.state == AgentState.ERROR) Button(onClick = { vm.startAgent(a.id) }) { Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(4.dp)); Text("Başlat") }
-                else OutlinedButton(onClick = { vm.stopAgent(a.id) }) { Text("Kapat") }
+                if (a.state == AgentState.STOPPED || a.state == AgentState.ERROR) Button(shape = MaterialTheme.shapes.small, onClick = { vm.startAgent(a.id) }) { Icon(OcderIcons.Play, null); Spacer(Modifier.width(4.dp)); Text("Başlat") }
+                else OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { vm.stopAgent(a.id) }) { Text("Kapat") }
             }
             a.lastError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         }
@@ -119,9 +111,9 @@ fun AgentScreen(vm: OcderViewModel, st: UiState, onNew: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 12.dp),
         ) {
             if (lines.isEmpty()) item {
-                Column(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BrandMark(size = 64.dp, animated = busy)
-                    Text("Bu hesaba bir şey sor ya da iş ver", style = MaterialTheme.typography.titleSmall)
+                Column(Modifier.fillMaxWidth().padding(top = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    BrandMark(size = 40.dp)
+                    Text("Bu hesaba bir şey sor ya da iş ver", style = MaterialTheme.typography.titleLarge)
                 }
             }
             items(lines) { l -> Bubble(l) }
@@ -134,11 +126,11 @@ fun AgentScreen(vm: OcderViewModel, st: UiState, onNew: () -> Unit) {
             OutlinedTextField(
                 input, { input = it }, Modifier.weight(1f),
                 placeholder = { Text(if (a.state == AgentState.IDLE) "Bu hesaba yaz…" else "Hesap hazır olunca yazabilirsin") },
-                maxLines = 5, shape = MaterialTheme.shapes.extraLarge,
+                maxLines = 5, shape = MaterialTheme.shapes.medium,
             )
             Spacer(Modifier.width(8.dp))
             FilledIconButton(enabled = canSend, onClick = { vm.chat(a.id, input.trim(), false); input = "" }) {
-                Icon(Icons.AutoMirrored.Filled.Send, "Gönder")
+                Icon(OcderIcons.Send, "Gönder")
             }
         }
         Row {
@@ -174,43 +166,46 @@ fun AgentScreen(vm: OcderViewModel, st: UiState, onNew: () -> Unit) {
     )
 }
 
+/**
+ * Sohbet satırı. Senin mesajın sağda, dolgulu yüzeyde; hesabın yanıtı kutusuz, solunda ince bir şerit.
+ * Hata yanıtı kırmızı şeritle ayrılır.
+ */
 @Composable
 private fun Bubble(l: ChatLine) {
-    val shape = if (l.fromUser) RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp) else RoundedCornerShape(18.dp, 18.dp, 18.dp, 4.dp)
-    val bg = when {
-        l.error -> MaterialTheme.colorScheme.errorContainer
-        l.fromUser -> MaterialTheme.colorScheme.primaryContainer
-        else -> MaterialTheme.colorScheme.surfaceContainerHigh
-    }
-    val fg = when {
-        l.error -> MaterialTheme.colorScheme.onErrorContainer
-        l.fromUser -> MaterialTheme.colorScheme.onPrimaryContainer
-        else -> MaterialTheme.colorScheme.onSurface
-    }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (l.fromUser) Arrangement.End else Arrangement.Start) {
-        Surface(shape = shape, color = bg, modifier = Modifier.fillMaxWidth(0.88f).wrapContentWidth(if (l.fromUser) Alignment.End else Alignment.Start)) {
-            SelectionContainer { Text(l.text, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), color = fg) }
+    if (l.fromUser) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Surface(
+                shape = RoundedCornerShape(14.dp, 14.dp, 4.dp, 14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth(0.85f).wrapContentWidth(Alignment.End),
+            ) { SelectionContainer { Text(l.text, Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) } }
+        }
+    } else {
+        val rule = if (l.error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outlineVariant
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(end = 24.dp)) {
+            Box(Modifier.width(2.dp).fillMaxHeight().background(rule, MaterialTheme.shapes.extraSmall))
+            Spacer(Modifier.width(12.dp))
+            SelectionContainer {
+                Text(l.text, Modifier.padding(vertical = 2.dp), color = if (l.error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+            }
         }
     }
 }
 
-/** Hesap çalışırken üç nokta sırayla parlar; altında ne yaptığı yazar. */
+/** Hesap çalışırken üç kısa şerit sırayla yanar (logodaki gibi); yanında ne yaptığı yazar. */
 @Composable
 private fun TypingIndicator(activity: String?) {
     val t = rememberInfiniteTransition(label = "typing")
     val phase by t.animateFloat(0f, 3f, infiniteRepeatable(tween(1_200, easing = LinearEasing)), label = "typing")
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-            Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                repeat(3) { i ->
-                    val on = phase.toInt() == i
-                    Box(Modifier.size(7.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = if (on) 1f else 0.3f), CircleShape))
-                }
+    Row(Modifier.padding(start = 14.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            repeat(3) { i ->
+                val on = phase.toInt() == i
+                Box(Modifier.width(14.dp).height(3.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = if (on) 1f else 0.25f), MaterialTheme.shapes.extraSmall))
             }
         }
         activity?.let {
-            Spacer(Modifier.width(10.dp))
-            Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+            Spacer(Modifier.width(12.dp))
+            Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
         }
     }
 }
