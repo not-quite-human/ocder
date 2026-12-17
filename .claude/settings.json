@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && echo '== ILERLEME.md (başı) ==' && head -n 30 ILERLEME.md && echo '== Son commit'\\''ler ==' && git log --oneline -5"
+          }
+        ]
+      }
+    ]
+  }
+}

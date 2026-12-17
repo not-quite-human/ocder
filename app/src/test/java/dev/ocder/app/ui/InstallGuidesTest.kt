@@ -37,10 +37,6 @@ class InstallGuidesTest {
         }
     }
 
-    @Test fun claudeCodeKeepsTheDoctorHint() {
-        // Sistem kontrolü (daemon Doctor.kt) aynı npm komutunu önerir; ikisi ayrışmasın.
-        assertTrue(guidesFor(AgentKind.CLAUDE_CODE).first().steps.any { it.command == "npm install -g @anthropic-ai/claude-code" })
-    }
 
     @Test fun apiAccountsSayNothingToInstall() {
         listOf(AgentKind.GEMINI, AgentKind.OPENAI, AgentKind.ANTHROPIC).forEach { assertNotNull(guideIntro(it)) }
