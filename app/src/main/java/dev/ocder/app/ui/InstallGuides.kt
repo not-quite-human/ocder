@@ -40,12 +40,16 @@ data class InstallGuide(
 val installGuides: List<InstallGuide> = listOf(
     InstallGuide(
         id = "opencode", name = "OpenCode", support = GuideSupport.OCDER,
-        summary = "Ocder kurulumu OpenCode 1.19.6'yı indirir, SHA-512 ile doğrular ve Ubuntu'da (proot-distro) çalıştırır. Ek bir şey yapman gerekmez.",
+        summary = "Ocder kurulumu OpenCode 1.19.6'yı indirir, SHA-512 ile doğrular ve Ubuntu'da (proot-distro) çalıştırır. Kurman gerekmez; aşağıdaki adımlarla hesabı bağlayıp projene yönlendirirsin.",
         steps = listOf(
             InstallStep("Çalıştığını Termux'ta denetle:", "~/.ocder/bin/opencode --version"),
-            InstallStep("Hesabı Ocder'da oluştur, sonra hesap ekranında ⋮ > Termux'ta giriş yap'a dokun ve sağlayıcının anahtarını OpenCode'a gir."),
+            InstallStep("Sürüm yazmazsa Yardım > Sistem kontrolü'ne bak. Ocder OpenCode'u yalnızca aarch64 (64 bit ARM) telefonlara kurar."),
+            InstallStep("Üstteki hesap menüsünden Yeni hesap'a dokun ve OpenCode hesabı oluştur."),
+            InstallStep("Hesap ekranında ⋮ > Termux'ta giriş yap'a dokun. Termux'ta açılan OpenCode girişinde sağlayıcını seç ve anahtarını gir."),
+            InstallStep("Projeni Depolar'dan ekle: GitHub deposunda Çalışma alanı yap'a dokun ya da bir klasör seç. Çalışma alanı olmayan hesaplar yeni eklenen projeye bağlanır."),
+            InstallStep("Hesap ekranında ⋮ > Düzenle'de çalışma alanının projen olduğunu denetle. Sohbet o klasörde açılır; çalışma alanı yoksa hesap Termux'un ev klasöründe çalışır."),
         ),
-        note = "Resmî OpenCode ikilisi glibc ister; Termux'ta (bionic) doğrudan çalışmaz. Bu yüzden Ocder onu Ubuntu'da çalıştırır.",
+        note = "Resmî OpenCode ikilisi glibc ister; Termux'ta (bionic) doğrudan çalışmaz. Bu yüzden Ocder onu Ubuntu'da çalıştırır. Her Ocder hesabının girişi ayrı saklanır; girişi Termux'ta elle değil ⋮ > Termux'ta giriş yap ile yap ki doğru hesaba kaydedilsin.",
         source = "https://opencode.ai/docs",
     ),
     InstallGuide(

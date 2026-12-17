@@ -71,6 +71,20 @@ class RoutesTest {
         assertEquals(HttpStatusCode.BadRequest, r.status)
     }
 
+    @Test fun newWorkspaceGoesToAccountsWithoutOne() = testApplication {
+        application { ocderModule(d) }
+        fun io.ktor.client.request.HttpRequestBuilder.json(b: String) { header("Authorization", auth); contentType(ContentType.Application.Json); setBody(b) }
+        assertEquals(HttpStatusCode.Created, client.post("/agents") { json("""{"name":"oc-bos"}""") }.status)
+        val dir1 = tempDir("proje1"); val dir2 = tempDir("proje2")
+        val w1 = client.post("/workspaces") { json("""{"name":"p1","type":"LOCAL","path":"${dir1.path}","initGit":true}""") }
+        assertEquals(HttpStatusCode.Created, w1.status, w1.bodyAsText())
+        val id1 = d.workspaces.list().single().id
+        assertEquals(id1, d.opencode.list().single().workspaceId)
+        // Çalışma alanı seçilmiş hesap sonraki eklemede değişmez.
+        assertEquals(HttpStatusCode.Created, client.post("/workspaces") { json("""{"name":"p2","type":"LOCAL","path":"${dir2.path}","initGit":true}""") }.status)
+        assertEquals(id1, d.opencode.list().single().workspaceId)
+    }
+
     @Test fun apiKeysAreWriteOnlyAndAgentsNeedMatchingKeys() = testApplication {
         application { ocderModule(d) }
         fun io.ktor.client.request.HttpRequestBuilder.json(b: String) { header("Authorization", auth); contentType(ContentType.Application.Json); setBody(b) }

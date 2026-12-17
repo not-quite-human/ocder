@@ -243,7 +243,9 @@ private fun Route.workspaces(d: Daemon) = route("/workspaces") {
     post {
         val req = call.receive<NewWorkspace>()
         if (req.type == WorkspaceType.LOCAL) require(req.path.isNotBlank()) { "klasör yolu gerekli" }
-        call.respond(HttpStatusCode.Created, d.workspaces.create(req))
+        val ws = d.workspaces.create(req)
+        d.opencode.adoptWorkspace(ws.id) { d.workspaces.get(it) != null }
+        call.respond(HttpStatusCode.Created, ws)
     }
     patch("/{id}") { call.respond(d.workspaces.patch(call.id(), call.receive<dev.ocder.shared.WorkspacePatch>())) }
     delete("/{id}") { d.workspaces.delete(call.id()); call.respond(HttpStatusCode.NoContent) }
@@ -258,6 +260,7 @@ private fun Route.github(d: Daemon) = route("/github") {
     post("/repos/clone") {
         val req = call.receive<CloneRequest>()
         val ws = d.workspaces.create(NewWorkspace(name = req.workspaceName ?: req.fullName.substringAfter('/'), type = WorkspaceType.GITHUB, repo = req.fullName, githubAccountId = req.accountId))
+        d.opencode.adoptWorkspace(ws.id) { d.workspaces.get(it) != null }
         call.respond(HttpStatusCode.Created, ws)
     }
     get("/repos/{owner}/{repo}/runs") {

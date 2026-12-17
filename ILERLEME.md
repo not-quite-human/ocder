@@ -22,6 +22,8 @@ Günlükte yalnızca son 10 satır tutulur.
 - Gemini CLI ve Antigravity rehberi Termux'ta kaldı (Gemini CLI saf Node.js, Termux'ta genelde kurulur). Daemon bu araçları çalıştırmıyor.
 
 ## Günlük (en yeni üstte)
+- 2026-12-17: OpenCode klonlanan depoyu görmüyordu: hesapta çalışma alanı yoktu ve sohbet eski klasördeki oturumu sürdürüyordu.
+  Yeni çalışma alanı boştaki hesaplara veriliyor, sohbet oturumu klasöre bağlı (`ChatSession`). OpenCode rehberi genişletildi.
 - 2026-12-17: Yapay zekâ akışları: koordinatör akışı kurar, roller (yönetici, görevli, inceleyici) atar; panelde koordinatör seçimi ve rol görünümü.
 - 2026-12-17: Kullanıcı telefonda Ubuntu kurulumunun çalıştığını doğruladı. Codex de kurulumla Ubuntu'ya kuruluyor (`~/.ocder/bin/codex`).
 - 2026-12-17: OpenCode ve Claude Code Ubuntu'ya (proot-distro) taşındı; glibc-runner kalktı. Termux betik testi başlatıcıları da denetliyor.

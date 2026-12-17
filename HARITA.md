@@ -49,6 +49,7 @@ Kısaltmalar: `app/…` = `app/src/main/java/dev/ocder/app/`, `daemon/…` = `da
 | `daemon/…/api/Routes.kt` | Bütün HTTP uçları ve MCP ucu |
 | `daemon/…/Auth.kt`, `Paths.kt` | Token; `~/.ocder` dizin düzeni ve izinleri |
 | `daemon/…/Db.kt`, `Events.kt`, `Log.kt` | H2 veritabanı, olaylar (SSE), maskeli log |
+| `daemon/…/ChatSession.kt` | Doğrudan sohbet oturumunu açıldığı klasöre bağlar |
 | `daemon/…/Proc.kt` | Süreç çalıştırma (argv) |
 | `daemon/…/Doctor.kt` | Sistem kontrolü (`GET /doctor`, `ocder doctor`) |
 | `daemon/…/opencode/` | OpenCode sunucularını yönetme ve istemcisi |

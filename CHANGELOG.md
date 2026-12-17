@@ -2,6 +2,13 @@
 
 ## Yayınlanmamış
 
+### OpenCode projeni görüyor
+- Depolar'dan bir proje eklediğinde (GitHub deposunu klonlama ya da klasör) çalışma alanı olmayan hesaplar bu projeye bağlanıyor.
+  Önceden hesap çalışma alanı seçilmedikçe Termux'un ev klasöründe çalışıyordu ve klonladığın depoyu görmüyordu.
+- Sohbet oturumu açıldığı klasöre bağlı. Hesabın çalışma alanı değişince sohbet yeni klasörde yeni oturumla başlıyor;
+  eski klasördeki (ör. önceki projendeki) konuşma sürdürülmüyor. OpenCode ve Claude Code için geçerli.
+- Kurulum rehberindeki OpenCode bölümüne hesap açma, giriş ve projeyi çalışma alanı yapma adımları eklendi.
+
 ### Yapay zekâ akışları ve roller
 - Yeni hedefte "Lider hesap" yerine **Koordinatör** seçiliyor. Koordinatör herhangi bir yapay zekâ olabilir (OpenCode, Claude Code,
   Gemini, OpenAI, Anthropic). Akışı uygulama değil koordinatör kurar: hedefi görevlere böler ve işaretlediğin hesaplara rol verir.
