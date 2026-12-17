@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Açılış ekranı saf siyah (AMOLED); logo simgeyle aynı siyah zeminde durur. -->
+    <!-- Açılış ekranı saf siyah (AMOLED); logo, simgedeki gibi beyaz bir daire içinde durur. -->
     <style name="Theme.Ocder" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/window_bg</item>
         <item name="android:statusBarColor">@android:color/transparent</item>

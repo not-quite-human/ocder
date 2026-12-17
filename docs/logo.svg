@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="18 18 72 72">
+  <!-- Ocder logosu: app/src/main/res/drawable/ic_launcher_foreground.xml ile aynı çizim (108'lik tuvalin ortası). -->
+  <title>Ocder</title>
+  <circle cx="54" cy="54" r="36" fill="#FFFFFF"/>
+  <path d="M32,52 a16.5,16.5 0 1,0 33,0 a16.5,16.5 0 1,0 -33,0" fill="none" stroke="#0A0A0A" stroke-width="11"/>
+  <path d="M66.5,74.5 L76.5,74.5" fill="none" stroke="#14B866" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="73" cy="33.5" r="4.5" fill="#FF4D4D"/>
+</svg>

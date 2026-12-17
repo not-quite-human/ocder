@@ -1,18 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ocder logosu: siyah zemin üzerinde beyaz ">", yeşil imleç "_" ve kırmızı nokta. Güvenli alan 66dp çember. -->
+<!--
+  Ocder logosu: beyaz zemin üzerinde kalın, pürüzsüz siyah "O"; hemen ardından yeşil terminal imleci "_"
+  (O yazılmış, imleç bekliyor) ve sağ üstte kırmızı "canlı" noktası (arka planda çalışan daemon).
+  108dp tuval; her şey 66dp'lik güvenli dairenin içinde. Arka plan: @color/ic_bg (beyaz).
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <!-- komut istemi -->
+    <!-- O -->
     <path
-        android:strokeColor="#F7F7F7" android:strokeWidth="6.5" android:strokeLineCap="round"
-        android:strokeLineJoin="round" android:pathData="M38,43.5 L50,55.5 L38,67.5" />
+        android:strokeColor="@color/logo_ink" android:strokeWidth="11"
+        android:pathData="M32,52 a16.5,16.5 0 1,0 33,0 a16.5,16.5 0 1,0 -33,0" />
     <!-- imleç -->
     <path
-        android:strokeColor="#3DE38A" android:strokeWidth="6.5" android:strokeLineCap="round"
-        android:pathData="M56,67.5 L68,67.5" />
-    <!-- kayıt/etkinlik noktası -->
+        android:strokeColor="@color/logo_green" android:strokeWidth="6" android:strokeLineCap="round"
+        android:pathData="M66.5,74.5 L76.5,74.5" />
+    <!-- canlı noktası -->
     <path
-        android:fillColor="#FF4D4D"
-        android:pathData="M62.5,42.5 a5.5,5.5 0 1,0 11,0 a5.5,5.5 0 1,0 -11,0" />
+        android:fillColor="@color/brand_red"
+        android:pathData="M68.5,33.5 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0" />
 </vector>

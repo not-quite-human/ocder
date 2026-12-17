@@ -43,14 +43,18 @@ android {
     }
 
     // İmza anahtarı repoda DEĞİL: CI'da GitHub Secrets'tan açılır. Yoksa standart debug imzası.
-    val ksPath = System.getenv("OCDER_KEYSTORE_PATH")
+    // CI, eksik secret'ları boş metin olarak verir; boş değerler "yok" sayılır.
+    fun env(name: String) = System.getenv(name)?.takeIf { it.isNotBlank() }
+    val ksPath = env("OCDER_KEYSTORE_PATH")
     signingConfigs {
         if (ksPath != null && file(ksPath).exists()) {
+            val storePass = env("OCDER_KEYSTORE_PASSWORD")
+                ?: throw GradleException("OCDER_KEYSTORE_PASSWORD (DEBUG_KEYSTORE_PASSWORD secret'ı) boş: anahtar açılamaz.")
             create("ocder") {
                 storeFile = file(ksPath)
-                storePassword = System.getenv("OCDER_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("OCDER_KEY_ALIAS") ?: "ocder"
-                keyPassword = System.getenv("OCDER_KEY_PASSWORD") ?: System.getenv("OCDER_KEYSTORE_PASSWORD")
+                storePassword = storePass
+                keyAlias = env("OCDER_KEY_ALIAS") ?: "ocder"
+                keyPassword = env("OCDER_KEY_PASSWORD") ?: storePass
             }
         }
     }

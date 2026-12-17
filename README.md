@@ -25,7 +25,7 @@ Ayrıntılı plan: [YOL_HARITASI.md](YOL_HARITASI.md) · Tasarım: [docs/superpo
 - **Playbook'lar (Otomasyon sekmesi):** sıralı istemler; cron, belirli saat, "X bitince" tetikleyicileri; koşullar, hata durumunda yeniden dene/atla/dur; `{{tarih}}`, `{{çalışma_alanı}}` gibi değişkenler. Çalıştırma geçmişi ve elle başlat/durdur.
 
 ## Görünüm ve kolaylıklar
-- **Logo ve renkler:** siyah zemin üzerinde beyaz `>`, yeşil imleç `_` ve kırmızı nokta. Uygulama yalnızca siyah, beyaz, yeşil ve kırmızı kullanır;
+- **Logo ve renkler:** beyaz zemin üzerinde kalın, pürüzsüz siyah bir `O`; ardından yeşil terminal imleci `_` ve sağ üstte kırmızı "canlı" noktası. Uygulama yalnızca siyah, beyaz, yeşil ve kırmızı kullanır;
   başka renkler küçük durum işaretlerinde kalır. Uyarlanabilir simge (Android 13+ tek renkli tema simgesi dahil), açılış ekranı ve bildirim simgesi aynı çizimden.
 - **AMOLED uyumlu tema:** koyu tema saf siyah (`#000000`) zemin ve çok koyu kartlarla gelir, varsayılan budur. Ayarlar > *Görünüm*'den Sistem / Açık / Koyu seçilir;
   Android 12+ cihazlarda istersen renkler duvar kâğıdından alınır (zemin yine siyah kalır).
@@ -65,14 +65,16 @@ Ayrıntılı plan: [YOL_HARITASI.md](YOL_HARITASI.md) · Tasarım: [docs/superpo
 ## Derleme (GitHub Actions)
 `main`'e her push: testler → `ocder-daemon.jar` → daemon JAR'ı gömülü debug APK → `v1.1.<n>` "latest" release (APK, JAR, kaynak ZIP, SHA256SUMS).
 
-Sürümler arası güncelleme için sabit bir debug anahtarı gerekir. Bir kez:
+Yeni APK'nın telefondaki sürümün üzerine kurulabilmesi için her sürüm **aynı** anahtarla imzalanmalı. Secret'lar yoksa
+CI her derlemede rastgele bir debug anahtarı kullanır ve güncelleme "uygulama yüklenmedi" hatasıyla reddedilir. Bir kez,
+Termux'ta (ya da JDK ve `gh` olan herhangi bir makinede, `gh auth login` yapılmışken):
 ```sh
-keytool -genkeypair -v -keystore ocder.keystore -alias ocder -keyalg RSA -keysize 2048 -validity 10000 \
-  -dname "CN=Ocder Debug" -storepass <parola> -keypass <parola>
-base64 -w0 ocder.keystore   # çıktıyı kopyala
+bash scripts/imza-anahtari.sh            # varsayılan repo: not-quite-human/ocder
 ```
-Repo > Settings > Secrets > Actions: `DEBUG_KEYSTORE_B64` (base64 çıktısı), `DEBUG_KEYSTORE_PASSWORD`, `DEBUG_KEY_ALIAS` (`ocder`).
-Anahtar dosyasını repoya ekleme.
+Betik anahtarı `~/.ocder-imza/` içinde üretir (varsa onu kullanır) ve `DEBUG_KEYSTORE_B64`, `DEBUG_KEYSTORE_PASSWORD`,
+`DEBUG_KEY_ALIAS` secret'larını doğrudan GitHub'a yazar; anahtar ekrana yazdırılmaz, repoya girmez. `~/.ocder-imza/`'yı yedekle.
+Repo değişirse aynı anahtarla betiği yeni repo adıyla yeniden çalıştır. Her sürümün Actions özetinde ve `SIGNING-CERT-SHA256.txt`
+dosyasında imza parmak izi görünür; sürümden sürüme aynı kalmalı. Anahtar dosyasını repoya ekleme.
 
 Yerelde: `./gradlew :shared:test :daemon:test :daemon:fatJar :app:testDebugUnitTest :app:assembleDebug` (JDK 21, Android SDK 36).
 Panelin ekran dışı kuralları (`UiLogic.kt`) birim testlidir ve PR denetiminde çalışır.
