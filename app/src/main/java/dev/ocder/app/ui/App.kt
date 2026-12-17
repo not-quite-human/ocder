@@ -75,6 +75,7 @@ import dev.ocder.shared.ApiKeyDto
 import dev.ocder.shared.NewAgent
 import dev.ocder.shared.NewApiKey
 import dev.ocder.shared.AgentState
+import dev.ocder.shared.CLAUDE_CODE_MODELS
 import dev.ocder.shared.WorkspaceDto
 
 enum class Tab(val label: String, val icon: ImageVector, val inBar: Boolean = true) {
@@ -342,6 +343,7 @@ private fun NewAccountDialog(
     onCreate: (NewAgent) -> Unit, onDismiss: () -> Unit,
 ) {
     var addingKey by remember { mutableStateOf(false) }
+    var pickModel by remember { mutableStateOf(false) }
     var kind by remember { mutableStateOf(AgentKind.OPENCODE) }
     var name by remember { mutableStateOf("") }
     var model by remember { mutableStateOf("") }
@@ -362,13 +364,12 @@ private fun NewAccountDialog(
                 KindPicker(kind) { kind = it; picked = emptyList() }
                 FormField(name, { name = it.take(40) }, "Ad", placeholder = "ör. kişisel", infoTitle = "Ad", info = NAME_INFO)
                 FormField(model, { model = it.take(120) }, if (api) "Model" else "Model (isteğe bağlı)", placeholder = modelExample(kind), infoTitle = "Model", info = modelInfo(kind))
-                // Gemini anahtarı seçiliyse (Gemini hesabı ya da OpenCode'a bağlı anahtar) modeller anahtardan getirilir.
-                val modelKey = picked.firstOrNull()?.takeIf { id -> keys.any { it.id == id && it.provider == AgentKind.GEMINI } }
-                if (modelKey != null && (kind == AgentKind.GEMINI || kind == AgentKind.OPENCODE)) {
-                    val prefix = if (kind == AgentKind.OPENCODE) "google/" else ""
-                    TextButton(onClick = { onLoadModels(modelKey) }) { Text(if (keyModels[modelKey] == null) "Modelleri getir" else "Modelleri yenile") }
-                    ModelChips(keyModels[modelKey].orEmpty(), model, prefix) { model = it }
-                }
+                // Model listesi: Claude Code takma adları; API hesabında ve Gemini anahtarı bağlı OpenCode'da anahtarın modelleri.
+                val modelKey = picked.firstOrNull()?.takeIf { id -> keys.any { it.id == id && (it.provider == kind || (kind == AgentKind.OPENCODE && it.provider == AgentKind.GEMINI)) } }
+                if (kind == AgentKind.CLAUDE_CODE || modelKey != null) TextButton(onClick = {
+                    pickModel = true
+                    if (modelKey != null && keyModels[modelKey] == null) onLoadModels(modelKey)
+                }) { Text("Listeden seç") }
                 if (kind == AgentKind.OPENCODE) GeminiKeyPicker(keys, picked.firstOrNull(), onAddKey = { addingKey = true }) { picked = listOfNotNull(it) }
                 WorkspacePicker(workspaces, ws, info = WORKSPACE_INFO) { ws = it }
                 if (api) {
@@ -407,6 +408,19 @@ private fun NewAccountDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } },
     )
+    if (pickModel) {
+        val key = picked.firstOrNull()
+        val list = when {
+            kind == AgentKind.CLAUDE_CODE -> CLAUDE_CODE_MODELS
+            key == null -> null
+            kind == AgentKind.OPENCODE -> keyModels[key]?.map { "google/$it" }
+            else -> keyModels[key]
+        }
+        ModelPickerDialog(
+            kind, model, list, loading = false, onRefresh = key?.let { k -> { onLoadModels(k) } },
+            onPick = { model = it; pickModel = false }, onDismiss = { pickModel = false },
+        )
+    }
     if (addingKey) AddKeyDialog(
         onAdd = { onAddKey(it); addingKey = false }, onDismiss = { addingKey = false },
         initialKind = if (kind == AgentKind.OPENCODE || kind == AgentKind.CLAUDE_CODE) AgentKind.GEMINI else kind,

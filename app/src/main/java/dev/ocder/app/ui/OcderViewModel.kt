@@ -83,6 +83,9 @@ data class UiState(
     val rules: List<RuleDto> = emptyList(),
     /** Anahtar kimliğine göre anahtarın erişebildiği modeller (Gemini / AI Studio: "Dene" ya da "Modelleri getir"). */
     val keyModels: Map<String, List<String>> = emptyMap(),
+    /** Hesap kimliğine göre platformun modelleri (model seçme ekranı) ve yüklenmekte olan hesap. */
+    val agentModels: Map<String, List<String>> = emptyMap(),
+    val modelsLoading: String? = null,
     val rulesMap: RulesMapDto? = null,
     val terminal: Map<String, List<TermLine>> = emptyMap(),
     val activity: Map<String, String> = emptyMap(),
@@ -491,6 +494,7 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
     fun closeDraft() { _state.update { it.copy(draft = null) } }
     fun approve(p: PlanDto) = run("Plan onaylanıyor…") { api.approve(p); _state.update { it.copy(draft = null) }; refreshAll() }
     fun stopGoal(id: String) = run(null) { api.stopGoal(id); refreshAll() }
+    fun cancelGoal(id: String) = run(null) { api.cancelGoal(id); refreshAll(); say("Hedef iptal edildi.") }
     fun resumeGoal(id: String) = run(null) { api.resumeGoal(id); refreshAll() }
     fun answer(taskId: String, text: String) = run(null) { api.patchTask(taskId, TaskPatch(answer = text)); refreshAll() }
     fun retry(taskId: String) = run(null) { api.retryTask(taskId); refreshAll() }
@@ -502,6 +506,15 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
     // --- Faz 2: anahtarlar, yönlendirme, bütçe ---
     fun addKey(k: NewApiKey) = run("Anahtar kaydediliyor…") { api.addKey(k); refreshAll(); say("Anahtar şifreli olarak kaydedildi.") }
     fun deleteKey(id: String) = run(null) { api.deleteKey(id); refreshAll() }
+    /** Hesabın platformuna göre seçilebilecek modeller. */
+    fun loadAgentModels(id: String) = run(null) {
+        _state.update { it.copy(modelsLoading = id) }
+        try {
+            val models = api.agentModels(id)
+            _state.update { it.copy(agentModels = it.agentModels + (id to models)) }
+        } finally { _state.update { it.copy(modelsLoading = null) } }
+    }
+
     /** Anahtarı dener ve erişebildiği modelleri getirir; hata olursa sebebi gösterilir. */
     fun loadKeyModels(id: String) = run("Anahtar deneniyor…") {
         val models = api.keyModels(id)

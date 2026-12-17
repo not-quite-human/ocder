@@ -163,6 +163,7 @@ class DaemonClient(private val token: () -> String?) {
     suspend fun draft(goalId: String) = get("/goals/$goalId/plan", PlanDto.serializer())
     suspend fun approve(p: PlanDto) = post("/goals/${p.goalId}/approve", p, PlanDto.serializer(), GoalDto.serializer())!!
     suspend fun stopGoal(id: String) = postEmpty("/goals/$id/stop")
+    suspend fun cancelGoal(id: String) = post<Unit, GoalDto>("/goals/$id/cancel", null, null, GoalDto.serializer())
     suspend fun resumeGoal(id: String) = post<Unit, GoalDto>("/goals/$id/resume", null, null, GoalDto.serializer())
     suspend fun addTask(goalId: String, d: TaskDraft) = post("/goals/$goalId/tasks", d, TaskDraft.serializer(), TaskDto.serializer())!!
     suspend fun tasks() = get("/tasks", ListSerializer(TaskDto.serializer()))
@@ -187,6 +188,7 @@ class DaemonClient(private val token: () -> String?) {
     suspend fun updateKey(id: String, p: ApiKeyPatch) = patchJson("/keys/$id", p, ApiKeyPatch.serializer(), ApiKeyDto.serializer())
     suspend fun deleteKey(id: String) = delete("/keys/$id")
 
+    suspend fun agentModels(id: String) = get("/agents/$id/models", ListSerializer(String.serializer()))
     suspend fun keyModels(id: String) = get("/keys/$id/models", ListSerializer(String.serializer()))
     suspend fun rules() = get("/rules", ListSerializer(RuleDto.serializer()))
     suspend fun rulesMap() = get("/rules/map", RulesMapDto.serializer())

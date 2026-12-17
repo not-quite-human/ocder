@@ -19,6 +19,9 @@ Günlükte yalnızca son 10 satır tutulur.
 - Gemini (AI Studio): `GET /keys/{id}/models` (`GeminiClient.listModels`) anahtarı dener ve modelleri listeler. OpenCode hesabına
   tek Gemini anahtarı bağlanabilir (`Keys.validate`); `OpenCodeManager.withGeminiKey` onu `provider.google.options.apiKey = {file:…}` yapar.
 
+- İptal: `Board.cancel` (birleşmiş hariç her görev) ve `Board.cancelGoal` (`GoalState.CANCELLED`); iptal edilen görevi `fail`/`retryOrFail` ezmez.
+- Model listesi: `Daemon.agentModels` (`GET /agents/{id}/models`) ve `Daemon.keyModels` (`GET /keys/{id}/models`); `LlmClient.listModels`.
+
 ## Sıradaki adımlar
 - [x] 1. İnceleme ve araştırma (skill'ler, Ubuntu yolu, PR akışı)
 - [x] 2. Temizlik, CLAUDE.md, HARITA.md, ILERLEME.md, skill'ler, oturum başı hook'u
@@ -31,6 +34,7 @@ Günlükte yalnızca son 10 satır tutulur.
 - Gemini CLI ve Antigravity rehberi Termux'ta kaldı (Gemini CLI saf Node.js, Termux'ta genelde kurulur). Daemon bu araçları çalıştırmıyor.
 
 ## Günlük (en yeni üstte)
+- 2026-12-17: Görev ve hedef iptali; platforma özel model seçme ekranı (OpenCode, Claude Code, Gemini, OpenAI, Anthropic).
 - 2026-12-17: Gemini AI Studio anahtarı: hesap açarken ekleme, anahtarı deneme ve modelleri listeleme; OpenCode'a Gemini anahtarı bağlama.
 - 2026-12-17: Ortak kurallar: bütün yapay zekâlara ve projelere, haritalı (her zaman / anahtar kelime / yalnızca harita); Ayarlar'da düzenlenir.
 - 2026-12-17: Sohbet ekranı geliştirildi: kalıcı kayıt, pano işleri ve araç adımları, Markdown, süzgeç, hesaplar arası geçiş.

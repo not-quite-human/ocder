@@ -72,6 +72,32 @@ internal suspend fun postJson(
     return r to (json ?: throw ProviderException(r.status.value, "yanıt JSON değil"))
 }
 
+/** Ortak GET: JSON döner, başarısızlıkta [ProviderException] atar (model listesi için). */
+internal suspend fun getJson(http: HttpClient, url: String, headers: Map<String, String>, params: List<Pair<String, String>> = emptyList()): JsonObject {
+    val r = try {
+        http.get(url) {
+            timeout { requestTimeoutMillis = 30_000 }
+            headers.forEach { (k, v) -> header(k, v) }
+            params.forEach { (k, v) -> parameter(k, v) }
+        }
+    } catch (e: CancellationException) { throw e } catch (e: Exception) {
+        throw ProviderException(0, "bağlantı hatası: ${e.message?.take(200)}")
+    }
+    val text = r.bodyAsText()
+    val json = runCatching { OcderJson.parseToJsonElement(text).jsonObject }.getOrNull()
+    if (!r.status.isSuccess()) {
+        val msg = json?.get("error")?.let { e -> e.obj()?.get("message").str() ?: e.str() } ?: text.take(300)
+        throw ProviderException(r.status.value, "${r.status.value}: ${msg.take(300)}")
+    }
+    return json ?: throw ProviderException(r.status.value, "yanıt JSON değil")
+}
+
+private val OPENAI_CHAT_RX = Regex("^(gpt-|o\\d|chatgpt-)")
+private val OPENAI_SKIP = listOf("audio", "realtime", "transcribe", "tts", "image", "embedding", "search", "moderation")
+
+/** OpenAI ve Anthropic `GET /v1/models` yanıtındaki `data[].id`. */
+private fun modelIds(json: JsonObject): List<String> = json["data"].arr().orEmpty().mapNotNull { it.obj()?.get("id").str() }
+
 private fun HttpResponse.double(name: String): Double? = headers[name]?.trim()?.toDoubleOrNull()
 
 // ============================================================================ Gemini
@@ -82,32 +108,17 @@ class GeminiClient(private val http: HttpClient, private val baseUrl: String = "
      * Anahtarın erişebildiği ve `generateContent` destekleyen modeller (`GET /v1beta/models`), "models/" öneki olmadan.
      * Anahtarı denemek için de kullanılır: geçersiz anahtarda [ProviderException] atar.
      */
-    suspend fun listModels(apiKey: String): List<String> {
+    override suspend fun listModels(apiKey: String): List<String> {
         val out = mutableListOf<String>()
         var page: String? = null
         repeat(10) {
-            val r = try {
-                http.get("$baseUrl/v1beta/models") {
-                    timeout { requestTimeoutMillis = 30_000 }
-                    header("x-goog-api-key", apiKey)
-                    parameter("pageSize", 1000)
-                    page?.let { parameter("pageToken", it) }
-                }
-            } catch (e: CancellationException) { throw e } catch (e: Exception) {
-                throw ProviderException(0, "bağlantı hatası: ${e.message?.take(200)}")
-            }
-            val text = r.bodyAsText()
-            val json = runCatching { OcderJson.parseToJsonElement(text).jsonObject }.getOrNull()
-            if (!r.status.isSuccess()) {
-                val msg = json?.get("error").obj()?.get("message").str() ?: text.take(300)
-                throw ProviderException(r.status.value, "${r.status.value}: ${msg.take(300)}")
-            }
-            json?.get("models").arr().orEmpty().mapNotNull { it.obj() }.forEach { m ->
+            val json = getJson(http, "$baseUrl/v1beta/models", mapOf("x-goog-api-key" to apiKey), listOfNotNull("pageSize" to "1000", page?.let { "pageToken" to it }))
+            json["models"].arr().orEmpty().mapNotNull { it.obj() }.forEach { m ->
                 val methods = m["supportedGenerationMethods"].arr().orEmpty().mapNotNull { it.str() }
                 val name = m["name"].str()?.removePrefix("models/")
                 if (name != null && "generateContent" in methods) out += name
             }
-            page = json?.get("nextPageToken").str()?.takeIf { it.isNotBlank() } ?: return out.distinct().sorted()
+            page = json["nextPageToken"].str()?.takeIf { it.isNotBlank() } ?: return out.distinct().sorted()
         }
         return out.distinct().sorted()
     }
@@ -178,6 +189,11 @@ class GeminiClient(private val http: HttpClient, private val baseUrl: String = "
 
 /** 2.3 OpenAI API (Chat Completions, Bearer). ChatGPT aboneliği API vermez; ayrı faturalanan API anahtarı gerekir. */
 class OpenAiClient(private val http: HttpClient, private val baseUrl: String = "https://api.openai.com", private val timeoutMs: Long = 10 * 60_000L) : LlmClient {
+    /** Sohbete uygun olanlar (gpt-, o-serisi, chatgpt-); gömme, ses ve görüntü modelleri ayıklanır. */
+    override suspend fun listModels(apiKey: String): List<String> =
+        modelIds(getJson(http, "$baseUrl/v1/models", mapOf("Authorization" to "Bearer $apiKey")))
+            .filter { id -> OPENAI_CHAT_RX.containsMatchIn(id) && OPENAI_SKIP.none { id.contains(it) } }.distinct().sorted()
+
     override suspend fun complete(req: LlmRequest, apiKey: String): LlmResponse {
         val body = buildJsonObject {
             put("model", requireModel(req.model))
@@ -232,6 +248,9 @@ class OpenAiClient(private val http: HttpClient, private val baseUrl: String = "
  * araç tanımları + sistem talimatı her turda önbellekten okunur.
  */
 class AnthropicClient(private val http: HttpClient, private val baseUrl: String = "https://api.anthropic.com", private val timeoutMs: Long = 10 * 60_000L) : LlmClient {
+    override suspend fun listModels(apiKey: String): List<String> =
+        modelIds(getJson(http, "$baseUrl/v1/models", mapOf("x-api-key" to apiKey, "anthropic-version" to API_VERSION), listOf("limit" to "1000"))).distinct()
+
     override suspend fun complete(req: LlmRequest, apiKey: String): LlmResponse {
         val body = buildJsonObject {
             put("model", requireModel(req.model))

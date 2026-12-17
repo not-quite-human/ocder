@@ -318,7 +318,7 @@ class Playbooks(
                     }
                 }
                 t.state == TaskState.FAILED || t.state == TaskState.CANCELLED -> return fail(runId, i, t.lastStatus ?: t.state.name, t.result, t.branch)
-                g?.state == GoalState.STOPPED -> return fail(runId, i, "hedef durduruldu")
+                g?.state == GoalState.STOPPED || g?.state == GoalState.CANCELLED -> return fail(runId, i, "hedef durduruldu")
                 t.state == TaskState.QUESTION || t.state == TaskState.BLOCKED -> setStepIfChanged(runId, i, StepRunState.WAITING)
                 else -> setStepIfChanged(runId, i, StepRunState.RUNNING)
             }
@@ -335,7 +335,7 @@ class Playbooks(
                     val text = ts.joinToString("\n") { "- ${it.title}: ${it.result?.lineSequence()?.firstOrNull { l -> l.isNotBlank() } ?: it.state.name}" }
                     return setStep(runId, i) { it.copy(state = StepRunState.DONE, text = text, branch = ts.lastOrNull()?.branch, finishedAt = nowMillis()) }
                 }
-                GoalState.FAILED, GoalState.STOPPED -> return fail(runId, i, g.note ?: "hedef ${g.state.name}")
+                GoalState.FAILED, GoalState.STOPPED, GoalState.CANCELLED -> return fail(runId, i, g.note ?: "hedef ${g.state.name}")
                 GoalState.DRAFT -> if (g.note != null) return fail(runId, i, g.note!!.take(500))
                 GoalState.AWAITING_APPROVAL -> if (autoApprove) {
                     runCatching { board.approve(board.draft(goalId)) }.onFailure { return fail(runId, i, "plan onaylanamadı: ${it.message}") }

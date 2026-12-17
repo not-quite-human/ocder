@@ -143,6 +143,7 @@ class Board(
             val candidates = (listOf(g.leadAgentId) + g.memberIds).toSet()
             val team = runCatching { roster() }.getOrDefault(emptyList()).filter { it.id in candidates }
             val r = runCatching { planner.plan(g.leadAgentId, File(ws.path), g.title, g.text, tree, g.id, team).getOrThrow() }
+            if (goals.get(g.id)?.state == GoalState.CANCELLED) return@launch // planlanırken iptal edildi
             r.onSuccess { p ->
                 drafts[g.id] = p
                 goals.update(g.id) { it.copy(state = GoalState.AWAITING_APPROVAL, note = null) }
@@ -175,6 +176,7 @@ class Board(
     fun approve(plan: PlanDto): GoalDto {
         val g = goals.get(plan.goalId) ?: throw NoSuchElementException("hedef yok")
         require(g.state != GoalState.RUNNING) { "hedef zaten çalışıyor" }
+        require(g.state != GoalState.CANCELLED) { "iptal edilmiş hedef onaylanamaz" }
         planner.validate(plan.tasks)
         val flow = planner.normalizeFlow(plan.flow, g.leadAgentId, agentExists)
         val idMap = plan.tasks.associate { it.id to newId() }
@@ -247,11 +249,39 @@ class Board(
         return t
     }
 
+    /**
+     * Görevi iptal eder: çalışıyorsa ajan durdurulur, kuyruktaysa bir daha alınmaz, bitmiş ama birleşmemişse
+     * birleştirilmez. Birleşmiş görev iptal edilemez. Açık PR'ı varsa PR GitHub'da açık kalır, yalnızca izlenmez.
+     */
     suspend fun cancel(taskId: String): TaskDto = loop.withLock {
         val t = tasks.get(taskId) ?: throw NoSuchElementException("görev yok")
-        runtime.abort(taskId); jobs.remove(taskId)?.cancel(); t.agentId?.let { busyAgents.remove(it) }
-        val n = tasks.put(t.copy(state = TaskState.CANCELLED, updatedAt = now()))
+        check(t.state != TaskState.MERGED) { "birleşmiş görev iptal edilemez" }
+        if (t.state == TaskState.CANCELLED) return@withLock t
+        val n = cancelLocked(t)
+        kick()
+        n
+    }
+
+    private suspend fun cancelLocked(t: TaskDto): TaskDto {
+        runtime.abort(t.id); jobs.remove(t.id)?.cancel(); t.agentId?.let { busyAgents.remove(it) }
+        val n = tasks.put(t.copy(state = TaskState.CANCELLED, lastStatus = "İptal edildi", updatedAt = now()))
         events.emit("task.state", "id" to n.id, "state" to n.state.name)
+        return n
+    }
+
+    /**
+     * Hedefi iptal eder: planlama sürüyorsa durdurulur, birleşmemiş bütün görevleri iptal edilir.
+     * Birleşmiş görevlere dokunulmaz. İptal edilen hedef yeniden çalıştırılmaz.
+     */
+    suspend fun cancelGoal(goalId: String): GoalDto = loop.withLock {
+        val g = goals.get(goalId) ?: throw NoSuchElementException("hedef yok")
+        if (g.state == GoalState.CANCELLED) return@withLock g
+        check(g.state != GoalState.DONE) { "bitmiş hedef iptal edilemez" }
+        runtime.abort("plan-$goalId".take(40))
+        drafts.remove(goalId)
+        tasks.all().filter { it.goalId == goalId && it.state != TaskState.MERGED && it.state != TaskState.CANCELLED }.forEach { cancelLocked(it) }
+        val n = goals.put(g.copy(state = GoalState.CANCELLED, note = null))
+        events.emit("goal.state", "id" to goalId, "state" to "CANCELLED")
         kick()
         n
     }
@@ -299,9 +329,10 @@ class Board(
 
     private suspend fun runTask(t0: TaskDto, ws: dev.ocder.shared.WorkspaceDto) {
         val agent = t0.agentId!!
-        val wt = try { workspaces.worktree(ws, t0.id) } catch (e: Exception) {
+        val wt = try { workspaces.worktree(ws, t0.id) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
             fail(t0, "worktree hazırlanamadı: ${e.message}"); return
         }
+        if (cancelled(t0.id)) return // hazırlanırken iptal edildi
         var t = tasks.put(t0.copy(state = TaskState.RUNNING, branch = workspaces.branchFor(t0.id), updatedAt = now()))
         events.emit("task.state", "id" to t.id, "state" to "RUNNING", "agentId" to agent)
         val ctx = if (needsContext(agent)) runCatching { contextSummary(t, ws, wt) }.getOrNull() else null
@@ -435,6 +466,7 @@ class Board(
 
     /** Görevi nedeniyle aynı ajana geri gönderir; deneme sınırı aşılırsa FAILED. */
     private fun retryOrFail(t: TaskDto, reason: String) {
+        if (cancelled(t.id)) return
         val attempts = t.attempts + 1
         val manager = managerFor(t.goalId)
         // 3.5: tekrarlanan başarısızlık → baş yönetici görevi kendi ajanıyla devralır (bir kez).
@@ -454,7 +486,10 @@ class Board(
         events.emit("task.state", "id" to t.id, "state" to "QUEUED", "text" to reason.take(300))
     }
 
+    private fun cancelled(id: String) = tasks.get(id)?.state == TaskState.CANCELLED
+
     private fun fail(t: TaskDto, reason: String) {
+        if (cancelled(t.id)) return // iptal edilen görev başarısız sayılmaz
         tasks.put(t.copy(state = TaskState.FAILED, lastStatus = reason.take(4000), updatedAt = now()))
         events.emit("task.state", "id" to t.id, "state" to "FAILED", "text" to reason.take(300))
         events.emit("notify", "level" to "error", "taskId" to t.id, "text" to "Görev başarısız: ${t.title}")

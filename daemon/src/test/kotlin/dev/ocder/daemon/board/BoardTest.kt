@@ -175,6 +175,33 @@ class BoardTest {
         assertEquals(TaskState.QUEUED, b.tasks.all().single().state) // durdurulmuş hedefte sonuç yok sayılır
     }
 
+    @Test fun cancelStopsRunningTaskAndKeepsItCancelled() = runBlocking {
+        rt.default = { Thread.sleep(1500); "OCDER-STATUS: DONE" }
+        val b = board(); b.start()
+        setup(b, listOf(TaskDraft("a", "A", ""), TaskDraft("b", "B", "", deps = listOf("a"))), listOf("a1"))
+        waitFor(b, "çalışıyor") { b.tasks.all().any { it.state == TaskState.RUNNING } }
+        val running = b.tasks.all().single { it.state == TaskState.RUNNING }
+        val queued = b.tasks.all().single { it.id != running.id }
+        b.cancel(running.id)
+        assertTrue(running.id in rt.aborted)
+        // Kuyruktaki görev de iptal edilebilir.
+        assertEquals(TaskState.CANCELLED, b.cancel(queued.id).state)
+        delay(2000)
+        assertEquals(TaskState.CANCELLED, b.tasks.get(running.id)!!.state, "ajan bitse de iptal kalır")
+        assertEquals(TaskState.CANCELLED, b.tasks.get(queued.id)!!.state, "iptal edilen görev bir daha alınmaz")
+    }
+
+    @Test fun cancelGoalCancelsEveryUnmergedTask() = runBlocking {
+        rt.default = { Thread.sleep(1500); "OCDER-STATUS: DONE" }
+        val b = board(); b.start()
+        val gid = setup(b, listOf(TaskDraft("a", "A", ""), TaskDraft("b", "B", "")), listOf("a1"))
+        waitFor(b, "çalışıyor") { b.tasks.all().any { it.state == TaskState.RUNNING } }
+        assertEquals(dev.ocder.shared.GoalState.CANCELLED, b.cancelGoal(gid).state)
+        delay(2000)
+        assertTrue(b.tasks.all().all { it.state == TaskState.CANCELLED }, b.tasks.all().map { it.state }.toString())
+        assertTrue(runCatching { b.approve(PlanDto(gid, listOf(TaskDraft("c", "C", "")))) }.isFailure)
+    }
+
     @Test fun recoverRequeuesInterruptedTasks() = runBlocking {
         rt.default = { Thread.sleep(100_000); "" }
         val b = board(); b.start()

@@ -241,15 +241,3 @@ fun GeminiKeyPicker(keys: List<dev.ocder.shared.ApiKeyDto>, selected: String?, o
     }
     TextButton(onClick = onAddKey) { Text(if (gemini.isEmpty()) "AI Studio anahtarı ekle" else "Başka anahtar ekle") }
 }
-
-/** Anahtarın erişebildiği modeller; dokununca model alanına yazılır. */
-@Composable
-fun ModelChips(models: List<String>, selected: String, prefix: String = "", onPick: (String) -> Unit) {
-    if (models.isEmpty()) return
-    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        models.forEach { m ->
-            val v = prefix + m
-            androidx.compose.material3.FilterChip(selected = selected == v, onClick = { onPick(v) }, label = { Text(m, maxLines = 1) })
-        }
-    }
-}
