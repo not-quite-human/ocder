@@ -3,8 +3,8 @@
 ## Önce bunlar (her oturumda, her işte)
 1. **Okuma sırası:** önce `ILERLEME.md` (nerede kaldık), sonra `HARITA.md` (hangi dosya ne iş yapar).
    Yalnızca işin gerektirdiği dosyaları aç; projeyi baştan tarama, geniş arama yapma.
-2. **PR akışı:** her görev için tek dal ve tek PR. CI yeşil olmadan "bitti" deme.
-   PR'ı birleştirme; birleştirmeyi kullanıcı yapar.
+2. **PR akışı (`pr-akisi` skill'i):** her görev için tek dal ve tek PR. PR'ı açınca auto-merge'ü de aç; CI yeşil olunca GitHub birleştirir.
+   PR'ı elle birleştirme. CI kırmızıysa kök nedeni bulup düzelt ve kullanıcıya tek satırla haber ver. CI yeşil olmadan "bitti" deme.
 3. **Soru sorma:** kullanıcıya yalnızca geri alınamayan ya da hedefi değiştiren bir karar için sor. Tek soru sor ve önerini de yaz.
    Geri kalan her şeye kendin karar ver ve ne yaptığını tek cümleyle söyle. Gereksiz soru hem zaman hem token kaybıdır.
 4. **İş bitince:** `ILERLEME.md`'yi aynı PR'da güncelle. Kullanıcıya görünen değişiklikleri `CHANGELOG.md`'de "Yayınlanmamış" başlığının altına yaz.
@@ -50,6 +50,7 @@ Logoya, renge ya da yazı tipine dokunmadan önce `docs/marka/serit.md`'yi oku. 
 Komutları yalnızca üreticinin resmî belgesinden ya da Termux'un paket deposundan al, uydurma. Resmî Android/Termux desteği yoksa rehberde bunu açıkça yaz.
 
 ## Skill'ler (`.claude/skills/`)
+- `pr-akisi`: commit, PR, CI ve birleştirme adımları.
 - `systematic-debugging`: bir hata ya da başarısız test görünce, düzeltme önermeden önce.
 - `verification-before-completion`: "bitti" ya da "düzeldi" demeden önce.
 - `jetpack-compose-performance`: panelde yavaşlık ya da gereksiz recomposition varsa.
