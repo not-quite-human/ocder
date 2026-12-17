@@ -3,6 +3,11 @@
 Her oturumun başında oku. İş bitince aynı PR'da güncelle: "Şu an"ı düzelt, biten adımı işaretle, günlüğün en üstüne bir satır ekle.
 Günlükte yalnızca son 10 satır tutulur.
 
+## Kullanıcının kuralları (her oturumda uy)
+- Kullanıcı sormadan iş başlatma. Bir sonraki adıma geçmeden onay al.
+- Bitmiş bir konuyu yeniden açma.
+- Soruyu yalnızca gerçekten gerektiğinde sor. Tek soru sor ve önerini de yaz.
+
 ## Şu an
 - PR akışı `pr-akisi` skill'inde. CI yeşil olunca GitHub auto-merge birleştirir.
 - OpenCode, Claude Code ve Codex Ubuntu'da (proot-distro) çalışıyor: `install.sh` Ubuntu 24.04'ü kurar, araçlar `~/.ocder/bin/{opencode,claude,codex}`
@@ -32,10 +37,31 @@ Günlükte yalnızca son 10 satır tutulur.
 - [x] 5. Telefonda deneme: kullanıcı kurulumun ve araçların çalıştığını doğruladı (2026-12-17).
 - [ ] 6. Yapay zekâ rolleri ve akış (koordinatör/görevli, akışı kullanıcının seçtiği yapay zekâ kurar): ayrı iş.
 
+## Yapılacaklar: ücretsiz OpenCode modelleriyle koordinasyon (onay bekliyor)
+Araştırma bitti, kod yazılmadı. Plan belgesi: https://claude.ai/artifact/QUr1J63q34aRYj35RihjWb
+Hedef: OpenCode'un ücretsiz modellerinin tamamı güçlüden zayıfa sıralanır. Koordinatör bunları aynı anda görevlendirip çalıştırır, görevler playbook ile de yürütülebilir. Gemini erişimi tamamen kalkar.
+Başlamadan önce kullanıcıdan onay al. Her madde ayrı PR'dır, sıra şöyledir:
+- [ ] PR 1, Gemini'yi kaldır: `AgentKind.GEMINI`, `GeminiClient`, OpenCode'a Gemini anahtarı bağlama (`withGeminiKey`, `gemini.key`), panelde `GeminiKeyPicker` ve Gemini seçenekleri, Gemini CLI ve Antigravity rehberleri, testler ve belgeler.
+  Dikkat: sabit kalkınca veritabanındaki `GEMINI` kayıtları okunamaz. `Db.MIGRATIONS`'a bunları silen bir adım ekle, OpenCode hesaplarının `keyIds`'ini boşalt, artık kalan `gemini.key` dosyalarını ve şifreli anahtarları temizle.
+- [ ] PR 2, model kataloğu ve sıralama: ücretsiz modeller `opencode models` çıktısından, maliyeti 0 olan `opencode/*` modelleri olarak alınır.
+  Sıralama için Ocder'la gelen hazır puan tablosu kullanılır (Artificial Analysis Intelligence Index). Kullanıcı sırayı panelde değiştirebilir. Puanı olmayan modeller sona eklenir.
+- [ ] PR 3, aynı anda çok model: görevli birimi "hesap + model" olur. Tek `opencode serve` farklı modellerle birden çok oturumu aynı anda çalıştırır.
+  `Board.busyAgents` ve `Router` buna göre değişir. Varsayılan eşzamanlılık sınırı 3 olur ve Ayarlar'dan değiştirilebilir. Kota beklemesi (`markLimited`) model düzeyine iner.
+- [ ] PR 4, koordinatör ve playbook: planlayıcıya sıralı model listesi verilir. Playbook adımına "model" ya da "en güçlü boştaki ücretsiz model" hedefi eklenir. MCP araçları da buna göre güncellenir.
+
+Kararlar (kullanıcı onayladı, en basit yol):
+- Tek OpenCode hesabı yeterli. Ücretsiz kota büyük ölçüde IP'ye bağlı, ikinci hesap kotayı artırmaz. Kotayı aşmaya yönelik bir şey yapılmaz.
+- Sıralamada hazır puan tablosu kullanılır, kullanıcı sırayı istediği zaman değiştirebilir.
+- İşe Gemini'nin kaldırılmasıyla başlanır.
+
+Hazır puanlar (17 Aralık 2026): deepseek-v4.1-flash-free 41, muse-ember-1.1-free 41, mimo-v2.6-flash-free 27, hy4-flash-free 24, nemotron-3.5-super-vl-free 14, nemotron-3.5-lightning-free 6.
+Big Pickle, Tidepool, Iceman, Flint, Jev ve SubQ için puan yok. Liste sık değişir, uygulamadan önce https://opencode.ai/docs/zen adresinden doğrula.
+
 ## Açık sorular
 - Gemini CLI ve Antigravity rehberi Termux'ta kaldı (Gemini CLI saf Node.js, Termux'ta genelde kurulur). Daemon bu araçları çalıştırmıyor.
 
 ## Günlük (en yeni üstte)
+- 2026-12-17: Ücretsiz OpenCode modelleriyle koordinasyon araştırıldı; plan "Yapılacaklar" bölümünde, kod yazılmadı.
 - 2026-12-17: Yapay zekâya playbook yazdırma (Otomasyon > Yazdır / Değiştir) ve MCP ile playbook oluşturma/güncelleme.
 - 2026-12-17: Görev ve hedef iptali; platforma özel model seçme ekranı (OpenCode, Claude Code, Gemini, OpenAI, Anthropic).
 - 2026-12-17: Gemini AI Studio anahtarı: hesap açarken ekleme, anahtarı deneme ve modelleri listeleme; OpenCode'a Gemini anahtarı bağlama.
@@ -46,4 +72,3 @@ Günlükte yalnızca son 10 satır tutulur.
 - 2026-12-17: Yapay zekâ akışları: koordinatör akışı kurar, roller (yönetici, görevli, inceleyici) atar; panelde koordinatör seçimi ve rol görünümü.
 - 2026-12-17: Kullanıcı telefonda Ubuntu kurulumunun çalıştığını doğruladı. Codex de kurulumla Ubuntu'ya kuruluyor (`~/.ocder/bin/codex`).
 - 2026-12-17: OpenCode ve Claude Code Ubuntu'ya (proot-distro) taşındı; glibc-runner kalktı. Termux betik testi başlatıcıları da denetliyor.
-- 2026-12-17: `pr-akisi` skill'i eklendi. CLAUDE.md'deki PR kuralı auto-merge'e göre yazıldı.
