@@ -75,9 +75,20 @@ class KeyRing(
         events.emit("key.deleted", "id" to id)
     }
 
-    /** Ajan oluşturma/güncellemede: anahtarlar var mı ve sağlayıcısı uyuyor mu. */
+    /** Anahtarın değeri (yalnızca daemon içinde: sağlayıcıya ya da OpenCode ayarına gider, panele dönmez). */
+    fun value(id: String): String? = secrets.get(secretName(id))
+
+    /**
+     * Ajan oluşturma/güncellemede: anahtarlar var mı ve sağlayıcısı uyuyor mu. OpenCode hesabına isteğe bağlı
+     * tek bir Gemini (Google AI Studio) anahtarı bağlanabilir; OpenCode `google/…` modellerini onunla kullanır.
+     */
     fun validate(kind: AgentKind, ids: List<String>) {
-        if (kind !in API_KINDS) { require(ids.isEmpty()) { "OpenCode hesapları anahtarlarını kendi girişlerinde tutar" }; return }
+        if (kind == AgentKind.OPENCODE) {
+            require(ids.size <= 1) { "OpenCode hesabına en çok bir Gemini anahtarı bağlanabilir" }
+            ids.forEach { id -> require(keys.get(id)?.provider == AgentKind.GEMINI) { "OpenCode hesabına yalnızca Gemini anahtarı bağlanabilir" } }
+            return
+        }
+        if (kind !in API_KINDS) { require(ids.isEmpty()) { "Claude Code hesapları girişlerini kendileri tutar" }; return }
         require(ids.isNotEmpty()) { "en az bir API anahtarı bağlanmalı" }
         require(ids.distinct().size == ids.size) { "aynı anahtar iki kez bağlanamaz" }
         ids.forEach { id ->

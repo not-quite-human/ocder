@@ -247,6 +247,16 @@ private fun Route.keys(d: Daemon) = route("/keys") {
     get { call.respond(d.keys.list()) }
     post { call.respond(HttpStatusCode.Created, d.keys.add(call.receive<NewApiKey>())) }
     patch("/{id}") { call.respond(d.keys.update(call.id(), call.receive<ApiKeyPatch>())) }
+    // Anahtarı dener ve erişebildiği modelleri döner (şimdilik Gemini / Google AI Studio).
+    get("/{id}/models") {
+        val k = d.keys.get(call.id()) ?: throw NoSuchElementException("anahtar yok")
+        require(k.provider == AgentKind.GEMINI) { "model listesi yalnızca Gemini anahtarları için" }
+        val value = d.keys.value(k.id) ?: throw NoSuchElementException("anahtar yok")
+        val models = try { d.gemini.listModels(value) } catch (e: dev.ocder.daemon.provider.ProviderException) {
+            throw IllegalStateException("anahtar denenemedi: ${e.message}")
+        }
+        call.respond(models)
+    }
     delete("/{id}") {
         val id = call.id()
         val users = d.opencode.list().filter { id in it.keyIds }

@@ -200,6 +200,8 @@ fun AgentScreen(vm: OcderViewModel, st: UiState, onNew: () -> Unit) {
         var name by remember { mutableStateOf(a.name) }
         var model by remember { mutableStateOf(a.model) }
         var ws by remember { mutableStateOf(a.workspaceId) }
+        var gemKey by remember { mutableStateOf(a.keyIds.firstOrNull()) }
+        var addingKey by remember { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { edit = false },
             title = { TitleWithInfo("Hesabı düzenle", "Değişiklikler ne zaman geçerli olur?", "Değişiklikler sonraki mesajda geçerli olur. Çalışma alanı değişince sohbet o klasörde yeni bir oturumla başlar; eski klasördeki sohbet sürdürülmez.") },
@@ -208,11 +210,19 @@ fun AgentScreen(vm: OcderViewModel, st: UiState, onNew: () -> Unit) {
                     FormField(name, { name = it.take(40) }, "Ad")
                     FormField(model, { model = it.take(120) }, "Model")
                     WorkspacePicker(st.workspaces, ws) { ws = it }
+                    if (a.kind == AgentKind.OPENCODE) {
+                        gemKey?.let { k ->
+                            TextButton(onClick = { vm.loadKeyModels(k) }) { Text(if (st.keyModels[k] == null) "Gemini modellerini getir" else "Modelleri yenile") }
+                            ModelChips(st.keyModels[k].orEmpty(), model, "google/") { model = it }
+                        }
+                        GeminiKeyPicker(st.keys, gemKey, onAddKey = { addingKey = true }) { gemKey = it }
+                    }
                 }
             },
-            confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { vm.updateAgent(a.id, AgentPatch(name.trim(), model.trim(), ws)); edit = false }) { Text("Kaydet") } },
+            confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { vm.updateAgent(a.id, AgentPatch(name.trim(), model.trim(), ws, keyIds = if (a.kind == AgentKind.OPENCODE) listOfNotNull(gemKey) else null)); edit = false }) { Text("Kaydet") } },
             dismissButton = { TextButton(onClick = { edit = false }) { Text("Vazgeç") } },
         )
+        if (addingKey) AddKeyDialog(onAdd = { vm.addKey(it); addingKey = false }, onDismiss = { addingKey = false })
     }
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },

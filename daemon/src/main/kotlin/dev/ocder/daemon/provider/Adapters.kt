@@ -3,7 +3,9 @@ package dev.ocder.daemon.provider
 import dev.ocder.shared.OcderJson
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
+import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
@@ -76,6 +78,40 @@ private fun HttpResponse.double(name: String): Double? = headers[name]?.trim()?.
 
 /** 2.2 Gemini API (`generateContent`, `x-goog-api-key`). */
 class GeminiClient(private val http: HttpClient, private val baseUrl: String = "https://generativelanguage.googleapis.com", private val timeoutMs: Long = 10 * 60_000L) : LlmClient {
+    /**
+     * Anahtarın erişebildiği ve `generateContent` destekleyen modeller (`GET /v1beta/models`), "models/" öneki olmadan.
+     * Anahtarı denemek için de kullanılır: geçersiz anahtarda [ProviderException] atar.
+     */
+    suspend fun listModels(apiKey: String): List<String> {
+        val out = mutableListOf<String>()
+        var page: String? = null
+        repeat(10) {
+            val r = try {
+                http.get("$baseUrl/v1beta/models") {
+                    timeout { requestTimeoutMillis = 30_000 }
+                    header("x-goog-api-key", apiKey)
+                    parameter("pageSize", 1000)
+                    page?.let { parameter("pageToken", it) }
+                }
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                throw ProviderException(0, "bağlantı hatası: ${e.message?.take(200)}")
+            }
+            val text = r.bodyAsText()
+            val json = runCatching { OcderJson.parseToJsonElement(text).jsonObject }.getOrNull()
+            if (!r.status.isSuccess()) {
+                val msg = json?.get("error").obj()?.get("message").str() ?: text.take(300)
+                throw ProviderException(r.status.value, "${r.status.value}: ${msg.take(300)}")
+            }
+            json?.get("models").arr().orEmpty().mapNotNull { it.obj() }.forEach { m ->
+                val methods = m["supportedGenerationMethods"].arr().orEmpty().mapNotNull { it.str() }
+                val name = m["name"].str()?.removePrefix("models/")
+                if (name != null && "generateContent" in methods) out += name
+            }
+            page = json?.get("nextPageToken").str()?.takeIf { it.isNotBlank() } ?: return out.distinct().sorted()
+        }
+        return out.distinct().sorted()
+    }
+
     override suspend fun complete(req: LlmRequest, apiKey: String): LlmResponse {
         val body = buildJsonObject {
             if (req.system.isNotBlank()) putJsonObject("systemInstruction") { putJsonArray("parts") { addJsonObject { put("text", req.system) } } }

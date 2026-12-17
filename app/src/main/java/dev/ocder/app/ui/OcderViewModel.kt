@@ -81,6 +81,8 @@ data class UiState(
     val chatHasMore: Map<String, Boolean> = emptyMap(),
     /** Ortak kurallar ve yapay zekâya giden haritanın önizlemesi. */
     val rules: List<RuleDto> = emptyList(),
+    /** Anahtar kimliğine göre anahtarın erişebildiği modeller (Gemini / AI Studio: "Dene" ya da "Modelleri getir"). */
+    val keyModels: Map<String, List<String>> = emptyMap(),
     val rulesMap: RulesMapDto? = null,
     val terminal: Map<String, List<TermLine>> = emptyMap(),
     val activity: Map<String, String> = emptyMap(),
@@ -500,6 +502,12 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
     // --- Faz 2: anahtarlar, yönlendirme, bütçe ---
     fun addKey(k: NewApiKey) = run("Anahtar kaydediliyor…") { api.addKey(k); refreshAll(); say("Anahtar şifreli olarak kaydedildi.") }
     fun deleteKey(id: String) = run(null) { api.deleteKey(id); refreshAll() }
+    /** Anahtarı dener ve erişebildiği modelleri getirir; hata olursa sebebi gösterilir. */
+    fun loadKeyModels(id: String) = run("Anahtar deneniyor…") {
+        val models = api.keyModels(id)
+        _state.update { it.copy(keyModels = it.keyModels + (id to models)) }
+        say(if (models.isEmpty()) "Anahtar çalışıyor ama kullanılabilir model yok." else "Anahtar çalışıyor: ${models.size} model.")
+    }
     fun setRoleAgents(id: String, agents: List<String>) = run(null) { api.updateRole(id, RolePatch(agentIds = agents)); refreshAll() }
     // --- Ortak kurallar ---
     fun loadRulesMap() = run(null) { val m = api.rulesMap(); _state.update { it.copy(rulesMap = m) } }

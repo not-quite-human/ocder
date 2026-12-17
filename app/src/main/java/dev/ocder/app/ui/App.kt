@@ -73,6 +73,7 @@ import dev.ocder.shared.AgentDto
 import dev.ocder.shared.AgentKind
 import dev.ocder.shared.ApiKeyDto
 import dev.ocder.shared.NewAgent
+import dev.ocder.shared.NewApiKey
 import dev.ocder.shared.AgentState
 import dev.ocder.shared.WorkspaceDto
 
@@ -244,7 +245,10 @@ private fun MainStage(vm: OcderViewModel, st: UiState, snack: SnackbarHostState,
         onContinue = { dontShow -> if (dontShow) vm.hideMultiWarning(); warn = false; newAccount = true },
         onCancel = { warn = false },
     )
-    if (newAccount) NewAccountDialog(st.workspaces, st.keys, onCreate = { a -> vm.createAgent(a); newAccount = false }, onDismiss = { newAccount = false })
+    if (newAccount) NewAccountDialog(
+        st.workspaces, st.keys, st.keyModels, onLoadModels = { vm.loadKeyModels(it) }, onAddKey = { vm.addKey(it) },
+        onCreate = { a -> vm.createAgent(a); newAccount = false }, onDismiss = { newAccount = false },
+    )
 }
 
 /**
@@ -332,7 +336,12 @@ private fun SecondAccountWarning(onContinue: (Boolean) -> Unit, onCancel: () -> 
 }
 
 @Composable
-private fun NewAccountDialog(workspaces: List<WorkspaceDto>, keys: List<ApiKeyDto>, onCreate: (NewAgent) -> Unit, onDismiss: () -> Unit) {
+private fun NewAccountDialog(
+    workspaces: List<WorkspaceDto>, keys: List<ApiKeyDto>, keyModels: Map<String, List<String>>,
+    onLoadModels: (String) -> Unit, onAddKey: (NewApiKey) -> Unit,
+    onCreate: (NewAgent) -> Unit, onDismiss: () -> Unit,
+) {
+    var addingKey by remember { mutableStateOf(false) }
     var kind by remember { mutableStateOf(AgentKind.OPENCODE) }
     var name by remember { mutableStateOf("") }
     var model by remember { mutableStateOf("") }
@@ -353,10 +362,19 @@ private fun NewAccountDialog(workspaces: List<WorkspaceDto>, keys: List<ApiKeyDt
                 KindPicker(kind) { kind = it; picked = emptyList() }
                 FormField(name, { name = it.take(40) }, "Ad", placeholder = "ör. kişisel", infoTitle = "Ad", info = NAME_INFO)
                 FormField(model, { model = it.take(120) }, if (api) "Model" else "Model (isteğe bağlı)", placeholder = modelExample(kind), infoTitle = "Model", info = modelInfo(kind))
+                // Gemini anahtarı seçiliyse (Gemini hesabı ya da OpenCode'a bağlı anahtar) modeller anahtardan getirilir.
+                val modelKey = picked.firstOrNull()?.takeIf { id -> keys.any { it.id == id && it.provider == AgentKind.GEMINI } }
+                if (modelKey != null && (kind == AgentKind.GEMINI || kind == AgentKind.OPENCODE)) {
+                    val prefix = if (kind == AgentKind.OPENCODE) "google/" else ""
+                    TextButton(onClick = { onLoadModels(modelKey) }) { Text(if (keyModels[modelKey] == null) "Modelleri getir" else "Modelleri yenile") }
+                    ModelChips(keyModels[modelKey].orEmpty(), model, prefix) { model = it }
+                }
+                if (kind == AgentKind.OPENCODE) GeminiKeyPicker(keys, picked.firstOrNull(), onAddKey = { addingKey = true }) { picked = listOfNotNull(it) }
                 WorkspacePicker(workspaces, ws, info = WORKSPACE_INFO) { ws = it }
                 if (api) {
                     GroupHeader("Anahtarlar", "Anahtarlar", KEYS_INFO)
                     if (kindKeys.isEmpty()) Text("Bu sağlayıcı için anahtar yok.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { addingKey = true }) { Text(if (kind == AgentKind.GEMINI) "AI Studio anahtarı ekle" else "Anahtar ekle") }
                     kindKeys.forEach { k ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = k.id in picked, onCheckedChange = { on -> picked = if (on) picked + k.id else picked - k.id })
@@ -388,6 +406,10 @@ private fun NewAccountDialog(workspaces: List<WorkspaceDto>, keys: List<ApiKeyDt
             }) { Text("Oluştur") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } },
+    )
+    if (addingKey) AddKeyDialog(
+        onAdd = { onAddKey(it); addingKey = false }, onDismiss = { addingKey = false },
+        initialKind = if (kind == AgentKind.OPENCODE || kind == AgentKind.CLAUDE_CODE) AgentKind.GEMINI else kind,
     )
 }
 
@@ -449,12 +471,19 @@ private fun accountInfo(k: AgentKind) = when (k) {
             "1. Adı ve istersen modeli yazıp Oluştur'a dokun.\n" +
             "2. Hesap ekranında ⋮ > Termux'ta giriş yap'a dokun.\n" +
             "3. Açılan OpenCode'da sağlayıcının API anahtarını gir.\n\n" +
-            "Anahtar Ocder'a yazılmaz; doğrudan OpenCode'da saklanır."
+            "Anahtar Ocder'a yazılmaz; doğrudan OpenCode'da saklanır.\n\n" +
+            "Gemini için kısa yol: aşağıda bir Google AI Studio anahtarı bağlarsan OpenCode google/… modellerini onunla kullanır, giriş gerekmez."
     AgentKind.CLAUDE_CODE ->
         "Her Claude Code hesabı kendi girişini Termux'ta tutar.\n\n" +
             "1. Adı yazıp Oluştur'a dokun (model boşsa Claude Code'un varsayılanı kullanılır).\n" +
             "2. Hesap ekranında ⋮ > Termux'ta giriş yap'a dokun.\n" +
             "3. Açılan Claude Code'da /login yazıp giriş yap."
+    AgentKind.GEMINI ->
+        "Gemini hesabı Google AI Studio API anahtarıyla doğrudan Gemini API'ye bağlanır.\n\n" +
+            "1. aistudio.google.com/apikey adresinden bir API anahtarı oluştur.\n" +
+            "2. Burada \"AI Studio anahtarı ekle\"ye dokunup anahtarı yapıştır.\n" +
+            "3. Anahtarı işaretle, \"Modelleri getir\"e dokun ve listeden modeli seç.\n\n" +
+            "Anahtar daemon'da şifreli durur; panel yalnızca son 4 haneyi görür."
     else ->
         "API hesabı, Ocder'a eklediğin anahtarlarla sağlayıcıya doğrudan bağlanır.\n\n" +
             "1. Önce Ayarlar > API anahtarları'ndan bu sağlayıcı için anahtar ekle.\n" +

@@ -116,4 +116,24 @@ class AdaptersTest {
         assertFailsWith<IllegalArgumentException> { g.complete(LlmRequest("../x?y", "", listOf(Msg.User("x"))), "k") }
         assertTrue(seen.isEmpty())
     }
+
+    @Test fun geminiListsOnlyGenerateContentModelsAcrossPages() = runTest {
+        var n = 0
+        val c = GeminiClient(http {
+            n++
+            if (n == 1) """{"models":[{"name":"models/gemini-x-pro","supportedGenerationMethods":["generateContent","countTokens"]},
+                {"name":"models/text-embedding-9","supportedGenerationMethods":["embedContent"]}],"nextPageToken":"p2"}"""
+            else """{"models":[{"name":"models/gemini-x-flash","supportedGenerationMethods":["generateContent"]}]}"""
+        })
+        assertEquals(listOf("gemini-x-flash", "gemini-x-pro"), c.listModels("anahtar"))
+        assertEquals("anahtar", seen[0].headers["x-goog-api-key"])
+        assertEquals("p2", seen[1].url.parameters["pageToken"])
+        assertTrue(seen[0].url.encodedPath.endsWith("/v1beta/models"))
+    }
+
+    @Test fun geminiListModelsReportsBadKey() = runTest {
+        val c = GeminiClient(http(HttpStatusCode.BadRequest) { """{"error":{"code":400,"message":"API key not valid","status":"INVALID_ARGUMENT"}}""" })
+        val e = assertFailsWith<ProviderException> { c.listModels("yanlış") }
+        assertTrue(e.message!!.contains("API key not valid"))
+    }
 }
