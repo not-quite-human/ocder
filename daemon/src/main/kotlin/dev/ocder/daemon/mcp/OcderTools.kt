@@ -153,6 +153,16 @@ object OcderTools {
             "Yeniden kuyrukta: ${t.id}"
         },
 
+        McpTool("list_rules", "Kullanıcının bütün yapay zekâlara geçerli ortak kurallarının haritası: başlık, ne zaman okunur, anahtar kelimeler.", schema()) { _, _ ->
+            d.rules.mapText()
+        },
+
+        McpTool("read_rule", "Ortak kurallardan birinin tam metni. Kimliği haritada parantez içinde yazar.",
+            schema("ruleId" to str("Kural kimliği"), required = listOf("ruleId"))) { a, _ ->
+            val r = d.rules.get(a.need("ruleId")) ?: throw NoSuchElementException("kural yok")
+            "# ${r.title}\n${r.whenToUse.takeIf { it.isNotBlank() }?.let { "Ne zaman: $it\n" } ?: ""}\n${r.body}"
+        },
+
         McpTool("list_playbooks", "Playbook'lar.", schema()) { _, _ ->
             d.playbooks.list().joinToString("\n") { "${it.id} · ${it.name}${if (!it.enabled) " (kapalı)" else ""} · ${it.steps.size} adım" }.ifEmpty { "playbook yok" }
         },

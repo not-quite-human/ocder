@@ -346,6 +346,35 @@ data class ApprovalDecision(val allow: Boolean)
 @Serializable
 data class ChatRequest(val text: String, val newSession: Boolean = false)
 
+/**
+ * Kullanıcının bütün yapay zekâlara ve projelere geçerli ortak kuralı. Her yapay zekâ hepsini okumasın diye kurallar
+ * haritalanır: `always` olanlar her işe eklenir, diğerleri işin metninde `keywords`'ten biri geçerse eklenir; geri
+ * kalanlar yalnızca haritada bir satır olarak (başlık ve `whenToUse`) görünür.
+ */
+@Serializable
+data class RuleDto(
+    val id: String,
+    val title: String,
+    val body: String,
+    val whenToUse: String = "",
+    val keywords: List<String> = emptyList(),
+    val always: Boolean = false,
+    val updatedAt: Long = 0,
+)
+
+@Serializable
+data class RuleInput(
+    val title: String,
+    val body: String,
+    val whenToUse: String = "",
+    val keywords: List<String> = emptyList(),
+    val always: Boolean = false,
+)
+
+/** Yapay zekâya giden kural metninin önizlemesi ve kural dosyalarının klasörü. */
+@Serializable
+data class RulesMapDto(val map: String, val dir: String)
+
 /** Sohbet kaydındaki satırın türü: senin mesajın, hesabın yanıtı, araç adımı, ona verilen iş (pano, plan, yönetici) ya da durum notu. */
 @Serializable enum class ChatKind { USER, AGENT, TOOL, TASK, SYSTEM }
 

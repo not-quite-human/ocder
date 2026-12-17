@@ -284,3 +284,16 @@ fun inlineSpans(text: String): List<Span> {
 
 /** Uzun yanıtlar ilk açılışta kısaltılır; "Devamını göster" tamamını açar. */
 fun isLongReply(text: String): Boolean = text.length > 1_500 || text.count { it == '\n' } > 30
+
+// --- Ortak kurallar ---
+
+/** "git, Commit ,  pr" → ["git", "commit", "pr"]; virgül ya da satır sonuyla ayrılır, tekrar edenler bir kez. */
+fun parseKeywords(s: String): List<String> =
+    s.split(',', '\n').map { it.trim().lowercase(java.util.Locale.forLanguageTag("tr")) }.filter { it.isNotEmpty() }.distinct()
+
+/** Kuralın ne zaman eklendiğini anlatan kısa etiket. */
+fun ruleScope(always: Boolean, keywords: List<String>): String = when {
+    always -> "Her işe eklenir"
+    keywords.isNotEmpty() -> "Şu kelimeler geçince: " + keywords.joinToString(", ")
+    else -> "Yalnızca haritada"
+}

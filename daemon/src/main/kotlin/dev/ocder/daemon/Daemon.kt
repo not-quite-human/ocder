@@ -41,6 +41,8 @@ class Daemon(val paths: OcderPaths, val version: String) : Closeable {
     val events = EventBus(db)
     /** Her hesabın sohbet kaydı; araç adımlarını olaylardan kendisi toplar. */
     val transcript = dev.ocder.daemon.chat.Transcript(db, events).also { t -> events.listen(t::onEvent) }
+    /** Kullanıcının bütün yapay zekâlara geçerli ortak kuralları (haritalı). */
+    val rules = dev.ocder.daemon.rules.Rules(db, events, paths.rules)
     val http = HttpClient(CIO) {
         install(HttpTimeout) { requestTimeoutMillis = 60_000; connectTimeoutMillis = 10_000 }
         expectSuccess = false
@@ -88,6 +90,7 @@ class Daemon(val paths: OcderPaths, val version: String) : Closeable {
         { opencode.agents.get(it) }, opencode, api, cache, claude = claude,
         recordOpenCode = { id, r -> budget.record(id, null, r.inputTokens, r.outputTokens, r.cost) },
         transcript = transcript,
+        rules = rules,
     )
     val router = Router(db, events, agentExists = { opencode.agents.get(it) != null }, available = { apiAgentReady(it) && budget.agentOk(it) }, manager = { managerAgentId() })
     /** 3.2/3.5 Baş yönetici kuralları (özet tembel: pano oluştuktan sonra). */
@@ -158,13 +161,17 @@ class AgentRuntimes(
     private val headOf: suspend (java.io.File) -> String = { dir -> Proc.run(listOf("git", "rev-parse", "HEAD"), cwd = dir).stdout.trim() },
     /** Panonun, planlayıcının ve yöneticinin verdiği işler hesabın sohbet kaydına da yazılır. */
     private val transcript: dev.ocder.daemon.chat.Transcript? = null,
+    /** Ortak kurallar her işin başına (haritalı) eklenir. */
+    private val rules: dev.ocder.daemon.rules.Rules? = null,
 ) : AgentRuntime {
     override suspend fun run(agentId: String, root: java.io.File, title: String, prompt: String, taskId: String?, timeoutMs: Long, readOnly: Boolean): PromptResult {
         val a = agentOf(agentId)
         val isOpenCode = (a?.kind ?: AgentKind.OPENCODE) == AgentKind.OPENCODE
         // 2.11: yalnızca salt okunur işler (planlama, özet) önbelleğe girer; anahtar depo durumunu (HEAD) da içerir.
-        val key = if (readOnly && cache != null && a != null) ResponseCache.key(a.kind.name, a.model, agentId, root.path, headOf(root), prompt) else null
         transcript?.add(agentId, ChatKind.TASK, prompt, title = title, taskId = taskId)
+        // Ortak kurallar işin başına eklenir; önbellek anahtarı da kurallı metinden (kurallar değişince önbellek geçersiz).
+        val full = rules?.apply(prompt, title) ?: prompt
+        val key = if (readOnly && cache != null && a != null) ResponseCache.key(a.kind.name, a.model, agentId, root.path, headOf(root), full) else null
         key?.let { k ->
             cache!!.get(k)?.let {
                 transcript?.add(agentId, ChatKind.AGENT, it, title = "$title (önbellekten)", taskId = taskId)
@@ -176,7 +183,7 @@ class AgentRuntimes(
             a?.kind == AgentKind.CLAUDE_CODE && claude != null -> claude
             else -> api
         }
-        val r = rt.run(agentId, root, title, prompt, taskId, timeoutMs, readOnly)
+        val r = rt.run(agentId, root, title, full, taskId, timeoutMs, readOnly)
         if (isOpenCode) recordOpenCode(agentId, r)
         transcript?.add(agentId, ChatKind.AGENT, replyText(r), title = title, taskId = taskId, error = r.error != null)
         if (key != null && r.error == null) cache!!.put(key, r.text)

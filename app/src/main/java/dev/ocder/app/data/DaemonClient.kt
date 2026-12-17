@@ -15,6 +15,9 @@ import dev.ocder.shared.AgentPatch
 import dev.ocder.shared.ApprovalDecision
 import dev.ocder.shared.ApprovalDto
 import dev.ocder.shared.ChatEntryDto
+import dev.ocder.shared.RuleDto
+import dev.ocder.shared.RuleInput
+import dev.ocder.shared.RulesMapDto
 import dev.ocder.shared.ChatRequest
 import dev.ocder.shared.CloneRequest
 import dev.ocder.shared.DAEMON_PORT
@@ -184,6 +187,11 @@ class DaemonClient(private val token: () -> String?) {
     suspend fun updateKey(id: String, p: ApiKeyPatch) = patchJson("/keys/$id", p, ApiKeyPatch.serializer(), ApiKeyDto.serializer())
     suspend fun deleteKey(id: String) = delete("/keys/$id")
 
+    suspend fun rules() = get("/rules", ListSerializer(RuleDto.serializer()))
+    suspend fun rulesMap() = get("/rules/map", RulesMapDto.serializer())
+    suspend fun createRule(r: RuleInput) = post("/rules", r, RuleInput.serializer(), RuleDto.serializer())!!
+    suspend fun updateRule(id: String, r: RuleInput) = putJson("/rules/$id", r, RuleInput.serializer(), RuleDto.serializer())
+    suspend fun deleteRule(id: String) = delete("/rules/$id")
     suspend fun roles() = get("/roles", ListSerializer(RoleDto.serializer()))
     suspend fun createRole(r: NewRole) = post("/roles", r, NewRole.serializer(), RoleDto.serializer())!!
     suspend fun updateRole(id: String, p: RolePatch) = patchJson("/roles/$id", p, RolePatch.serializer(), RoleDto.serializer())

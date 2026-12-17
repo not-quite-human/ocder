@@ -5,6 +5,8 @@ import dev.ocder.daemon.Log
 import dev.ocder.daemon.Proc
 import dev.ocder.shared.ApprovalDecision
 import dev.ocder.shared.ChatKind
+import dev.ocder.shared.RuleInput
+import dev.ocder.shared.RulesMapDto
 import dev.ocder.shared.ChatRequest
 import dev.ocder.shared.CloneRequest
 import dev.ocder.shared.ErrorDto
@@ -135,6 +137,13 @@ fun Application.ocderModule(d: Daemon) {
             }
             post("/{id}/stop") { d.playbooks.stop(call.id()); call.respond(HttpStatusCode.NoContent) }
         }
+        route("/rules") {
+            get { call.respond(d.rules.list()) }
+            get("/map") { call.respond(RulesMapDto(d.rules.mapText(), d.rules.dirPath())) }
+            post { call.respond(HttpStatusCode.Created, d.rules.create(call.receive<RuleInput>())) }
+            put("/{id}") { call.respond(d.rules.update(call.id(), call.receive<RuleInput>())) }
+            delete("/{id}") { d.rules.delete(call.id()); call.respond(HttpStatusCode.NoContent) }
+        }
         route("/roles") {
             get { call.respond(d.router.list()) }
             post { call.respond(HttpStatusCode.Created, d.router.create(call.receive<NewRole>())) }
@@ -205,9 +214,10 @@ private fun Route.agents(d: Daemon) = route("/agents") {
         require(req.text.isNotBlank()) { "mesaj boş" }
         val agent = d.opencode.agents.get(id) ?: throw NoSuchElementException("ajan yok")
         d.transcript.add(id, ChatKind.USER, req.text.take(20_000), title = if (req.newSession) "Yeni oturum" else null)
-        val r = if (agent.kind == AgentKind.OPENCODE) d.opencode.chat(id, req.text, req.newSession).also { d.budget.record(id, null, it.inputTokens, it.outputTokens, it.cost) }
-        else if (agent.kind == AgentKind.CLAUDE_CODE) d.claude.chat(id, req.text, req.newSession)
-        else d.api.chat(id, d.workspaces.root(agent.workspaceId)?.takeIf { it.isDirectory } ?: File(System.getProperty("user.home")), req.text, req.newSession)
+        val text = d.rules.forChat(id, req.text, req.newSession)
+        val r = if (agent.kind == AgentKind.OPENCODE) d.opencode.chat(id, text, req.newSession).also { d.budget.record(id, null, it.inputTokens, it.outputTokens, it.cost) }
+        else if (agent.kind == AgentKind.CLAUDE_CODE) d.claude.chat(id, text, req.newSession)
+        else d.api.chat(id, d.workspaces.root(agent.workspaceId)?.takeIf { it.isDirectory } ?: File(System.getProperty("user.home")), text, req.newSession)
         d.transcript.add(id, ChatKind.AGENT, dev.ocder.daemon.replyText(r), error = r.error != null)
         call.respond(ExecResult(if (r.error == null) 0 else 1, r.error?.let { "${r.text}\n[$it]".trim() } ?: r.text))
     }

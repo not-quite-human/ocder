@@ -13,6 +13,9 @@ Günlükte yalnızca son 10 satır tutulur.
 - Sohbet ekranı: her hesabın kaydı daemon'da (`chat/Transcript.kt`, `chat_log` tablosu). Pano işleri `AgentRuntimes.run`'da,
   araç adımları `agent.activity` olaylarından yazılır; panel `chat.entry` olayıyla canlı günceller.
 
+- Ortak kurallar: `rules/Rules.kt`. `AgentRuntimes.run` her işin başına kural bloğunu ekler (her zaman + anahtar kelime eşleşen
+  tam metin, gerisi haritada). Doğrudan sohbet `Rules.forChat` ile oturum başına bir kez.
+
 ## Sıradaki adımlar
 - [x] 1. İnceleme ve araştırma (skill'ler, Ubuntu yolu, PR akışı)
 - [x] 2. Temizlik, CLAUDE.md, HARITA.md, ILERLEME.md, skill'ler, oturum başı hook'u
@@ -25,6 +28,7 @@ Günlükte yalnızca son 10 satır tutulur.
 - Gemini CLI ve Antigravity rehberi Termux'ta kaldı (Gemini CLI saf Node.js, Termux'ta genelde kurulur). Daemon bu araçları çalıştırmıyor.
 
 ## Günlük (en yeni üstte)
+- 2026-12-17: Ortak kurallar: bütün yapay zekâlara ve projelere, haritalı (her zaman / anahtar kelime / yalnızca harita); Ayarlar'da düzenlenir.
 - 2026-12-17: Sohbet ekranı geliştirildi: kalıcı kayıt, pano işleri ve araç adımları, Markdown, süzgeç, hesaplar arası geçiş.
 - 2026-12-17: OpenCode klonlanan depoyu görmüyordu: hesapta çalışma alanı yoktu ve sohbet eski klasördeki oturumu sürdürüyordu.
   Yeni çalışma alanı boştaki hesaplara veriliyor, sohbet oturumu klasöre bağlı (`ChatSession`). OpenCode rehberi genişletildi.

@@ -2,6 +2,14 @@
 
 ## Yayınlanmamış
 
+### Ortak kurallar
+- Ayarlar > Ortak kurallar: yazdığın kurallar Ocder'ın çalıştırdığı bütün yapay zekâlara (OpenCode, Claude Code, Gemini, OpenAI,
+  Anthropic) ve bütün projelere geçiyor: pano görevleri, planlar, yönetici soruları ve doğrudan sohbet.
+- Her yapay zekâ hepsini okumasın diye kurallar haritalı: "Her işe ekle" açık kurallar her işe tam metniyle, diğerleri işin metninde
+  anahtar kelimeleri geçince ekleniyor. Eklenmeyenler yapay zekâya yalnızca haritada tek satır olarak görünüyor.
+- Doğrudan sohbette kurallar oturum başında ve kurallar değişince bir kez gönderiliyor. "Haritayı gör" yapay zekâya gidenin önizlemesi.
+- Kurallar `~/.ocder/kurallar/` altında da duruyor (`HARITA.md` ve her kural için bir dosya). Claude Code için MCP'de `list_rules` ve `read_rule`.
+
 ### Sohbet ekranı
 - Her hesabın (OpenCode, Claude Code, Gemini, OpenAI, Anthropic) sohbet ekranı artık o yapay zekânın **ne yaptığını** da gösteriyor:
   panonun ona verdiği işler (plan, görev, yönetici soruları), yanıtları ve çalıştırdığı araç adımları aynı akışta.
