@@ -36,7 +36,7 @@ object Proc {
         val p = try { pb.start() } catch (e: Exception) {
             return@withContext ProcResult(127, "", "çalıştırılamadı: ${argv.first()} (${e.message})")
         }
-        if (stdin != null) p.outputStream.use { it.write(stdin.toByteArray()) } else p.outputStream.close()
+        if (stdin != null) p.outputStream.use { it.write(stdin.toByteArray(Charsets.UTF_8)) } else p.outputStream.close()
         val out = StringBuilder(); val err = StringBuilder()
         val t1 = drain(p.inputStream, out, onLine)
         val t2 = drain(p.errorStream, err, onLine)

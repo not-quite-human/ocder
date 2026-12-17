@@ -50,7 +50,7 @@ private val goalLabel = mapOf(
 private val taskLabel = mapOf(
     TaskState.QUEUED to "sırada", TaskState.ASSIGNED to "atandı", TaskState.RUNNING to "çalışıyor", TaskState.DONE to "bitti",
     TaskState.BLOCKED to "takıldı", TaskState.QUESTION to "soru", TaskState.FAILED to "başarısız", TaskState.MERGING to "birleştiriliyor",
-    TaskState.MERGED to "birleşti", TaskState.CANCELLED to "iptal",
+    TaskState.MERGED to "birleşti", TaskState.CANCELLED to "iptal", TaskState.PR_OPEN to "PR açık",
 )
 
 @Composable

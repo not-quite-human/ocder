@@ -137,6 +137,20 @@ data class WorkspaceDto(
     val branch: String = "main",
     val githubAccountId: String? = null,
     val testCommand: String? = null,
+    /** 3.6 GITHUB çalışma alanında görevler yerel birleştirme yerine PR olarak açılır. */
+    val pullRequests: Boolean = true,
+    /** 3.8 Daemon'un kendisi birleştirirken (auto-merge kapalıysa) kullanacağı yöntem. */
+    val mergeMethod: MergeMethod = MergeMethod.SQUASH,
+)
+
+/** 3.8 PR birleştirme yöntemi. */
+@Serializable enum class MergeMethod { SQUASH, MERGE, REBASE }
+
+@Serializable
+data class WorkspacePatch(
+    val testCommand: String? = null,
+    val pullRequests: Boolean? = null,
+    val mergeMethod: MergeMethod? = null,
 )
 
 @Serializable
@@ -151,6 +165,8 @@ data class NewWorkspace(
     val testCommand: String? = null,
     /** LOCAL klasör git deposu değilse `git init` yapılsın mı. */
     val initGit: Boolean = false,
+    val pullRequests: Boolean = true,
+    val mergeMethod: MergeMethod = MergeMethod.SQUASH,
 )
 
 @Serializable enum class GithubState { PENDING, ACTIVE, ERROR }
@@ -229,7 +245,10 @@ data class NewGoal(
 )
 
 @Serializable
-enum class TaskState { QUEUED, ASSIGNED, RUNNING, DONE, BLOCKED, QUESTION, FAILED, MERGING, MERGED, CANCELLED }
+enum class TaskState { QUEUED, ASSIGNED, RUNNING, DONE, BLOCKED, QUESTION, FAILED, MERGING, MERGED, CANCELLED,
+    /** 3.6-3.8 Görevin PR'ı açık; daemon kontrolleri izliyor ve yeşil olunca birleşmesini bekliyor. */
+    PR_OPEN,
+}
 
 @Serializable
 data class TaskDto(
@@ -256,6 +275,15 @@ data class TaskDto(
     val escalations: Int = 0,
     /** 3.5 Tekrarlanan başarısızlıktan sonra baş yöneticiye devredildi mi. */
     val handedOff: Boolean = false,
+    /** 3.6 Görevin PR'ı (GITHUB çalışma alanlarında). */
+    val prNumber: Int? = null,
+    val prUrl: String? = null,
+    /** 3.7 Son görülen kontrol durumu ve bir sonraki sorgu zamanı (aralık her sorguda artar). */
+    val checks: CheckState? = null,
+    val nextPollAt: Long = 0,
+    val pollStep: Int = 0,
+    /** 3.8 PR'da auto-merge (ya da merge queue) açık mı; değilse daemon kendisi birleştirir. */
+    val autoMerge: Boolean = false,
 )
 
 /** Planlayıcının ürettiği ve kullanıcının onayladığı görev taslağı. */
@@ -316,6 +344,61 @@ data class HealthDto(
 
 @Serializable
 data class ErrorDto(val error: String)
+
+// ============================================================================ PR'lar (3.6-3.10)
+
+/** Bir PR'ın kontrollerinin birleşik durumu. NONE: hiç kontrol yok. */
+@Serializable enum class CheckState { PENDING, SUCCESS, FAILURE, NONE }
+
+@Serializable enum class PrState { OPEN, CLOSED, MERGED }
+
+/** GitHub'ın `mergeable` bilgisi; UNKNOWN: henüz hesaplanmadı. */
+@Serializable enum class Mergeable { MERGEABLE, CONFLICTING, UNKNOWN }
+
+@Serializable
+data class PullRequestDto(
+    val number: Int,
+    val title: String,
+    val state: PrState,
+    val url: String,
+    val headRef: String,
+    val baseRef: String,
+    val author: String = "",
+    val draft: Boolean = false,
+    val updatedAt: String = "",
+    val checks: CheckState = CheckState.NONE,
+    val mergeable: Mergeable = Mergeable.UNKNOWN,
+    val autoMerge: Boolean = false,
+    val additions: Int = 0,
+    val deletions: Int = 0,
+    val changedFiles: Int = 0,
+    /** Ocder görevinin PR'ıysa görev kimliği (dal `ocder/<id>`). */
+    val taskId: String? = null,
+)
+
+@Serializable
+data class CheckDto(val name: String, val state: CheckState, val url: String? = null)
+
+@Serializable
+data class PrFileDto(val path: String, val status: String, val additions: Int, val deletions: Int)
+
+@Serializable
+data class PrCommentDto(val author: String, val body: String, val createdAt: String, val path: String? = null, val kind: String = "comment")
+
+@Serializable
+data class PrDetailDto(
+    val pr: PullRequestDto,
+    val body: String = "",
+    val checks: List<CheckDto> = emptyList(),
+    val files: List<PrFileDto> = emptyList(),
+    val comments: List<PrCommentDto> = emptyList(),
+)
+
+@Serializable
+data class MergeRequest(val method: MergeMethod = MergeMethod.SQUASH)
+
+@Serializable
+data class CommentRequest(val body: String)
 
 /** 3.1 Claude Code'u daemon'un MCP sunucusuna bağlamak için. */
 @Serializable

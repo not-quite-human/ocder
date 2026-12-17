@@ -9,6 +9,7 @@ import dev.ocder.daemon.isInside
 import dev.ocder.daemon.newId
 import dev.ocder.shared.NewWorkspace
 import dev.ocder.shared.WorkspaceDto
+import dev.ocder.shared.WorkspacePatch
 import dev.ocder.shared.WorkspaceType
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -62,7 +63,7 @@ class Workspaces(
                 ensureIdentity(dir)
                 if (!git.hasCommits(dir)) git.withMessage("Ocder: başlangıç") { git.ok(dir, "commit", "--allow-empty", "-F", it) }
                 val branch = git.currentBranch(dir) ?: req.branch
-                WorkspaceDto(newId(), name, WorkspaceType.LOCAL, dir.path, null, branch, req.githubAccountId, req.testCommand?.trim()?.ifBlank { null })
+                WorkspaceDto(newId(), name, WorkspaceType.LOCAL, dir.path, null, branch, req.githubAccountId, req.testCommand?.trim()?.ifBlank { null }, req.pullRequests, req.mergeMethod)
             }
             WorkspaceType.GITHUB -> {
                 val repo = requireNotNull(req.repo) { "repo gerekli" }
@@ -75,13 +76,29 @@ class Workspaces(
                 }
                 ensureIdentity(dest)
                 val branch = git.currentBranch(dest) ?: req.branch
-                WorkspaceDto(newId(), name, WorkspaceType.GITHUB, dest.path, repo, branch, acc, req.testCommand?.trim()?.ifBlank { null })
+                WorkspaceDto(newId(), name, WorkspaceType.GITHUB, dest.path, repo, branch, acc, req.testCommand?.trim()?.ifBlank { null }, req.pullRequests, req.mergeMethod)
             }
         }
         table.put(ws)
         events.emit("workspace.created", "id" to ws.id, "name" to ws.name)
         return ws
     }
+
+    /** Test komutu, PR modu ve birleştirme yöntemi panelden değiştirilebilir. */
+    fun patch(id: String, p: WorkspacePatch): WorkspaceDto {
+        val n = table.update(id) { w ->
+            w.copy(
+                testCommand = p.testCommand?.let { it.trim().ifBlank { null } } ?: w.testCommand,
+                pullRequests = p.pullRequests ?: w.pullRequests,
+                mergeMethod = p.mergeMethod ?: w.mergeMethod,
+            )
+        } ?: throw NoSuchElementException("çalışma alanı yok")
+        events.emit("workspace.updated", "id" to id)
+        return n
+    }
+
+    /** Bu çalışma alanında görevler PR olarak mı ilerler (3.6). */
+    fun usesPullRequests(ws: WorkspaceDto) = ws.type == WorkspaceType.GITHUB && ws.pullRequests && ws.repo != null
 
     fun delete(id: String) {
         table.delete(id)
@@ -107,7 +124,11 @@ class Workspaces(
         if (File(wt, ".git").exists()) return wt
         git.run(repo, "worktree", "prune")
         if (git.branchExists(repo, branch)) git.ok(repo, "worktree", "add", wt.path, branch, env = env)
-        else git.ok(repo, "worktree", "add", "-b", branch, wt.path, ws.branch, env = env)
+        else {
+            // PR modunda görevler uzak ana daldan (en son birleşen PR'lar dahil) açılır.
+            val base = if (usesPullRequests(ws) && git.run(repo, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/${ws.branch}").ok) "origin/${ws.branch}" else ws.branch
+            git.ok(repo, "worktree", "add", "--no-track", "-b", branch, wt.path, base, env = env)
+        }
         return wt
     }
 
@@ -127,8 +148,7 @@ class Workspaces(
             if (!git.isClean(repo)) return MergeResult.NotClean("çalışma alanında kaydedilmemiş değişiklikler var")
             val wt = paths.worktree(taskId)
             if (wt.exists()) {
-                // Ajan commit etmeyi unuttuysa değişiklikleri kaydet.
-                if (!git.isClean(wt)) { git.ok(wt, "add", "-A"); git.withMessage("Ocder: $title (otomatik commit)") { git.ok(wt, "commit", "-F", it) } }
+                commitPending(wt, title)
                 ws.testCommand?.let { cmd ->
                     val r = runTest(cmd, wt)
                     if (!r.ok) return MergeResult.TestsFailed(r.output.takeLast(4000))
@@ -144,6 +164,51 @@ class Workspaces(
         } catch (e: Exception) {
             MergeResult.Error(e.message ?: e::class.simpleName ?: "hata")
         }
+    }
+
+    /** Ajan commit etmeyi unuttuysa değişiklikleri kaydeder. */
+    suspend fun commitPending(wt: File, title: String) {
+        if (!git.isClean(wt)) { git.ok(wt, "add", "-A"); git.withMessage("Ocder: $title (otomatik commit)") { git.ok(wt, "commit", "-F", it) } }
+    }
+
+    /**
+     * 3.6 PR'a hazırlık: kaydedilmemiş değişiklikleri commit eder, isteğe bağlı testi çalıştırır.
+     * Dönen değer: ana dala göre commit sayısı; test başarısızsa [MergeResult.TestsFailed].
+     */
+    suspend fun prepareForPr(ws: WorkspaceDto, taskId: String, title: String): Pair<Int, MergeResult.TestsFailed?> {
+        val wt = paths.worktree(taskId)
+        val branch = branchFor(taskId)
+        if (wt.exists()) {
+            commitPending(wt, title)
+            ws.testCommand?.let { cmd ->
+                val r = runTest(cmd, wt)
+                if (!r.ok) return 0 to MergeResult.TestsFailed(r.output.takeLast(4000))
+            }
+        }
+        val repo = File(ws.path)
+        val base = if (git.run(repo, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/${ws.branch}").ok) "origin/${ws.branch}" else ws.branch
+        return (git.run(repo, "rev-list", "--count", "$base..$branch").stdout.trim().toIntOrNull() ?: 0) to null
+    }
+
+    /**
+     * 3.6 Görev dalını o hesabın kimliğiyle `origin`'e gönderir. Dal Ocder'a ait (`ocder/<id>`) olduğu için
+     * ajanın geçmişi yeniden yazdığı durumlar `--force-with-lease` ile güvenle güncellenir; başka dala yazılmaz.
+     */
+    suspend fun push(ws: WorkspaceDto, taskId: String) {
+        val branch = branchFor(taskId)
+        require(branch.startsWith("ocder/")) { "yalnızca Ocder dalları gönderilir" }
+        git.ok(File(ws.path), "push", "--force-with-lease", "origin", "refs/heads/$branch:refs/heads/$branch", env = githubEnv(ws.githubAccountId), timeout = 10.minutes)
+    }
+
+    /**
+     * Uzak ana dalı çeker; çalışma alanı ana dalda ve temizse ileri sarar. Böylece sonraki görevler ve
+     * çakışma çözümleri (`origin/<dal>`) güncel tabandan başlar.
+     */
+    suspend fun syncBase(ws: WorkspaceDto) {
+        val repo = File(ws.path)
+        val env = githubEnv(ws.githubAccountId)
+        git.run(repo, "fetch", "--prune", "origin", env = env, timeout = 10.minutes)
+        if (git.currentBranch(repo) == ws.branch && git.isClean(repo)) git.run(repo, "merge", "--ff-only", "origin/${ws.branch}")
     }
 
     /** Kullanıcının tanımladığı test komutu (kullanıcının kendi yazdığı komut olduğu için kabukla çalışır). */
