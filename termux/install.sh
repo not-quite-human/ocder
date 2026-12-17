@@ -9,7 +9,7 @@ set -eu
 # resmî Linux ikilileri glibc ister, Termux ise bionic kullanır. Daemon Termux'ta kalır ve araçları şu başlatıcılarla çalıştırır:
 #   ~/.ocder/bin/ocder-ubuntu        Termux tarafı: proot-distro login ubuntu ile aracı başlatır (argv olduğu gibi geçer).
 #   ~/.ocder/bin/ocder-ubuntu-guest  Ubuntu tarafı: Ocder'ın ortam değişkenlerini yükler, programı başlatır.
-#   ~/.ocder/bin/opencode, claude    Daemon'un çağırdığı komutlar; ikisi de ocder-ubuntu'ya gider.
+#   ~/.ocder/bin/opencode, claude, codex  Araç komutları; hepsi ocder-ubuntu'ya gider.
 UBUNTU_IMAGE="ubuntu:24.04"
 write_launchers() {
   mkdir -p "$HOME/.ocder/bin"
@@ -110,7 +110,7 @@ write_launchers
 OC_VER="1.19.6"
 OC_SHA512="5a79597ba060c4a31e6ae9e25ab7e228d4aadad933e051b001db0131e37958fc2cc54455bba426d9e42ebf54af98960612634ac7255f5f79b5c28aef70ff9cf5"
 OC_DIR="$HOME/.ocder/opencode/$OC_VER"
-echo "[5/6] OpenCode $OC_VER ve Claude Code (Ubuntu'da)…"
+echo "[5/6] OpenCode $OC_VER, Claude Code ve Codex (Ubuntu'da)…"
 if [ "$(uname -m)" != "aarch64" ]; then
   echo "UYARI: cihaz $(uname -m); hazır OpenCode sadece aarch64 için kuruluyor. OpenCode'u kendin kurup Ayarlar'dan komutu gir."
 elif [ ! -x "$OC_DIR/bin/opencode" ]; then
@@ -140,6 +140,15 @@ if ! proot-distro login ubuntu -- test -x /root/.local/bin/claude >> "$LOG" 2>&1
 fi
 write_tool claude claude
 if "$HOME/.ocder/bin/claude" --version >> "$LOG" 2>&1; then echo "Claude Code çalışıyor: $("$HOME/.ocder/bin/claude" --version 2>/dev/null | head -n1)"; fi
+
+# OpenAI Codex CLI: OpenAI'nin resmî Linux kurulum komutu (https://github.com/openai/codex), Ubuntu'da root için (~/.local/bin/codex).
+# CODEX_NON_INTERACTIVE=1: kurulum sonunda "Codex'i şimdi başlat?" sorusunu sormaz.
+if ! proot-distro login ubuntu -- test -x /root/.local/bin/codex >> "$LOG" 2>&1; then
+  proot-distro login ubuntu -- bash -c 'curl -fsSL https://chatgpt.com/codex/install.sh | CODEX_NON_INTERACTIVE=1 sh' >> "$LOG" 2>&1 \
+    || echo "UYARI: Codex kurulamadı (ayrıntı: $LOG). Yalnızca Codex kullanacaksan gerekir; kurulumu yeniden deneyebilirsin."
+fi
+write_tool codex codex
+if "$HOME/.ocder/bin/codex" --version >> "$LOG" 2>&1; then echo "Codex çalışıyor: $("$HOME/.ocder/bin/codex" --version 2>/dev/null | head -n1)"; fi
 
 echo "[6/6] Kontrol"
 if java -jar "$HOME/.ocder/bin/ocder-daemon.jar" doctor; then

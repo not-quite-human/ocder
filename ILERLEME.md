@@ -5,8 +5,8 @@ Günlükte yalnızca son 10 satır tutulur.
 
 ## Şu an
 - PR akışı `pr-akisi` skill'inde. CI yeşil olunca GitHub auto-merge birleştirir.
-- OpenCode ve Claude Code Ubuntu'da (proot-distro) çalışıyor: `install.sh` Ubuntu 24.04'ü kurar, daemon `~/.ocder/bin/{opencode,claude}`
-  başlatıcılarıyla araçları orada çalıştırır. Telefonda henüz denenmedi.
+- OpenCode, Claude Code ve Codex Ubuntu'da (proot-distro) çalışıyor: `install.sh` Ubuntu 24.04'ü kurar, araçlar `~/.ocder/bin/{opencode,claude,codex}`
+  başlatıcılarıyla Ubuntu'da açılır. Telefonda doğrulandı.
 - Akışlar: hedefin lideri artık "koordinatör". Koordinatör (kullanıcı seçer) planla birlikte rolleri de kurar (`GoalDto.flow`,
   `FlowRole`: COORDINATOR, MANAGER, WORKER, REVIEWER). Doğrulama `Planner.normalizeFlow`'da; akış yöneticisi `Board.managerFor`.
 
@@ -15,14 +15,15 @@ Günlükte yalnızca son 10 satır tutulur.
 - [x] 2. Temizlik, CLAUDE.md, HARITA.md, ILERLEME.md, skill'ler, oturum başı hook'u
 - [x] 3. PR akışı: `pr-akisi` skill'i, GitHub auto-merge ve `main` kuralı
 - [x] 4. Ubuntu kurulumu ve araçları Ubuntu'da çalıştırma (install.sh, başlatıcılar, Doctor, kurulum rehberi, test-termux)
-- [ ] 5. Telefonda deneme: kurulum, giriş, bir görev. Kontrol edilecekler: Ubuntu'daki araç daemon'a (127.0.0.1:7420, MCP) ulaşıyor mu,
-      görev iptalinde süreç kapanıyor mu (proot `--kill-on-exit`), `~/storage/downloads` altındaki çalışma alanları Ubuntu'da açılıyor mu.
+- [x] 5. Telefonda deneme: kullanıcı kurulumun ve araçların çalıştığını doğruladı (2026-12-17).
+- [ ] 6. Yapay zekâ rolleri ve akış (koordinatör/görevli, akışı kullanıcının seçtiği yapay zekâ kurar): ayrı iş.
 
 ## Açık sorular
 - Gemini CLI ve Antigravity rehberi Termux'ta kaldı (Gemini CLI saf Node.js, Termux'ta genelde kurulur). Daemon bu araçları çalıştırmıyor.
 
 ## Günlük (en yeni üstte)
 - 2026-12-17: Yapay zekâ akışları: koordinatör akışı kurar, roller (yönetici, görevli, inceleyici) atar; panelde koordinatör seçimi ve rol görünümü.
+- 2026-12-17: Kullanıcı telefonda Ubuntu kurulumunun çalıştığını doğruladı. Codex de kurulumla Ubuntu'ya kuruluyor (`~/.ocder/bin/codex`).
 - 2026-12-17: OpenCode ve Claude Code Ubuntu'ya (proot-distro) taşındı; glibc-runner kalktı. Termux betik testi başlatıcıları da denetliyor.
 - 2026-12-17: `pr-akisi` skill'i eklendi. CLAUDE.md'deki PR kuralı auto-merge'e göre yazıldı.
 - 2026-12-17: Skill'ler eklendi (skill-creator, systematic-debugging, verification-before-completion, jetpack-compose-performance).

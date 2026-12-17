@@ -61,14 +61,15 @@ val installGuides: List<InstallGuide> = listOf(
         source = "https://code.claude.com/docs/en/setup",
     ),
     InstallGuide(
-        id = "codex", name = "OpenAI Codex CLI", support = GuideSupport.UBUNTU,
-        summary = "OpenAI Android'i listelemiyor; Codex'in Linux arm64 sürümü Ubuntu'da çalışır.",
+        id = "codex", name = "OpenAI Codex CLI", support = GuideSupport.OCDER,
+        summary = "OpenAI Android'i listelemiyor ama Codex'in Linux arm64 sürümü Ubuntu'da çalışır. Ocder kurulumu Codex'i OpenAI'nin resmî komutuyla Ubuntu'ya kurar.",
         steps = listOf(
-            InstallStep("Termux'ta Ubuntu'yu aç (Ocder kurulumu kurar):", "proot-distro login ubuntu"),
-            InstallStep("Ubuntu'da OpenAI'nin resmî kurulum komutunu çalıştır:", "curl -fsSL https://chatgpt.com/codex/install.sh | sh"),
-            InstallStep("Başlat ve ChatGPT hesabınla ya da API anahtarınla giriş yap:", "codex"),
+            InstallStep("Çalıştığını Termux'ta denetle:", "~/.ocder/bin/codex --version"),
+            InstallStep("Başlat ve ekrandaki adımlarla ChatGPT hesabınla ya da API anahtarınla giriş yap:", "~/.ocder/bin/codex"),
+            InstallStep("Kurulum Codex'i kuramadıysa Termux'ta Ubuntu'yu aç:", "proot-distro login ubuntu"),
+            InstallStep("Ubuntu'da OpenAI'nin resmî komutunu çalıştır, sonra exit ile çık:", "curl -fsSL https://chatgpt.com/codex/install.sh | sh"),
         ),
-        note = "Termux deposunda da bir codex paketi var (pkg install codex); Ocder onu denemedi.",
+        note = "OpenAI'nin npm paketi ve Termux deposundaki codex paketi yerine Ubuntu'daki resmî sürüm kullanılır; Ocder diğerlerini denemedi.",
         source = "https://github.com/openai/codex",
     ),
     InstallGuide(
