@@ -87,4 +87,4 @@ Kısaltmalar: `app/…` = `app/src/main/java/dev/ocder/app/`, `daemon/…` = `da
 | `.github/workflows/pr.yml` | PR denetimi: testler, derleme, imza ve sır kontrolü |
 | `.github/workflows/build.yml` | `main`'e push: release `v1.1.<n>` |
 | `.claude/settings.json` | Oturum başında `ILERLEME.md` ve son commit'leri gösteren hook |
-| `.claude/skills/` | Proje skill'leri (bkz. `CLAUDE.md`) |
+| `.claude/skills/` | Skill'ler; `pr-akisi` projenin PR akışı (bkz. `CLAUDE.md`) |
