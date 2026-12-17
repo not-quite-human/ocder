@@ -1,12 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 13+ temalı simgeler için tek renkli logo (ic_launcher_foreground ile aynı çizim). -->
+<!-- Android 13+ temalı simge: ic_launcher_foreground ile aynı şekiller, tek renk. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="11"
-        android:pathData="M32,52 a16.5,16.5 0 1,0 33,0 a16.5,16.5 0 1,0 -33,0" />
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="6" android:strokeLineCap="round"
-        android:pathData="M66.5,74.5 L76.5,74.5" />
     <path android:fillColor="#FFFFFFFF"
-        android:pathData="M68.5,33.5 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0" />
+        android:pathData="M54,24 L54,24 A30,30 0 0,1 78,36 L30,36 A30,30 0 0,1 54,24 Z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M44.36,40 L27.47,40 A30,30 0 0,0 24.07,52 L37.12,52 A17,17 0 0,1 44.36,40 Z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M63.64,40 L80.53,40 A30,30 0 0,1 83.93,52 L70.88,52 A17,17 0 0,0 63.64,40 Z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M37.12,56 L24.07,56 A30,30 0 0,0 27.47,68 L44.36,68 A17,17 0 0,1 37.12,56 Z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M70.88,56 L83.93,56 A30,30 0 0,1 80.53,68 L63.64,68 A17,17 0 0,0 70.88,56 Z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M30,72 L78,72 A30,30 0 0,1 54,84 L54,84 A30,30 0 0,1 30,72 Z" />
 </vector>

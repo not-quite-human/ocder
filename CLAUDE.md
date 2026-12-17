@@ -45,7 +45,11 @@ Yani birleştirilen her PR telefona yeni bir sürüm olarak gider. Kullanıcıya
 - **İş akışı:** her görev için tek dal ve tek PR. CI yeşil olmadan "bitti" deme. PR'ı birleştirme; birleştirmeyi kullanıcı yapar.
 
 ## Tasarım
+- Görsel kimlik "Şerit": ölçüler, palet, yazı ve kurallar [docs/marka/serit.md](docs/marka/serit.md)'de. Logoya ya da renklere dokunmadan önce oku.
 - Arayüz ya da görsel işte `.claude/skills` altındaki skill'leri kullan: `frontend-design` (ekranlar, bileşenler, tipografi), `canvas-design` (afiş, görsel, statik tasarım).
-- Görünüm sade: AMOLED saf siyah (`#000000`) zemin, beyaz yazı, ana renk yeşil, marka ve hata rengi kırmızı. Diğer renkler yalnızca küçük durum işaretlerinde.
+- Görünüm sade: AMOLED saf siyah (`#000000`) zemin, kâğıt beyazı yazı, tek vurgu sinyal yeşili; kırmızı yalnızca hata. Amber ve mavi yalnızca küçük durum işaretlerinde.
   Renkler `app/src/main/java/dev/ocder/app/ui/Theme.kt`'deki `Brand` ve `StatusColors`'ta; yeni renk eklemek yerine bunları kullan.
-- Ortak bileşenler `ui/Components.kt`'de; yeni ekranlar bunlarla kurulur.
+- Yazı: arayüz `OcderSans`/`OcderDisplay` (Instrument Sans), terminal ve kayıt metni `OcderMono` (JetBrains Mono). `FontFamily.Monospace` kullanma.
+- Simgeler `ui/OcderIcons.kt`'den; Material simge paketinden yeni simge ekleme, gerekirse aynı çizgi dilinde oraya çiz.
+- Ortak bileşenler `ui/Components.kt`'de (`OcderCard` çizgili liste öğesi, `Panel`, `InfoButton`, `BrandMark`...); yeni ekranlar bunlarla kurulur.
+  Uzun açıklama ekrana yazılmaz, `InfoButton`'a konur. Animasyonlar kısa (150-260 ms).

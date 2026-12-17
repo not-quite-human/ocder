@@ -11,13 +11,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -79,13 +72,13 @@ fun ReposScreen(vm: OcderViewModel, st: UiState, startAddLocal: Boolean = false,
     ) {
         item {
             ScreenHeader("Depolar", "Çalışma alanları ve GitHub") {
-                FilledTonalButton(onClick = { addLocal = true }) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(4.dp)); Text("Klasör") }
+                FilledTonalButton(shape = MaterialTheme.shapes.small, onClick = { addLocal = true }) { Icon(OcderIcons.Add, null); Spacer(Modifier.width(4.dp)); Text("Klasör") }
             }
         }
         item { SectionTitle("Çalışma alanları") { StatusChip("${st.workspaces.size}", Tone.NEUTRAL) } }
         if (st.workspaces.isEmpty()) item {
             EmptyState(
-                Icons.AutoMirrored.Filled.List, "Çalışma alanı yok",
+                OcderIcons.Repo, "Çalışma alanı yok",
                 "Ajanların çalışacağı bir klasör ekle ya da aşağıdan bir GitHub deposunu çalışma alanı yap.",
                 "Klasör ekle",
             ) { addLocal = true }
@@ -112,27 +105,24 @@ fun ReposScreen(vm: OcderViewModel, st: UiState, startAddLocal: Boolean = false,
             }
         }
         item {
-            SectionTitle("GitHub hesapları") { TextButton(onClick = { vm.addGithub() }) { Icon(Icons.Default.Add, null); Text("Bağla") } }
-        }
-        if (st.github.isEmpty()) item {
-            Text(
-                "GitHub hesabı bağlarsan depolarını buradan çalışma alanı yapabilir, PR ve derlemeleri izleyebilirsin.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            SectionTitle("GitHub hesapları") {
+                InfoButton("GitHub hesapları", "GitHub hesabı bağlarsan depolarını buradan çalışma alanı yapabilir, PR ve derlemeleri izleyebilirsin.")
+                TextButton(onClick = { vm.addGithub() }) { Icon(OcderIcons.Add, null, Modifier.size(18.dp)); Text("Bağla") }
+            }
         }
         items(st.github, key = { "gh" + it.id }) { g -> GithubCard(g, onRemove = { vm.removeGithub(g.id) }) }
         if (ghActive.isNotEmpty()) {
             item {
                 SectionTitle("Depolar") {
                     TextButton(onClick = { newRepo = true }) { Text("Yeni") }
-                    IconButton(onClick = { vm.loadRepos(true) }) { Icon(Icons.Default.Refresh, "Yenile") }
+                    IconButton(onClick = { vm.loadRepos(true) }) { Icon(OcderIcons.Refresh, "Yenile") }
                 }
             }
             item {
                 OutlinedTextField(
                     query, { query = it.take(60) }, Modifier.fillMaxWidth(), singleLine = true,
-                    leadingIcon = { Icon(Icons.Default.Search, null) },
-                    trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, "Temizle") } },
+                    leadingIcon = { Icon(OcderIcons.Search, null) },
+                    trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(OcderIcons.Close, "Temizle") } },
                     placeholder = { Text("Depo ara") },
                 )
                 if (ghActive.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -151,7 +141,7 @@ fun ReposScreen(vm: OcderViewModel, st: UiState, startAddLocal: Boolean = false,
             OcderCard(Modifier.animateItem()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(r.fullName, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                    if (r.private) Icon(Icons.Default.Lock, "Gizli", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (r.private) Icon(OcderIcons.Lock, "Gizli", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Text("@${r.accountLogin} · ${r.defaultBranch} · ${r.updatedAt.take(10)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 r.description?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
@@ -199,9 +189,11 @@ private fun GithubCard(g: GithubAccountDto, onRemove: () -> Unit) {
             }
             when (g.state) {
                 GithubState.PENDING -> g.deviceCode?.let { code ->
-                    Text("Kod: $code", style = MaterialTheme.typography.headlineSmall)
-                    Text("GitHub'da sadece bu kodu girip onayla; gerisi Ocder içinden yapılır.", style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onClick = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(code, style = MaterialTheme.typography.headlineMedium.copy(fontFamily = OcderMono), modifier = Modifier.weight(1f))
+                        InfoButton("Bu kod ne?", "GitHub'da sadece bu kodu girip onayla; gerisi Ocder içinden yapılır.")
+                    }
+                    OutlinedButton(shape = MaterialTheme.shapes.small, onClick = {
                         ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("kod", code))
                         val url = g.verificationUrl?.takeIf { it.startsWith("https://github.com/") } ?: "https://github.com/login/device"
                         ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
@@ -228,8 +220,10 @@ private fun AddLocalDialog(onAdd: (NewWorkspace) -> Unit, onDismiss: () -> Unit)
                 OutlinedTextField(name, { name = it.take(40) }, label = { Text("Ad") }, singleLine = true)
                 OutlinedTextField(path, { path = it.take(300) }, label = { Text("Termux'taki yol") }, singleLine = true)
                 OutlinedTextField(test, { test = it.take(300) }, label = { Text("Test komutu (isteğe bağlı)") }, singleLine = true)
-                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(init, { init = it }); Text("Git deposu değilse oluştur") }
-                Text("İndirilenler klasörü için Termux'ta bir kez `termux-setup-storage` çalıştır.", style = MaterialTheme.typography.bodySmall)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(init, { init = it }); Text("Git deposu değilse oluştur", Modifier.weight(1f))
+                    InfoButton("İndirilenler klasörü", "İndirilenler klasörü için Termux'ta bir kez `termux-setup-storage` çalıştır.")
+                }
             }
         },
         confirmButton = {

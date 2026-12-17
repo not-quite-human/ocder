@@ -5,12 +5,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Switch
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -34,8 +36,6 @@ import dev.ocder.app.BuildConfig
 import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -57,24 +57,23 @@ fun SettingsScreen(vm: OcderViewModel, st: UiState) {
                 info = "Termux'ta OpenCode'u hangi komutla çalıştırdığın: ör. opencode ya da bir Termux uyarlamasının yolu.")
             FormField(gh, { gh = it.take(200) }, "GitHub CLI komutu", infoTitle = "GitHub CLI komutu",
                 info = "Termux'ta GitHub CLI'ı çalıştıran komut. Genellikle gh.")
-            Button(onClick = { vm.saveSettings(mapOf("opencodeCmd" to oc.trim(), "ghCmd" to gh.trim())) }) { Text("Kaydet") }
+            Button(shape = MaterialTheme.shapes.small, onClick = { vm.saveSettings(mapOf("opencodeCmd" to oc.trim(), "ghCmd" to gh.trim())) }) { Text("Kaydet") }
         }
         ExpandableSection("Claude Code ve MCP", "Baş yönetici ve Ocder araçları") { ClaudeCodeSection(vm, st) }
         ExpandableSection("API anahtarları", "Gemini, ChatGPT, Claude API") { KeysSection(vm, st) }
         ExpandableSection("Yönlendirme", "Hangi iş hangi hesaba gider") { RoutingSection(vm, st) }
         ExpandableSection("Kullanım", "Token ve maliyet") { UsageSection(vm, st) }
         ExpandableSection("Daemon ve eşleşme", "Durdur, eşleşmeyi sil, uyarılar") {
-            OutlinedButton(onClick = { vm.resetWarnings() }) { Text("Uyarıları yeniden göster") }
-            OutlinedButton(onClick = { vm.stopDaemon() }) { Text("Daemon'u durdur") }
-            OutlinedButton(onClick = { confirmUnpair = true }) { Text("Eşleşmeyi sil", color = MaterialTheme.colorScheme.error) }
+            OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { vm.resetWarnings() }) { Text("Uyarıları yeniden göster") }
+            OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { vm.stopDaemon() }) { Text("Daemon'u durdur") }
+            OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { confirmUnpair = true }) { Text("Eşleşmeyi sil", color = MaterialTheme.colorScheme.error) }
         }
         OcderCard {
-            Text("Güvenlik", style = MaterialTheme.typography.titleSmall)
-            Text(
+            TitleWithInfo(
+                "Güvenlik", "Güvenlik", style = MaterialTheme.typography.titleMedium, info =
                 "Daemon sadece 127.0.0.1'i dinler ve her istekte token ister; token Android Keystore ile şifreli saklanır. " +
                     "OpenCode anahtarları OpenCode'un kendi girişinde kalır; Gemini/ChatGPT/Claude anahtarları daemon'da AES-GCM ile şifreli durur ve geri okunamaz. " +
                     "Ajanların riskli komutları onayına düşer.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Text(
@@ -96,17 +95,16 @@ fun SettingsScreen(vm: OcderViewModel, st: UiState) {
 @Composable
 private fun AppearanceSection(vm: OcderViewModel, st: UiState) {
     OcderCard {
-        Text("Görünüm", style = MaterialTheme.typography.titleMedium)
+        TitleWithInfo("Görünüm", "Koyu tema", "Koyu tema saf siyahtır; AMOLED ekranlarda pil dostudur.", style = MaterialTheme.typography.titleMedium)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ThemeMode.entries.forEach { m ->
                 FilterChip(
                     selected = st.themeMode == m, onClick = { vm.setThemeMode(m) },
                     label = { Text(m.label, maxLines = 1) },
-                    leadingIcon = if (st.themeMode == m) { { Icon(Icons.Default.Check, null, Modifier.size(16.dp)) } } else null,
+                    leadingIcon = if (st.themeMode == m) { { Icon(OcderIcons.Check, null, Modifier.size(16.dp)) } } else null,
                 )
             }
         }
-        Text("Koyu tema saf siyahtır; AMOLED ekranlarda pil dostudur.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) SwitchRow(
             "Duvar kâğıdı renkleri", "Renkleri telefonunun temasından al (zemin yine siyah kalır).", st.dynamicColor, vm::setDynamicColor,
         )
@@ -114,15 +112,17 @@ private fun AppearanceSection(vm: OcderViewModel, st: UiState) {
     }
 }
 
+/** Anahtarlı satır: kısa başlık ekranda, açıklaması "i" düğmesinde. Satırın tamamı dokunulabilir. */
 @Composable
 private fun SwitchRow(title: String, text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Spacer(Modifier.width(12.dp))
-        Switch(checked = checked, onCheckedChange = onChange)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(checked, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f, fill = false))
+        InfoButton(title, text)
+        Spacer(Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 
@@ -133,16 +133,16 @@ private fun ClaudeCodeSection(vm: OcderViewModel, st: UiState) {
     var cmd by remember(st.settings) { mutableStateOf(st.settings["claudeCmd"]?.ifBlank { null } ?: "claude") }
     val manager = st.settings["managerAgentId"].orEmpty()
     var pickOpen by remember { mutableStateOf(false) }
-    OutlinedTextField(cmd, { cmd = it.take(200) }, label = { Text("Claude Code komutu") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-    Button(onClick = { vm.saveSettings(mapOf("claudeCmd" to cmd.trim())) }) { Text("Komutu kaydet") }
-    Text(
-        "Claude Code hesabı eklemek için Hesaplar > + ile sağlayıcı olarak \"Claude Code\" seç, sonra hesapta \"Termux'ta giriş yap\".",
-        style = MaterialTheme.typography.bodySmall,
+    FormField(
+        cmd, { cmd = it.take(200) }, "Claude Code komutu", infoTitle = "Claude Code hesabı",
+        info = "Claude Code hesabı eklemek için Hesaplar > + ile sağlayıcı olarak \"Claude Code\" seç, sonra hesapta \"Termux'ta giriş yap\".",
     )
-    Box {
+    Button(shape = MaterialTheme.shapes.small, onClick = { vm.saveSettings(mapOf("claudeCmd" to cmd.trim())) }) { Text("Komutu kaydet") }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.weight(1f, fill = false)) {
         TextButton(onClick = { pickOpen = true }) {
             Text("Baş yönetici: " + (st.agents.firstOrNull { it.id == manager }?.name ?: "yok"))
-            Icon(Icons.Default.ArrowDropDown, null)
+            Icon(OcderIcons.ChevronDown, null)
         }
         DropdownMenu(expanded = pickOpen, onDismissRequest = { pickOpen = false }) {
             DropdownMenuItem(text = { Text("yok") }, onClick = { pickOpen = false; vm.saveSettings(mapOf("managerAgentId" to "")) })
@@ -151,19 +151,19 @@ private fun ClaudeCodeSection(vm: OcderViewModel, st: UiState) {
             }
         }
     }
-    Text(
-        "Baş yönetici hedefleri planlar, takılan görevleri devralır ve MCP araçlarıyla panoyu yönetir. Tercihen bir Claude Code hesabı seç.",
-        style = MaterialTheme.typography.bodySmall,
-    )
+        InfoButton("Baş yönetici", "Baş yönetici hedefleri planlar, takılan görevleri devralır ve MCP araçlarıyla panoyu yönetir. Tercihen bir Claude Code hesabı seç.")
+    }
     val mcp = st.mcp
     if (mcp == null) Text("MCP bilgisi alınamadı.", style = MaterialTheme.typography.bodySmall)
     else {
-        Text("MCP adresi: ${mcp.url}", style = MaterialTheme.typography.bodySmall)
-        Text(
-            "Claude Code'a Ocder araçlarını eklemek için bu komutu Termux'ta bir kez çalıştır. Komut, MCP erişim anahtarını içerir; başkasıyla paylaşma.",
-            style = MaterialTheme.typography.bodySmall,
-        )
-        OutlinedButton(onClick = {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("MCP adresi: ${mcp.url}", style = MaterialTheme.typography.bodySmall.copy(fontFamily = OcderMono), modifier = Modifier.weight(1f))
+            InfoButton(
+                "MCP ekleme komutu",
+                "Claude Code'a Ocder araçlarını eklemek için bu komutu Termux'ta bir kez çalıştır. Komut, MCP erişim anahtarını içerir; başkasıyla paylaşma.",
+            )
+        }
+        OutlinedButton(shape = MaterialTheme.shapes.small, onClick = {
             ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("ocder mcp", mcp.addCommand))
             vm.say("Komut kopyalandı.")
         }) { Text("MCP ekleme komutunu kopyala") }

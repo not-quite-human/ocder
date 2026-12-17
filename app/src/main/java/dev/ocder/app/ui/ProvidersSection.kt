@@ -13,13 +13,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
+import androidx.compose.material3.Surface
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -54,8 +49,8 @@ fun KeysSection(vm: OcderViewModel, st: UiState) {
     if (st.keys.isEmpty()) Text("Henüz anahtar yok. Gemini, ChatGPT ya da Claude ajanı için önce anahtar ekle.", style = MaterialTheme.typography.bodySmall)
     st.keys.forEach { k ->
         val users = st.agents.filter { k.id in it.keyIds }.joinToString { it.name }
-        Card(Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("${k.label} · ${kindLabel(k.provider)}", style = MaterialTheme.typography.bodyMedium)
                     Text("${k.hint} · ${k.requestsPerMin} istek/dk · ${k.tokensPerMin} token/dk" + limits(k.dailyTokenLimit, k.dailyCostLimit), style = MaterialTheme.typography.labelSmall)
@@ -65,7 +60,7 @@ fun KeysSection(vm: OcderViewModel, st: UiState) {
             }
         }
     }
-    OutlinedButton(onClick = { adding = true }) { Text("+ Anahtar ekle") }
+    OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { adding = true }) { Text("+ Anahtar ekle") }
     if (adding) AddKeyDialog(onAdd = { vm.addKey(it); adding = false }, onDismiss = { adding = false })
 }
 
@@ -139,8 +134,8 @@ fun RoutingSection(vm: OcderViewModel, st: UiState) {
     GroupHeader("Roller", "Yönlendirme nasıl çalışır?",
         "Görev bir role düşünce o rolün listesindeki ilk müsait hesap kullanılır: boşta, sınırda değil ve bütçesi var. Liste boşsa hedefin üyeleri kullanılır.")
     st.roles.forEach { r ->
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(10.dp)) {
+        Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            Column(Modifier.padding(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(r.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                     if (!r.builtIn) TextButton(onClick = { vm.deleteRole(r.id) }) { Text("Sil") }
@@ -149,16 +144,16 @@ fun RoutingSection(vm: OcderViewModel, st: UiState) {
                     val a = st.agents.firstOrNull { it.id == id }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("${i + 1}. ${a?.name ?: id}" + (a?.let { " · ${kindLabel(it.kind)}" } ?: ""), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                        IconButton(enabled = i > 0, onClick = { vm.setRoleAgents(r.id, r.agentIds.toMutableList().apply { add(i - 1, removeAt(i)) }) }) { Icon(Icons.Default.KeyboardArrowUp, "yukarı") }
-                        IconButton(enabled = i < r.agentIds.size - 1, onClick = { vm.setRoleAgents(r.id, r.agentIds.toMutableList().apply { add(i + 1, removeAt(i)) }) }) { Icon(Icons.Default.KeyboardArrowDown, "aşağı") }
-                        IconButton(onClick = { vm.setRoleAgents(r.id, r.agentIds - id) }) { Icon(Icons.Default.Close, "çıkar") }
+                        IconButton(enabled = i > 0, onClick = { vm.setRoleAgents(r.id, r.agentIds.toMutableList().apply { add(i - 1, removeAt(i)) }) }) { Icon(OcderIcons.ChevronUp, "yukarı") }
+                        IconButton(enabled = i < r.agentIds.size - 1, onClick = { vm.setRoleAgents(r.id, r.agentIds.toMutableList().apply { add(i + 1, removeAt(i)) }) }) { Icon(OcderIcons.ChevronDown, "aşağı") }
+                        IconButton(onClick = { vm.setRoleAgents(r.id, r.agentIds - id) }) { Icon(OcderIcons.Close, "çıkar") }
                     }
                 }
                 AgentAdder(st.agents.filter { it.id !in r.agentIds }) { vm.setRoleAgents(r.id, r.agentIds + it) }
             }
         }
     }
-    OutlinedButton(onClick = { newRole = true }) { Text("+ Rol ekle") }
+    OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { newRole = true }) { Text("+ Rol ekle") }
     if (newRole) NewRoleDialog(onCreate = { id, n -> vm.createRole(id, n); newRole = false }, onDismiss = { newRole = false })
 }
 
@@ -167,7 +162,7 @@ private fun AgentAdder(agents: List<AgentDto>, onAdd: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     if (agents.isEmpty()) return
     Box {
-        TextButton(onClick = { open = true }) { Text("+ Ajan ekle"); Icon(Icons.Default.ArrowDropDown, null) }
+        TextButton(onClick = { open = true }) { Text("+ Ajan ekle"); Icon(OcderIcons.ChevronDown, null) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             agents.forEach { a -> DropdownMenuItem(text = { Text("${a.name} · ${kindLabel(a.kind)}") }, onClick = { open = false; onAdd(a.id) }) }
         }

@@ -11,9 +11,12 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,10 +32,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -45,7 +44,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import dev.ocder.app.termux.Termux
 
@@ -80,15 +78,18 @@ fun SetupScreen(vm: OcderViewModel, st: UiState, modifier: Modifier = Modifier, 
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            BrandMark(size = 56.dp, animated = st.busy != null)
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text("Ocder'i kuralım", style = MaterialTheme.typography.headlineSmall)
-                Text("$done/4 adım tamam", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            }
-            TextButton(onClick = onHelp) { Icon(Icons.Default.Info, null); Spacer(Modifier.width(4.dp)); Text("Yardım") }
+            BrandMark(size = 28.dp, intro = true)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onHelp) { Text("Yardım") }
         }
-        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Ocder'i kuralım", style = MaterialTheme.typography.displaySmall)
+            Text("$done/4 adım tamam", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        LinearProgressIndicator(
+            progress = { progress }, modifier = Modifier.fillMaxWidth(),
+            trackColor = MaterialTheme.colorScheme.outlineVariant, drawStopIndicator = {}, gapSize = 0.dp,
+        )
 
         steps.forEachIndexed { i, s -> StepRow(i, s, done = i < done, current = i == done) }
 
@@ -114,7 +115,7 @@ fun SetupScreen(vm: OcderViewModel, st: UiState, modifier: Modifier = Modifier, 
                         else PrimaryButton("İzin ver ve kur", idle) { perm.launch(Termux.PERMISSION) }
                         SelectionContainer {
                             Text(
-                                ALLOW_CMD, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall,
+                                ALLOW_CMD, fontFamily = OcderMono, style = MaterialTheme.typography.bodySmall,
                                 modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.small).padding(10.dp),
                             )
                         }
@@ -147,14 +148,16 @@ fun SetupScreen(vm: OcderViewModel, st: UiState, modifier: Modifier = Modifier, 
                 }
             }
         }
-        OutlinedButton(onClick = { vm.recheck() }, enabled = st.busy == null, modifier = Modifier.fillMaxWidth()) { Text("Yeniden kontrol et") }
+        OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { vm.recheck() }, enabled = st.busy == null, modifier = Modifier.fillMaxWidth()) { Text("Yeniden kontrol et") }
 
         if (done >= 1) OcderCard {
-            Text("Arka planda kapanmasın", style = MaterialTheme.typography.titleSmall)
-            Text(
-                "Bazı telefonlar Termux'u pil tasarrufu için kapatır. Termux'un uygulama bilgisinde pil kullanımını \"Kısıtlanmamış\" yap.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Arka planda kapanmasın", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                InfoButton(
+                    "Arka planda kapanmasın",
+                    "Bazı telefonlar Termux'u pil tasarrufu için kapatır. Termux'un uygulama bilgisinde pil kullanımını \"Kısıtlanmamış\" yap.",
+                )
+            }
             TextButton(onClick = {
                 runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${Termux.PKG}"))) }
             }) { Text("Termux ayarlarını aç") }
@@ -164,9 +167,9 @@ fun SetupScreen(vm: OcderViewModel, st: UiState, modifier: Modifier = Modifier, 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Kayıt", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 TextButton(onClick = { copyText(ctx, "ocder-log", st.log) }) { Text("Kopyala") }
-                TextButton(onClick = { shareText(ctx, "Ocder kurulum kaydı", st.log) }) { Icon(Icons.Default.Share, null); Spacer(Modifier.width(4.dp)); Text("Paylaş") }
+                TextButton(onClick = { shareText(ctx, "Ocder kurulum kaydı", st.log) }) { Icon(OcderIcons.Share, null); Spacer(Modifier.width(4.dp)); Text("Paylaş") }
             }
-            SelectionContainer { Text(st.log, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall) }
+            SelectionContainer { Text(st.log, fontFamily = OcderMono, style = MaterialTheme.typography.bodySmall) }
         }
         Spacer(Modifier.height(8.dp))
     }
@@ -174,24 +177,28 @@ fun SetupScreen(vm: OcderViewModel, st: UiState, modifier: Modifier = Modifier, 
 
 @Composable
 private fun PrimaryButton(text: String, enabled: Boolean, onClick: () -> Unit) {
-    Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text(text) }
+    Button(shape = MaterialTheme.shapes.small, onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text(text) }
 }
 
 @Composable
 private fun StepRow(i: Int, s: SetupStep, done: Boolean, current: Boolean) {
-    val c = when { done -> Tone.SUCCESS.color(); current -> MaterialTheme.colorScheme.primary; else -> MaterialTheme.colorScheme.outlineVariant }
-    Row(verticalAlignment = Alignment.Top) {
-        Box(Modifier.size(28.dp).background(c.copy(alpha = if (done || current) 0.18f else 0.1f), CircleShape), contentAlignment = Alignment.Center) {
-            AnimatedContent(done, transitionSpec = { scaleIn() + fadeIn() togetherWith fadeOut() }, label = "step") { d ->
-                if (d) Icon(Icons.Default.Check, null, tint = c, modifier = Modifier.size(16.dp))
-                else Text("${i + 1}", style = MaterialTheme.typography.labelLarge, color = c)
+    val green = Tone.SUCCESS.color()
+    val ring = when { done -> green; current -> MaterialTheme.colorScheme.onSurface; else -> MaterialTheme.colorScheme.outline }
+    Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.Top) {
+        Box(
+            Modifier.size(28.dp).clip(CircleShape).background(if (done) green else Color.Transparent).border(1.5.dp, ring, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            AnimatedContent(done, transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(100)) }, label = "step") { d ->
+                if (d) Icon(OcderIcons.Check, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
+                else Text("${i + 1}", style = MaterialTheme.typography.labelLarge, color = ring)
             }
         }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f).padding(top = 3.dp)) {
             Text(
-                s.title, style = MaterialTheme.typography.titleSmall,
-                color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                s.title, style = MaterialTheme.typography.titleMedium,
+                color = if (current) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
             )
             AnimatedVisibility(current) {
                 Text(s.text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

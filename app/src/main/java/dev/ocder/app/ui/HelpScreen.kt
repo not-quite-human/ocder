@@ -16,10 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -30,7 +26,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import dev.ocder.app.BuildConfig
 import dev.ocder.shared.DoctorDto
@@ -63,12 +58,12 @@ fun HelpScreen(vm: OcderViewModel, st: UiState, online: Boolean, onReplayIntro: 
         ScreenHeader("Yardım", "Sistem kontrolü ve sık sorulanlar")
 
         OcderCard {
-            Text("Sistem kontrolü", style = MaterialTheme.typography.titleMedium)
-            Text(
+            TitleWithInfo(
+                "Sistem kontrolü", "Sistem kontrolü",
                 "Termux'taki araçları (Java, git, gh, OpenCode, Claude Code), klasör izinlerini ve depolama erişimini denetler.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.titleMedium,
             )
-            if (online) Button(enabled = st.busy == null, onClick = { vm.runDoctor() }) { Text(if (st.doctor == null) "Kontrol et" else "Yeniden kontrol et") }
+            if (online) Button(shape = MaterialTheme.shapes.small, enabled = st.busy == null, onClick = { vm.runDoctor() }) { Text(if (st.doctor == null) "Kontrol et" else "Yeniden kontrol et") }
             else Text("Kontrol için önce kurulumu bitir; daemon çalışınca burası açılır.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             AnimatedVisibility(st.doctor != null, enter = expandVertically() + fadeIn()) {
                 st.doctor?.let { DoctorResults(it) { text -> copyText(ctx, "ocder-doctor", text) } }
@@ -82,13 +77,13 @@ fun HelpScreen(vm: OcderViewModel, st: UiState, online: Boolean, onReplayIntro: 
 
         OcderCard {
             Text("Kurulum komutu", style = MaterialTheme.typography.titleSmall)
-            SelectionContainer { Text(ALLOW_CMD, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall) }
+            SelectionContainer { Text(ALLOW_CMD, fontFamily = OcderMono, style = MaterialTheme.typography.bodySmall) }
             TextButton(onClick = { copyText(ctx, "termux", ALLOW_CMD) }) { Text("Kopyala") }
         }
 
-        OutlinedButton(onClick = onReplayIntro, modifier = Modifier.fillMaxWidth()) { Text("Tanıtımı tekrar göster") }
+        OutlinedButton(shape = MaterialTheme.shapes.small, onClick = onReplayIntro, modifier = Modifier.fillMaxWidth()) { Text("Tanıtımı tekrar göster") }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            BrandMark(size = 28.dp)
+            BrandMark(size = 22.dp)
             Spacer(Modifier.width(10.dp))
             Text(
                 "Ocder ${BuildConfig.VERSION_NAME}" + (st.health?.version?.let { " · daemon $it" } ?: ""),
@@ -107,14 +102,14 @@ private fun DoctorResults(d: DoctorDto, onCopy: (String) -> Unit) {
             val tone = when { c.ok -> Tone.SUCCESS; c.required -> Tone.DANGER; else -> Tone.WARNING }
             Row(verticalAlignment = Alignment.Top) {
                 Icon(
-                    when { c.ok -> Icons.Default.CheckCircle; c.required -> Icons.Default.Close; else -> Icons.Default.Info },
+                    when { c.ok -> OcderIcons.Done; c.required -> OcderIcons.Close; else -> OcderIcons.Info },
                     null, tint = tone.color(), modifier = Modifier.size(20.dp),
                 )
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(c.name + if (!c.required) " (isteğe bağlı)" else "", style = MaterialTheme.typography.bodyMedium)
                     Text(c.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    c.hint?.takeIf { !c.ok }?.let { Text(it, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.primary) }
+                    c.hint?.takeIf { !c.ok }?.let { Text(it, style = MaterialTheme.typography.bodySmall, fontFamily = OcderMono, color = MaterialTheme.colorScheme.primary) }
                 }
             }
         }

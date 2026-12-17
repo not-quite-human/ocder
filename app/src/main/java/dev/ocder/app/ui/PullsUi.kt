@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -78,7 +76,7 @@ fun openGithub(ctx: android.content.Context, url: String?) {
 fun MergeMethodPicker(selected: MergeMethod, onPick: (MergeMethod) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        TextButton(onClick = { open = true }) { Text("Yöntem: ${methodLabel(selected)}"); Icon(Icons.Default.ArrowDropDown, null) }
+        TextButton(onClick = { open = true }) { Text("Yöntem: ${methodLabel(selected)}"); Icon(OcderIcons.ChevronDown, null) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             MergeMethod.entries.forEach { m -> DropdownMenuItem(text = { Text(methodLabel(m)) }, onClick = { open = false; onPick(m) }) }
         }
@@ -172,7 +170,7 @@ fun PullDetailDialog(vm: OcderViewModel, st: UiState, account: String, repo: Str
                 d.checks.forEach { c -> Text("${checksLabel(c.state).take(1)} ${c.name}", color = checksColor(c.state), style = MaterialTheme.typography.bodySmall) }
                 if (pr.checks == CheckState.FAILURE) TextButton(onClick = { vm.loadPullLog(account, repo, pr.number) }) { Text("Hata özetini göster") }
                 st.pullLog?.let { log ->
-                    SelectionContainer { Text(log, style = MaterialTheme.typography.bodySmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace) }
+                    SelectionContainer { Text(log, style = MaterialTheme.typography.bodySmall, fontFamily = OcderMono) }
                 }
 
                 HorizontalDivider(Modifier.padding(vertical = 6.dp))

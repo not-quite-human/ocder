@@ -4,10 +4,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.DateRange
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Arrangement
@@ -22,13 +18,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -78,12 +70,12 @@ fun PlaybooksScreen(vm: OcderViewModel, st: UiState) {
     ) {
         item {
             ScreenHeader("Otomasyon", "Sıralı prompt'lar: saatte, bir iş bitince ya da elle çalışır") {
-                Button(onClick = { creating = true }) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(4.dp)); Text("Yeni") }
+                Button(shape = MaterialTheme.shapes.small, onClick = { creating = true }) { Icon(OcderIcons.Add, null); Spacer(Modifier.width(4.dp)); Text("Yeni") }
             }
         }
         if (st.playbooks.isEmpty()) item {
             EmptyState(
-                Icons.Default.DateRange, "Henüz playbook yok",
+                OcderIcons.Automation, "Henüz playbook yok",
                 "Örneğin her sabah testleri çalıştırıp sonucu özetleyen bir playbook yazabilirsin. Her adım Pano'ya görev olarak girer.",
                 "İlk playbook'u yaz",
             ) { creating = true }
@@ -101,7 +93,7 @@ fun PlaybooksScreen(vm: OcderViewModel, st: UiState) {
                 Text("${p.steps.size} adım · " + (p.triggers.joinToString { triggerLabel(it, st) }.ifEmpty { "yalnızca elle" }), style = MaterialTheme.typography.labelSmall)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (running) StatusChip("çalışıyor", Tone.ACTIVE, pulsing = true)
-                    else FilledTonalButton(onClick = { vm.runPlaybook(p.id) }) { Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(4.dp)); Text("Çalıştır") }
+                    else FilledTonalButton(shape = MaterialTheme.shapes.small, onClick = { vm.runPlaybook(p.id) }) { Icon(OcderIcons.Play, null); Spacer(Modifier.width(4.dp)); Text("Çalıştır") }
                     Spacer(Modifier.weight(1f))
                     TextButton(onClick = { editing = p }) { Text("Düzenle") }
                     TextButton(onClick = { deleting = p }) { Text("Sil", color = MaterialTheme.colorScheme.error) }
@@ -135,8 +127,8 @@ private fun runLabel(s: RunState) = when (s) { RunState.RUNNING -> "çalışıyo
 
 @Composable
 private fun RunCard(r: RunDto, expanded: Boolean, onToggle: () -> Unit, onStop: () -> Unit) {
-    Card(Modifier.fillMaxWidth().clickable(onClick = onToggle)) {
-        Column(Modifier.padding(10.dp)) {
+    Surface(Modifier.fillMaxWidth().clickable(onClick = onToggle), shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("${r.playbookName} · ${runLabel(r.state)}", style = MaterialTheme.typography.bodyMedium,
@@ -234,7 +226,8 @@ private fun PlaybookEditor(p: PlaybookDto?, st: UiState, onSave: (NewPlaybook) -
                 TextButton(onClick = { triggers.add(TriggerDraft(TriggerDto(TriggerKind.CRON))) }) { Text("+ Tetik ekle") }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(catchUp, { catchUp = it })
-                    Text("Telefon uykudayken kaçan zamanlı tetik uyanınca bir kez çalışsın", style = MaterialTheme.typography.bodySmall)
+                    Text("Kaçan tetiği telafi et", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    InfoButton("Kaçan tetik", "Telefon uykudayken kaçan zamanlı tetik, telefon uyanınca bir kez çalışır.")
                 }
 
                 HorizontalDivider()
@@ -277,11 +270,11 @@ private val TRIGGER_KINDS = listOf(
 
 @Composable
 private fun TriggerEditor(t: TriggerDraft, st: UiState, selfId: String?, onRemove: () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(8.dp)) {
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { Picker("Tür", TRIGGER_KINDS.first { it.first == t.kind }.second, TRIGGER_KINDS) { t.kind = it } }
-                IconButton(onClick = onRemove) { Icon(Icons.Default.Close, "kaldır") }
+                IconButton(onClick = onRemove) { Icon(OcderIcons.Close, "kaldır") }
             }
             when (t.kind) {
                 TriggerKind.CRON -> {
@@ -311,13 +304,13 @@ private val ERRORS = listOf(OnErrorKind.STOP to "Dur", OnErrorKind.SKIP to "Atla
 
 @Composable
 private fun StepEditor(i: Int, s: StepDraft, st: UiState, onUp: (() -> Unit)?, onDown: (() -> Unit)?, onRemove: (() -> Unit)?) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(8.dp)) {
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("${i + 1}. adım", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                IconButton(enabled = onUp != null, onClick = { onUp?.invoke() }) { Icon(Icons.Default.KeyboardArrowUp, "yukarı") }
-                IconButton(enabled = onDown != null, onClick = { onDown?.invoke() }) { Icon(Icons.Default.KeyboardArrowDown, "aşağı") }
-                IconButton(enabled = onRemove != null, onClick = { onRemove?.invoke() }) { Icon(Icons.Default.Close, "sil") }
+                IconButton(enabled = onUp != null, onClick = { onUp?.invoke() }) { Icon(OcderIcons.ChevronUp, "yukarı") }
+                IconButton(enabled = onDown != null, onClick = { onDown?.invoke() }) { Icon(OcderIcons.ChevronDown, "aşağı") }
+                IconButton(enabled = onRemove != null, onClick = { onRemove?.invoke() }) { Icon(OcderIcons.Close, "sil") }
             }
             Picker("Hedef", TARGETS.first { it.first == s.target }.second, TARGETS) { s.target = it }
             when (s.target) {
