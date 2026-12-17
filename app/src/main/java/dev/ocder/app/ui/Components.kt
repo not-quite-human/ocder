@@ -333,7 +333,9 @@ fun TitleWithInfo(title: String, infoTitle: String, info: String, style: TextSty
 @Composable
 fun <T> PickerField(
     label: String, value: T, options: List<T>, display: (T) -> String,
-    modifier: Modifier = Modifier, info: Pair<String, String>? = null, onPick: (T) -> Unit,
+    modifier: Modifier = Modifier, info: Pair<String, String>? = null,
+    /** "i" düğmesinin yerine kendi düğmesi (ör. sağlayıcının kurulum rehberi). */
+    infoButton: (@Composable () -> Unit)? = null, onPick: (T) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
     Box(modifier.fillMaxWidth()) {
@@ -342,7 +344,7 @@ fun <T> PickerField(
             label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             trailingIcon = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    info?.let { (t, text) -> InfoButton(t, text) }
+                    if (infoButton != null) infoButton() else info?.let { (t, text) -> InfoButton(t, text) }
                     Icon(OcderIcons.ChevronDown, null, Modifier.padding(end = 12.dp).size(20.dp).clickable { open = true })
                 }
             },
@@ -351,7 +353,7 @@ fun <T> PickerField(
         )
         // Metin kutusu salt okunur; dokunuşu üstteki şeffaf katman alır ("i" düğmesinin alanı hariç).
         Box(
-            Modifier.matchParentSize().padding(top = 8.dp, end = if (info != null) 84.dp else 0.dp)
+            Modifier.matchParentSize().padding(top = 8.dp, end = if (info != null || infoButton != null) 84.dp else 0.dp)
                 .clip(MaterialTheme.shapes.small).clickable(onClickLabel = label) { open = true },
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {

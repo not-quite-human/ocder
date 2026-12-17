@@ -488,7 +488,8 @@ fun kindLabel(k: AgentKind) = when (k) {
 fun KindPicker(selected: AgentKind, apiOnly: Boolean = false, onPick: (AgentKind) -> Unit) {
     val kinds = listOf(AgentKind.OPENCODE, AgentKind.CLAUDE_CODE, AgentKind.GEMINI, AgentKind.OPENAI, AgentKind.ANTHROPIC)
         .filter { !apiOnly || (it != AgentKind.OPENCODE && it != AgentKind.CLAUDE_CODE) }
-    PickerField("Sağlayıcı", selected, kinds, ::kindLabel, onPick = onPick)
+    // "i" düğmesi seçili sağlayıcının Termux kurulum rehberini açar.
+    PickerField("Sağlayıcı", selected, kinds, ::kindLabel, infoButton = { InstallGuideButton(selected) }, onPick = onPick)
 }
 
 @Composable
