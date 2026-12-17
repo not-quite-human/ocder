@@ -598,6 +598,19 @@ data class NewPlaybook(
     val catchUp: Boolean = true,
 )
 
+/** Yapay zekâya playbook yazdırma isteği: ne istendiği, yazacak hesap ve (düzenleme için) var olan playbook. */
+@Serializable
+data class PlaybookDraftRequest(
+    val description: String,
+    val agentId: String,
+    val workspaceId: String? = null,
+    val playbookId: String? = null,
+)
+
+/** Yapay zekânın yazdığı, doğrulanmış ama kaydedilmemiş playbook; kullanıcı bakıp kaydeder. */
+@Serializable
+data class PlaybookDraftDto(val playbook: NewPlaybook, val note: String? = null)
+
 @Serializable enum class RunState { RUNNING, DONE, FAILED, STOPPED }
 @Serializable enum class StepRunState { PENDING, RUNNING, WAITING, DONE, FAILED, SKIPPED }
 

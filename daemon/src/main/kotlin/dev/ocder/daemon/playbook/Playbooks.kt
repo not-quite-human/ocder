@@ -93,6 +93,11 @@ class Playbooks(
         events.emit("playbook.deleted", "id" to id)
     }
 
+    /** Kaydetmeden doğrular (yapay zekânın yazdığı taslak için). */
+    fun check(req: NewPlaybook) {
+        validate(PlaybookDto("taslak00", req.name.trim(), req.description.trim(), req.enabled, req.workspaceId, req.steps, req.triggers, req.catchUp, nowMillis()))
+    }
+
     fun validate(p: PlaybookDto): PlaybookDto {
         require(p.name.length in 1..60) { "ad 1-60 karakter olmalı" }
         require(p.description.length <= 2000) { "açıklama çok uzun" }

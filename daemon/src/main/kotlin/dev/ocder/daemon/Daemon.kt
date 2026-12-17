@@ -123,6 +123,11 @@ class Daemon(val paths: OcderPaths, val version: String) : Closeable {
         testCommandOf = { workspaces.get(it)?.testCommand?.takeIf { c -> c.isNotBlank() } },
     )
 
+    /** Yapay zekâya playbook yazdırma (panelde "Yapay zekâya yazdır"). */
+    val playbookWriter = dev.ocder.daemon.playbook.PlaybookWriter(
+        runtime, validate = { playbooks.check(it) }, agents = { opencode.list() }, roles = { router.list() }, workspaces = { workspaces.list() },
+    )
+
     val summary: dev.ocder.daemon.mcp.Summary = dev.ocder.daemon.mcp.Summary(board, workspaces, agents = { opencode.list() }, pendingApprovals = { approvals.list().size })
 
     /** Anahtarın erişebildiği modeller (anahtarı da dener). */

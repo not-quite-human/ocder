@@ -18,6 +18,8 @@ import dev.ocder.shared.BudgetStatusDto
 import dev.ocder.shared.NewApiKey
 import dev.ocder.shared.NewPlaybook
 import dev.ocder.shared.NewRole
+import dev.ocder.shared.PlaybookDraftDto
+import dev.ocder.shared.PlaybookDraftRequest
 import dev.ocder.shared.PlaybookDto
 import dev.ocder.shared.RoleDto
 import dev.ocder.shared.RolePatch
@@ -97,6 +99,9 @@ data class UiState(
     val usage: BudgetStatusDto? = null,
     val playbooks: List<PlaybookDto> = emptyList(),
     val playbookRuns: List<RunDto> = emptyList(),
+    /** Yapay zekânın yazdığı, henüz kaydedilmemiş playbook ve (düzenlemeyse) hangi playbook'un yerine geçeceği. */
+    val playbookDraft: PlaybookDraftDto? = null,
+    val playbookDraftFor: String? = null,
     /** 3.10 Depo adına göre açık PR'lar ve açık olan PR ayrıntısı. */
     val pulls: Map<String, List<PullRequestDto>> = emptyMap(),
     val pullDetail: PrDetailDto? = null,
@@ -545,6 +550,11 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
         if (id == null) api.createPlaybook(p) else api.updatePlaybook(id, p)
         refreshAll()
     }
+    fun draftPlaybook(description: String, agentId: String, workspaceId: String?, playbookId: String?) = run("Yapay zekâ playbook yazıyor…") {
+        val d = api.draftPlaybook(PlaybookDraftRequest(description, agentId, workspaceId, playbookId))
+        _state.update { it.copy(playbookDraft = d, playbookDraftFor = playbookId) }
+    }
+    fun clearPlaybookDraft() = _state.update { it.copy(playbookDraft = null, playbookDraftFor = null) }
     fun setPlaybookEnabled(p: PlaybookDto, enabled: Boolean) = run(null) {
         api.updatePlaybook(p.id, NewPlaybook(p.name, p.description, enabled, p.workspaceId, p.steps, p.triggers, p.catchUp)); refreshAll()
     }
