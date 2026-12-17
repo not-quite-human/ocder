@@ -21,14 +21,14 @@ enum class GuideSupport(val label: String, val tone: Tone) {
 }
 
 /** Rehberde bir adım: kısa açıklama ve isteğe bağlı, tek başına kopyalanabilen komut. */
-data class GuideStep(val text: String, val command: String? = null)
+data class InstallStep(val text: String, val command: String? = null)
 
 data class InstallGuide(
     val id: String,
     val name: String,
     val support: GuideSupport,
     val summary: String,
-    val steps: List<GuideStep>,
+    val steps: List<InstallStep>,
     val note: String? = null,
     /** Komutların doğrulandığı resmî kaynak. */
     val source: String,
@@ -39,9 +39,9 @@ val installGuides: List<InstallGuide> = listOf(
         id = "opencode", name = "OpenCode", support = GuideSupport.OCDER,
         summary = "Ocder kurulumu OpenCode 1.19.6'yı kendisi indirir, SHA-512 ile doğrular ve glibc-runner ile çalıştırır. Ek bir şey yapman gerekmez.",
         steps = listOf(
-            GuideStep("Kurulumun çalıştığını Termux'ta denetle:", "~/.ocder/bin/opencode --version"),
-            GuideStep("Hesabı Ocder'da oluştur, sonra hesap ekranında ⋮ > Termux'ta giriş yap'a dokun ve sağlayıcının anahtarını OpenCode'a gir."),
-            GuideStep("Termux deposundaki yeni sürümü denemek istersen kur ve Ayarlar > Komutlar'da OpenCode komutunu opencode yap:", "pkg install opencode"),
+            InstallStep("Kurulumun çalıştığını Termux'ta denetle:", "~/.ocder/bin/opencode --version"),
+            InstallStep("Hesabı Ocder'da oluştur, sonra hesap ekranında ⋮ > Termux'ta giriş yap'a dokun ve sağlayıcının anahtarını OpenCode'a gir."),
+            InstallStep("Termux deposundaki yeni sürümü denemek istersen kur ve Ayarlar > Komutlar'da OpenCode komutunu opencode yap:", "pkg install opencode"),
         ),
         note = "opencode.ai'deki resmî komutlar (install betiği ve npm install -g opencode-ai) glibc ister; Termux'ta doğrudan çalışmaz. " +
             "Termux deposundaki sürüm daha yenidir ve Ocder onunla denenmedi.",
@@ -51,12 +51,12 @@ val installGuides: List<InstallGuide> = listOf(
         id = "claude-code", name = "Claude Code", support = GuideSupport.UNSUPPORTED,
         summary = "Anthropic Android'i ve Termux'u desteklemiyor. Güncel sürümlerin Android için ikilisi yayımlanmadığından resmî komut kurulmuş görünse de claude çalışmaz.",
         steps = listOf(
-            GuideStep("Node.js'i kur:", "pkg install nodejs"),
-            GuideStep("Resmî npm komutu (sistem kontrolünün önerdiği):", "npm install -g @anthropic-ai/claude-code"),
-            GuideStep("Çalışıp çalışmadığını dene:", "claude --version"),
-            GuideStep("Resmî olmayan geçici yol: topluluk, Android'de çalışan son sürümü sabitliyor. Anthropic bunu onaylamadı ve eski sürüm yeni modelleri desteklemeyebilir.",
+            InstallStep("Node.js'i kur:", "pkg install nodejs"),
+            InstallStep("Resmî npm komutu (sistem kontrolünün önerdiği):", "npm install -g @anthropic-ai/claude-code"),
+            InstallStep("Çalışıp çalışmadığını dene:", "claude --version"),
+            InstallStep("Resmî olmayan geçici yol: topluluk, Android'de çalışan son sürümü sabitliyor. Anthropic bunu onaylamadı ve eski sürüm yeni modelleri desteklemeyebilir.",
                 "npm install -g @anthropic-ai/claude-code@2.1.112"),
-            GuideStep("claude --version çalışınca hesap ekranında ⋮ > Termux'ta giriş yap'a dokun ve açılan oturumda /login yaz."),
+            InstallStep("claude --version çalışınca hesap ekranında ⋮ > Termux'ta giriş yap'a dokun ve açılan oturumda /login yaz."),
         ),
         note = "Sorun Anthropic'in hata kaydında açık (anthropics/claude-code #50270). Claude Code başka bir yerde kuruluysa yolunu Ayarlar > Claude Code ve MCP'deki Claude Code komutu alanına yazabilirsin.",
         source = "https://code.claude.com/docs/en/setup",
@@ -65,8 +65,8 @@ val installGuides: List<InstallGuide> = listOf(
         id = "codex", name = "OpenAI Codex CLI", support = GuideSupport.TERMUX,
         summary = "OpenAI Android'i resmî olarak listelemiyor, ama Codex Termux'un kendi paket deposunda var.",
         steps = listOf(
-            GuideStep("Termux deposundan kur:", "pkg install codex"),
-            GuideStep("Başlat ve ekrandaki adımlarla ChatGPT hesabınla ya da API anahtarınla giriş yap:", "codex"),
+            InstallStep("Termux deposundan kur:", "pkg install codex"),
+            InstallStep("Başlat ve ekrandaki adımlarla ChatGPT hesabınla ya da API anahtarınla giriş yap:", "codex"),
         ),
         note = "OpenAI'nin npm paketi (npm install -g @openai/codex) yalnızca Linux, macOS ve Windows için ikili getirir; Termux'ta eksik paket hatası verebilir.",
         source = "https://github.com/openai/codex",
@@ -75,9 +75,9 @@ val installGuides: List<InstallGuide> = listOf(
         id = "gemini-cli", name = "Gemini CLI", support = GuideSupport.UNOFFICIAL,
         summary = "Google Termux'u desteklemiyor ama npm paketi genelde kurulur. Node.js 20 ya da üstü gerekir.",
         steps = listOf(
-            GuideStep("Node.js'i kur:", "pkg install nodejs"),
-            GuideStep("Gemini CLI'ı kur:", "npm install -g @google/gemini-cli"),
-            GuideStep("Başlat ve giriş yap:", "gemini"),
+            InstallStep("Node.js'i kur:", "pkg install nodejs"),
+            InstallStep("Gemini CLI'ı kur:", "npm install -g @google/gemini-cli"),
+            InstallStep("Başlat ve giriş yap:", "gemini"),
         ),
         note = "Google'ın duyurusuna göre Gemini CLI 18 Haziran 2026'dan beri Google AI Pro, Ultra ve ücretsiz bireysel hesaplarda çalışmıyor; " +
             "ücretli Gemini API anahtarıyla çalışmaya devam ediyor. Terminal ve anahtarlık için isteğe bağlı yerel modüller Termux'ta derlenemeyebilir; npm bunları atlar.",
@@ -87,7 +87,7 @@ val installGuides: List<InstallGuide> = listOf(
         id = "antigravity", name = "Google Antigravity", support = GuideSupport.UNSUPPORTED,
         summary = "Antigravity IDE ve uygulaması yalnızca macOS, Windows ve Linux içindir. Antigravity CLI'ın resmî komutu macOS ve Linux içindir; Google Android'i listelemiyor ve kullanıcılar Termux'ta çalışmadığını bildiriyor.",
         steps = listOf(
-            GuideStep("Bilgisayarında (macOS ya da Linux) Antigravity CLI'ı kurmak için resmî komut:", "curl -fsSL https://antigravity.google/cli/install.sh | bash"),
+            InstallStep("Bilgisayarında (macOS ya da Linux) Antigravity CLI'ı kurmak için resmî komut:", "curl -fsSL https://antigravity.google/cli/install.sh | bash"),
         ),
         note = "Telefonda Gemini modellerini kullanmak için Ocder'da Gemini API hesabı aç.",
         source = "https://antigravity.google/download",
