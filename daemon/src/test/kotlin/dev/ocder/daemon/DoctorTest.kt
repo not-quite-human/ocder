@@ -18,6 +18,11 @@ class DoctorTest {
         assertFalse(oc.ok); assertFalse(oc.required); assertNotNull(oc.hint)
         assertTrue(r.checks.first { it.name == "java" }.ok)
         assertTrue(r.checks.first { it.name == "~/.ocder izinleri" }.ok)
+        // Ubuntu (proot-distro) bu makinede yok: yalnızca uyarı, ipucu kurulumu gösterir.
+        val ub = r.checks.first { it.name == "ubuntu" }
+        assertFalse(ub.required)
+        if (!ub.ok) assertEquals(Doctor.UBUNTU_HINT, ub.hint)
+        assertEquals(Doctor.CLAUDE_HINT, r.checks.first { it.name == "claude" }.hint)
     }
 
     @Test fun blankCommandDoesNotCrash() = runBlocking {

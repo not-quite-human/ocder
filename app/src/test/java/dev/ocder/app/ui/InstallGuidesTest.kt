@@ -38,6 +38,13 @@ class InstallGuidesTest {
     }
 
 
+    @Test fun claudeCodeUsesTheOfficialInstallerInUbuntu() {
+        // Termux'ta npm ile kurulan güncel Claude Code çalışmaz; rehber resmî Linux komutunu Ubuntu'da gösterir.
+        val cmds = guidesFor(AgentKind.CLAUDE_CODE).first().steps.mapNotNull { it.command }
+        assertTrue(cmds.contains("curl -fsSL https://claude.ai/install.sh | bash"))
+        assertFalse(cmds.any { it.startsWith("npm ") })
+    }
+
     @Test fun apiAccountsSayNothingToInstall() {
         listOf(AgentKind.GEMINI, AgentKind.OPENAI, AgentKind.ANTHROPIC).forEach { assertNotNull(guideIntro(it)) }
         assertNull(guideIntro(AgentKind.OPENCODE))

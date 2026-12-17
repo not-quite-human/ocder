@@ -106,7 +106,7 @@ class ClaudeCodeRuntime(
                 val pb = ProcessBuilder(argv).directory(root).redirectError(ProcessBuilder.Redirect.appendTo(File(paths.logs, "claude-$agentId.log")))
                 pb.environment().putAll(env(agentId))
                 val p = try { pb.start() } catch (e: Exception) {
-                    return@withContext StreamResult(error = "claude çalıştırılamadı (Termux'ta kurulu mu? Ayarlar > Claude Code komutu): ${e.message}")
+                    return@withContext StreamResult(error = "claude çalıştırılamadı (Ubuntu'da kurulu mu? Yardım > Sistem kontrolü): ${e.message}")
                 }
                 procs[key] = p
                 runCatching { p.outputStream.use { it.write(prompt.toByteArray()) } }

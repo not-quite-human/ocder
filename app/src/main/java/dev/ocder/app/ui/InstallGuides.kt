@@ -3,7 +3,8 @@ package dev.ocder.app.ui
 import dev.ocder.shared.AgentKind
 
 /**
- * Yapay zekâ araçlarının Termux kurulum rehberi (yalnızca veri; ekranı InstallGuideUi.kt'de).
+ * Yapay zekâ araçlarının kurulum rehberi (yalnızca veri; ekranı InstallGuideUi.kt'de).
+ * OpenCode ve Claude Code Termux'ta değil, Ocder'ın Termux içine kurduğu Ubuntu'da (proot-distro) çalışır.
  *
  * Her komut üreticinin resmî belgesinden ya da Termux'un kendi paket deposundan alındı; uydurma komut yok.
  * Resmî Android/Termux desteği olmayan araçlarda bu açıkça yazılır. Komut değişirse kaynağı yeniden oku,
@@ -12,6 +13,8 @@ import dev.ocder.shared.AgentKind
 enum class GuideSupport(val label: String, val tone: Tone) {
     /** Ocder kurulumu aracı kendisi kurar. */
     OCDER("Ocder kurar", Tone.SUCCESS),
+    /** Ubuntu'da (proot-distro) resmî Linux komutuyla elle kurulur. */
+    UBUNTU("Ubuntu'da kurulur", Tone.SUCCESS),
     /** Termux'un resmî paket deposunda var (pkg install). */
     TERMUX("Termux deposunda", Tone.SUCCESS),
     /** Üretici Termux'u desteklemiyor ama çoğu zaman kurulabiliyor. */
@@ -37,38 +40,35 @@ data class InstallGuide(
 val installGuides: List<InstallGuide> = listOf(
     InstallGuide(
         id = "opencode", name = "OpenCode", support = GuideSupport.OCDER,
-        summary = "Ocder kurulumu OpenCode 1.19.6'yı kendisi indirir, SHA-512 ile doğrular ve glibc-runner ile çalıştırır. Ek bir şey yapman gerekmez.",
+        summary = "Ocder kurulumu OpenCode 1.19.6'yı indirir, SHA-512 ile doğrular ve Ubuntu'da (proot-distro) çalıştırır. Ek bir şey yapman gerekmez.",
         steps = listOf(
-            InstallStep("Kurulumun çalıştığını Termux'ta denetle:", "~/.ocder/bin/opencode --version"),
+            InstallStep("Çalıştığını Termux'ta denetle:", "~/.ocder/bin/opencode --version"),
             InstallStep("Hesabı Ocder'da oluştur, sonra hesap ekranında ⋮ > Termux'ta giriş yap'a dokun ve sağlayıcının anahtarını OpenCode'a gir."),
-            InstallStep("Termux deposundaki yeni sürümü denemek istersen kur ve Ayarlar > Komutlar'da OpenCode komutunu opencode yap:", "pkg install opencode"),
         ),
-        note = "opencode.ai'deki resmî komutlar (install betiği ve npm install -g opencode-ai) glibc ister; Termux'ta doğrudan çalışmaz. " +
-            "Termux deposundaki sürüm daha yenidir ve Ocder onunla denenmedi.",
+        note = "Resmî OpenCode ikilisi glibc ister; Termux'ta (bionic) doğrudan çalışmaz. Bu yüzden Ocder onu Ubuntu'da çalıştırır.",
         source = "https://opencode.ai/docs",
     ),
     InstallGuide(
-        id = "claude-code", name = "Claude Code", support = GuideSupport.UNSUPPORTED,
-        summary = "Anthropic Android'i ve Termux'u desteklemiyor. Güncel sürümlerin Android için ikilisi yayımlanmadığından resmî komut kurulmuş görünse de claude çalışmaz.",
+        id = "claude-code", name = "Claude Code", support = GuideSupport.OCDER,
+        summary = "Anthropic Android'i desteklemiyor ama Claude Code'un Linux sürümü Ubuntu'da çalışır. Ocder kurulumu Ubuntu'yu (proot-distro) ve Claude Code'u resmî komutla kurar.",
         steps = listOf(
-            InstallStep("Node.js'i kur:", "pkg install nodejs"),
-            InstallStep("Resmî npm komutu (sistem kontrolünün önerdiği):", "npm install -g @anthropic-ai/claude-code"),
-            InstallStep("Çalışıp çalışmadığını dene:", "claude --version"),
-            InstallStep("Resmî olmayan geçici yol: topluluk, Android'de çalışan son sürümü sabitliyor. Anthropic bunu onaylamadı ve eski sürüm yeni modelleri desteklemeyebilir.",
-                "npm install -g @anthropic-ai/claude-code@2.1.112"),
-            InstallStep("claude --version çalışınca hesap ekranında ⋮ > Termux'ta giriş yap'a dokun ve açılan oturumda /login yaz."),
+            InstallStep("Çalıştığını Termux'ta denetle:", "~/.ocder/bin/claude --version"),
+            InstallStep("Hesap ekranında ⋮ > Termux'ta giriş yap'a dokun ve açılan oturumda /login yaz."),
+            InstallStep("Kurulum Claude Code'u kuramadıysa Termux'ta Ubuntu'yu aç:", "proot-distro login ubuntu"),
+            InstallStep("Ubuntu'da Anthropic'in resmî komutunu çalıştır, sonra exit ile çık:", "curl -fsSL https://claude.ai/install.sh | bash"),
         ),
-        note = "Sorun Anthropic'in hata kaydında açık (anthropics/claude-code #50270). Claude Code başka bir yerde kuruluysa yolunu Ayarlar > Claude Code ve MCP'deki Claude Code komutu alanına yazabilirsin.",
+        note = "Termux'ta npm ile kurulan güncel sürümler çalışmaz (anthropics/claude-code #50270). Claude Code en az 4 GB RAM ister; Ubuntu yaklaşık 1-2 GB yer kaplar.",
         source = "https://code.claude.com/docs/en/setup",
     ),
     InstallGuide(
-        id = "codex", name = "OpenAI Codex CLI", support = GuideSupport.TERMUX,
-        summary = "OpenAI Android'i resmî olarak listelemiyor, ama Codex Termux'un kendi paket deposunda var.",
+        id = "codex", name = "OpenAI Codex CLI", support = GuideSupport.UBUNTU,
+        summary = "OpenAI Android'i listelemiyor; Codex'in Linux arm64 sürümü Ubuntu'da çalışır.",
         steps = listOf(
-            InstallStep("Termux deposundan kur:", "pkg install codex"),
-            InstallStep("Başlat ve ekrandaki adımlarla ChatGPT hesabınla ya da API anahtarınla giriş yap:", "codex"),
+            InstallStep("Termux'ta Ubuntu'yu aç (Ocder kurulumu kurar):", "proot-distro login ubuntu"),
+            InstallStep("Ubuntu'da OpenAI'nin resmî kurulum komutunu çalıştır:", "curl -fsSL https://chatgpt.com/codex/install.sh | sh"),
+            InstallStep("Başlat ve ChatGPT hesabınla ya da API anahtarınla giriş yap:", "codex"),
         ),
-        note = "OpenAI'nin npm paketi (npm install -g @openai/codex) yalnızca Linux, macOS ve Windows için ikili getirir; Termux'ta eksik paket hatası verebilir.",
+        note = "Termux deposunda da bir codex paketi var (pkg install codex); Ocder onu denemedi.",
         source = "https://github.com/openai/codex",
     ),
     InstallGuide(

@@ -116,10 +116,10 @@ class Daemon(val paths: OcderPaths, val version: String) : Closeable {
     /** 3.2 Baş yönetici ajan (Ayarlar'da seçilir); silinmişse null. */
     fun managerAgentId(): String? = db.setting("managerAgentId")?.takeIf { it.isNotBlank() && opencode.agents.get(it) != null }
 
-    /** Ayar yoksa kurulumun yazdığı grun sarmalayıcısı (~/.ocder/bin/opencode), o da yoksa PATH'teki opencode. */
+    /** Ayar yoksa kurulumun yazdığı Ubuntu başlatıcısı (~/.ocder/bin/opencode), o da yoksa PATH'teki opencode. */
     fun opencodeCommand(): String = db.setting("opencodeCmd") ?: defaultOpencode(paths)
 
-    /** 3.4 Claude Code komutu: ayar, yoksa ~/.ocder/bin/claude, o da yoksa PATH'teki claude. */
+    /** 3.4 Claude Code komutu: ayar, yoksa ~/.ocder/bin/claude (Ubuntu başlatıcısı), o da yoksa PATH'teki claude. */
     fun claudeCommand(): String = db.setting("claudeCmd")
         ?: java.io.File(paths.root, "bin/claude").takeIf { it.canExecute() }?.path ?: "claude"
 

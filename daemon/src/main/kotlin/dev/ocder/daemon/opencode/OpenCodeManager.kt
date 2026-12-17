@@ -191,7 +191,7 @@ class OpenCodeManager(
         pb.environment().remove("OPENCODE_SERVER_USERNAME")
         val process = try { pb.start() } catch (e: Exception) {
             setState(id, AgentState.ERROR, "opencode başlatılamadı: ${e.message}")
-            throw IllegalStateException("opencode başlatılamadı. Termux'ta kurulu mu? (${e.message})")
+            throw IllegalStateException("opencode başlatılamadı. Ubuntu'da kurulu mu? Yardım > Sistem kontrolü (${e.message})")
         }
         val client = OpenCodeClient("http://127.0.0.1:$port", password, http)
         var version: String? = null

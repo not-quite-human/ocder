@@ -47,12 +47,12 @@ Ayrıntılı plan: [YOL_HARITASI.md](YOL_HARITASI.md) · Tasarım: [docs/tasarim
 2. Ocder'ı Releases'ten kur, aç; sihirbaz şunları yaptırır:
    - Termux'ta `allow-external-apps=true` (komut uygulamada kopyalanır),
    - Ocder'a "Termux: komut çalıştır" izni,
-   - **Kur**: Termux'a `openjdk-21 git gh termux-api` kurulur, daemon APK'nın içinden alınır (internetten indirilmez) ve **SHA-256** ile doğrulanır,
+   - **Kur**: Termux'a `openjdk-21 git gh termux-api proot-distro` ve Termux'un içine Ubuntu 24.04 kurulur, daemon APK'nın içinden alınır (internetten indirilmez) ve **SHA-256** ile doğrulanır,
    - eşleştirme: daemon token'ı Android Keystore ile şifreli saklanır.
-3. **OpenCode:** resmî OpenCode ikilisi glibc ister, Termux ise bionic kullanır; doğrudan çalıştırınca "required file not found" verir.
-   Kurulum bu yüzden `glibc-runner` (grun) paketini kurar, `opencode-linux-arm64` paketinin sabit sürümünü npm'den indirip **SHA-512** ile doğrular
-   ve `~/.ocder/bin/opencode` sarmalayıcısını yazar (LD_PRELOAD temizlenir, grun ile başlatılır). Daemon bu sarmalayıcıyı otomatik kullanır.
-   Çalışmazsa bir topluluk uyarlamasını kurup Ayarlar > *OpenCode komutu* alanına yolunu yazabilirsin.
+3. **OpenCode ve Claude Code Ubuntu'da:** ikisinin resmî Linux ikilisi glibc ister, Termux ise bionic kullanır. Kurulum bu yüzden
+   Termux'un içine Ubuntu'yu (proot-distro) kurar. OpenCode'un sabit sürümü npm'den indirilip **SHA-512** ile doğrulanır; Claude Code
+   Anthropic'in resmî komutuyla (`curl -fsSL https://claude.ai/install.sh | bash`) Ubuntu'ya kurulur. Daemon Termux'ta kalır ve araçları
+   `~/.ocder/bin/opencode` ve `~/.ocder/bin/claude` başlatıcılarıyla Ubuntu'da çalıştırır; hesabın ortam değişkenleri 600 izinli bir dosyayla geçer.
 4. Hesap oluştur → **Termux'ta giriş yap**: OpenCode hesaplarında API anahtarı doğrudan OpenCode'a girilir, Ocder'dan hiç geçmez. Gemini/ChatGPT/Claude API hesaplarında anahtar Ayarlar'dan eklenir.
 5. İndirilenler'deki bir proje için Termux'ta bir kez `termux-setup-storage`, sonra Depolar > *Yerel klasör*: `~/storage/downloads/<proje>`.
 
