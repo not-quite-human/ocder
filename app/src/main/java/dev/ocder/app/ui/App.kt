@@ -435,7 +435,7 @@ fun GroupHeader(title: String, infoTitle: String, info: String) {
 
 private const val NAME_INFO = "Hesabı listede ve üstteki hesap menüsünde tanıman için kısa bir ad. Yalnızca sende görünür; sağlayıcıya gönderilmez."
 private const val WORKSPACE_INFO = "Hesabın varsayılan olarak çalışacağı klasör ya da depo. Depolar sekmesinden eklenir. " +
-    "Şimdi boş bırakıp sonra hesabı düzenleyerek seçebilirsin."
+    "Boş bırakırsan Depolar'dan eklediğin ilk proje bu hesaba verilir; sonra hesabı düzenleyerek değiştirebilirsin."
 private const val KEYS_INFO = "İşaretlediğin anahtarlar sırayla denenir; sınıra takılan anahtar atlanır. " +
     "Listede anahtar yoksa önce Ayarlar > API anahtarları'ndan bu sağlayıcı için bir anahtar ekle."
 private const val PRICE_INFO = "Sağlayıcının 1 milyon token için girdi ve çıktı fiyatı (dolar). Ocder harcamayı ve günlük dolar sınırını bununla hesaplar. " +

@@ -1,5 +1,6 @@
 package dev.ocder.daemon.opencode
 
+import dev.ocder.daemon.ChatSession
 import dev.ocder.daemon.Db
 import dev.ocder.daemon.EventBus
 import dev.ocder.daemon.Log
@@ -116,6 +117,15 @@ class OpenCodeManager(
         events.emit("agent.updated", "id" to id)
         return a
     }
+
+    /**
+     * Yeni eklenen çalışma alanını henüz çalışma alanı olmayan hesaplara verir; böylece klonlanan depo
+     * hesabın ev klasörü yerine açılır. Çalışma alanı seçilmiş hesaplara dokunulmaz. Güncellenen hesapları döner.
+     */
+    fun adoptWorkspace(workspaceId: String, exists: (String) -> Boolean): List<String> =
+        agents.all().filter { a -> a.workspaceId?.let(exists) != true }.mapNotNull { a ->
+            agents.update(a.id) { it.copy(workspaceId = workspaceId) }?.also { events.emit("agent.updated", "id" to it.id) }?.id
+        }
 
     suspend fun delete(id: String) {
         stop(id)
@@ -264,17 +274,19 @@ class OpenCodeManager(
     /** Doğrudan sohbet: ajanın kalıcı sohbet oturumu. */
     suspend fun chat(agentId: String, text: String, newSession: Boolean): PromptResult {
         val agent = agents.get(agentId) ?: throw NoSuchElementException("ajan yok")
-        val root = workspaceRoot(agent.workspaceId) ?: File(System.getProperty("user.home"))
+        val root = workspaceRoot(agent.workspaceId)?.takeIf { it.isDirectory } ?: File(System.getProperty("user.home"))
         val client = ensureStarted(agentId)
         val key = "chat.$agentId"
-        val sid = db.setting(key)?.takeIf { !newSession } ?: client.createSession(root.path, "Ocder sohbet").also { db.setSetting(key, it) }
+        // Oturum açıldığı klasöre bağlıdır: çalışma alanı değiştiyse eski klasördeki oturum sürdürülmez.
+        val sid = ChatSession.forDir(db.setting(key), root.path)?.takeIf { !newSession }
+            ?: client.createSession(root.path, "Ocder sohbet").also { db.setSetting(key, ChatSession.encode(it, root.path)) }
         sessions[sid] = SessionCtx(agentId, root, null)
         setState(agentId, AgentState.BUSY)
         return try {
             runCatching { client.prompt(sid, root.path, text, agent.model.ifBlank { null }, 30 * 60_000L) }.getOrElse { e ->
                 // Oturum OpenCode yeniden başladığı için kaybolmuş olabilir: bir kez yenisiyle dene.
                 if (e is OpenCodeException && e.message?.contains("404") == true) {
-                    val n = client.createSession(root.path, "Ocder sohbet").also { db.setSetting(key, it) }
+                    val n = client.createSession(root.path, "Ocder sohbet").also { db.setSetting(key, ChatSession.encode(it, root.path)) }
                     sessions[n] = SessionCtx(agentId, root, null)
                     client.prompt(n, root.path, text, agent.model.ifBlank { null }, 30 * 60_000L)
                 } else throw e
@@ -285,7 +297,7 @@ class OpenCodeManager(
     }
 
     suspend fun abortChat(agentId: String) {
-        val sid = db.setting("chat.$agentId") ?: return
+        val sid = ChatSession.id(db.setting("chat.$agentId")) ?: return
         val ctx = sessions[sid] ?: return
         client(agentId)?.abort(sid, ctx.root.path)
     }

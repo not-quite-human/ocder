@@ -202,7 +202,7 @@ fun AgentScreen(vm: OcderViewModel, st: UiState, onNew: () -> Unit) {
         var ws by remember { mutableStateOf(a.workspaceId) }
         AlertDialog(
             onDismissRequest = { edit = false },
-            title = { TitleWithInfo("Hesabı düzenle", "Değişiklikler ne zaman geçerli olur?", "Model ve çalışma alanı değişikliği hesap yeniden başlatılınca geçerli olur. Ad hemen değişir.") },
+            title = { TitleWithInfo("Hesabı düzenle", "Değişiklikler ne zaman geçerli olur?", "Değişiklikler sonraki mesajda geçerli olur. Çalışma alanı değişince sohbet o klasörde yeni bir oturumla başlar; eski klasördeki sohbet sürdürülmez.") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     FormField(name, { name = it.take(40) }, "Ad")

@@ -103,6 +103,20 @@ class ClaudeCodeTest {
         assertEquals("s-123", args[args.indexOf("--resume") + 1])
     }
 
+    @Test fun chatStartsNewSessionWhenWorkspaceChanges() = runBlocking {
+        val bin = fakeClaude()
+        val a = tempDir("ws-a"); val b = tempDir("ws-b")
+        agents.put(AgentDto("cc000004", "claude-4", AgentKind.CLAUDE_CODE, workspaceId = "a"))
+        val rt = ClaudeCodeRuntime(paths, db, agents, events, mcp, { "http://x/mcp" }, { listOf(bin.path) },
+            workspaceRoot = { mapOf("a" to a, "b" to b)[it] })
+        rt.chat("cc000004", "merhaba", newSession = false)
+        rt.chat("cc000004", "devam", newSession = false)
+        assertTrue(File(bin.parentFile, "args").readLines().contains("--resume"))
+        agents.update("cc000004") { it.copy(workspaceId = "b") }
+        rt.chat("cc000004", "yeni depo", newSession = false)
+        assertFalse(File(bin.parentFile, "args").readLines().contains("--resume"))
+    }
+
     @Test fun missingBinaryIsReportedNotThrown() = runBlocking {
         agents.put(AgentDto("cc000003", "claude-3", AgentKind.CLAUDE_CODE))
         val rt = ClaudeCodeRuntime(paths, db, agents, events, mcp, { "http://x/mcp" }, { listOf("/yok/claude") })
