@@ -73,7 +73,7 @@ Kısaltmalar: `app/…` = `app/src/main/java/dev/ocder/app/`, `daemon/…` = `da
 ## Termux ve betikler
 | Dosya | Ne için |
 |---|---|
-| `termux/install.sh` | Paketler, OpenCode (glibc-runner), daemon JAR'ı (SHA-256) |
+| `termux/install.sh` | Paketler, Ubuntu (proot-distro), OpenCode ve Claude Code, Ubuntu başlatıcıları (`~/.ocder/bin/ocder-ubuntu`), daemon JAR'ı |
 | `termux/upgrade.sh` | Eski daemon'u APK'daki yenisiyle değiştirir |
 | `termux/start.sh`, `stop.sh` | Daemon'u başlatma ve durdurma |
 | `termux/pair.sh` | Panel ile eşleştirme |

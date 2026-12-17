@@ -4,23 +4,23 @@ Her oturumun başında oku. İş bitince aynı PR'da güncelle: "Şu an"ı düze
 Günlükte yalnızca son 10 satır tutulur.
 
 ## Şu an
-- PR akışı `pr-akisi` skill'inde. CI yeşil olunca GitHub auto-merge birleştirir (repo ayarı açıksa).
-- **Bilinen hata:** Claude Code, Gemini CLI ve Codex Termux'ta doğrudan çalıştırılıyor. Claude Code'un güncel sürümleri glibc ister ve Termux'ta (bionic) çalışmaz
-  (anthropics/claude-code #50270). Kurulum rehberi ve `Doctor.kt` hâlâ Termux'ta `npm install -g @anthropic-ai/claude-code` öneriyor.
+- PR akışı `pr-akisi` skill'inde. CI yeşil olunca GitHub auto-merge birleştirir.
+- OpenCode ve Claude Code Ubuntu'da (proot-distro) çalışıyor: `install.sh` Ubuntu 24.04'ü kurar, daemon `~/.ocder/bin/{opencode,claude}`
+  başlatıcılarıyla araçları orada çalıştırır. Telefonda henüz denenmedi.
 
 ## Sıradaki adımlar
 - [x] 1. İnceleme ve araştırma (skill'ler, Ubuntu yolu, PR akışı)
 - [x] 2. Temizlik, CLAUDE.md, HARITA.md, ILERLEME.md, skill'ler, oturum başı hook'u
-- [x] 3. PR akışı: `pr-akisi` skill'i, CLAUDE.md'ye akış, GitHub auto-merge ve `main` kuralı (repo ayarı kullanıcı onayıyla)
-- [ ] 4. Ubuntu kurulumu: `install.sh`/`upgrade.sh` proot-distro ve Ubuntu kurar, araçlar Ubuntu'ya resmî komutla kurulur.
-      `Doctor.kt`, kurulum rehberi ve `test-termux.sh` buna göre güncellenir.
-- [ ] 5. Araçları Ubuntu'da çalıştırma: daemon `proot-distro login ubuntu ... -- <araç>` ile (argv) çalıştırır; `account.sh` girişi de oradan yapar.
-- [ ] 6. Telefonda deneme: kurulum, giriş, bir görev. Ubuntu'daki araç daemon'a (127.0.0.1:7420, MCP) ulaşıyor mu, kontrol et.
+- [x] 3. PR akışı: `pr-akisi` skill'i, GitHub auto-merge ve `main` kuralı
+- [x] 4. Ubuntu kurulumu ve araçları Ubuntu'da çalıştırma (install.sh, başlatıcılar, Doctor, kurulum rehberi, test-termux)
+- [ ] 5. Telefonda deneme: kurulum, giriş, bir görev. Kontrol edilecekler: Ubuntu'daki araç daemon'a (127.0.0.1:7420, MCP) ulaşıyor mu,
+      görev iptalinde süreç kapanıyor mu (proot `--kill-on-exit`), `~/storage/downloads` altındaki çalışma alanları Ubuntu'da açılıyor mu.
 
 ## Açık sorular
-- OpenCode da Ubuntu'ya taşınsın mı? (Öneri: evet. Böylece glibc-runner hilesi kalkar.) 4. adımda kullanıcıya sorulacak.
+- Gemini CLI ve Antigravity rehberi Termux'ta kaldı (Gemini CLI saf Node.js, Termux'ta genelde kurulur). Daemon bu araçları çalıştırmıyor.
 
 ## Günlük (en yeni üstte)
+- 2026-12-17: OpenCode ve Claude Code Ubuntu'ya (proot-distro) taşındı; glibc-runner kalktı. Termux betik testi başlatıcıları da denetliyor.
 - 2026-12-17: `pr-akisi` skill'i eklendi. CLAUDE.md'deki PR kuralı auto-merge'e göre yazıldı.
 - 2026-12-17: Skill'ler eklendi (skill-creator, systematic-debugging, verification-before-completion, jetpack-compose-performance).
   CLAUDE.md baştan yazıldı. HARITA.md, ILERLEME.md ve oturum başı hook'u eklendi. Tasarım belgesi `docs/tasarim.md`'ye taşındı.

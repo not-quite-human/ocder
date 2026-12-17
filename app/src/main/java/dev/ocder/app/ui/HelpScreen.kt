@@ -36,8 +36,8 @@ private val faq = listOf(
         "F-Droid ya da Termux'un GitHub sürümlerinden. Play Store'daki sürüm uzun süredir güncellenmiyor ve Ocder'in kullandığı komut iznini desteklemiyor.",
     "\"allow-external-apps\" ne işe yarar?" to
         "Termux'un, izin verdiğin uygulamaların komut çalıştırmasına izin vermesini sağlar. Kurulumdaki tek satır yalnızca bu ayarı açar; başka bir şey değiştirmez.",
-    "OpenCode Termux'ta neden doğrudan çalışmıyor?" to
-        "Resmî OpenCode sürümü glibc ister, Termux ise farklı bir C kütüphanesi kullanır. Ocder OpenCode'u glibc-runner ile çalışacak şekilde kurar. Kendi komutunu Ayarlar'dan verebilirsin.",
+    "OpenCode ve Claude Code neden Ubuntu'da çalışıyor?" to
+        "İkisinin resmî Linux sürümü glibc ister, Termux ise farklı bir C kütüphanesi kullanır. Ocder kurulumu Termux'un içine Ubuntu (proot-distro) kurar ve bu araçları orada çalıştırır. Ubuntu yaklaşık 1-2 GB yer kaplar.",
     "Daemon sürekli kapanıyor" to
         "Çoğu zaman pil tasarrufudur. Termux'un uygulama bilgisinde pil kullanımını \"Kısıtlanmamış\" yap ve Termux bildirimini kapatma. Ocder bağlantı koparsa daemon'u kendisi yeniden başlatmayı dener.",
     "İndirilenler klasörüne erişemiyorum" to

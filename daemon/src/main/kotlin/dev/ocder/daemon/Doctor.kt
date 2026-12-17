@@ -6,10 +6,15 @@ import java.io.File
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Sistem kontrolü: Termux'taki araçların varlığı ve sürümleri, `~/.ocder` izinleri, depolama erişimi.
+ * Sistem kontrolü: Termux'taki araçların varlığı ve sürümleri, Ubuntu (proot-distro), `~/.ocder` izinleri, depolama erişimi.
+ * OpenCode ve Claude Code Ubuntu'da çalışır; `~/.ocder/bin/opencode` ve `claude` oraya giden başlatıcılardır (install.sh yazar).
  * Hem `ocder-daemon doctor` komutu hem panelin `GET /doctor` ucu bunu kullanır.
  */
 object Doctor {
+    /** Araçlar Ubuntu'da çalışır; Ubuntu'yu ve Claude Code'u Ocder kurulumu kurar. */
+    const val UBUNTU_HINT = "Kurulumu yeniden çalıştır; Ocder Ubuntu'yu proot-distro ile kurar."
+    const val CLAUDE_HINT = "Sadece Claude Code hesabı kullanacaksan gerekir. Kurulumu yeniden çalıştır; Ocder Claude Code'u Ubuntu'ya resmî komutla kurar."
+
     private data class Tool(val name: String, val argv: List<String>, val required: Boolean, val hint: String)
 
     suspend fun run(paths: OcderPaths, opencode: List<String>, claude: List<String>, gh: String = "gh"): DoctorDto {
@@ -17,8 +22,9 @@ object Doctor {
             Tool("java", listOf("java", "-version"), true, "Termux'ta: pkg install openjdk-21"),
             Tool("git", listOf("git", "--version"), true, "Termux'ta: pkg install git"),
             Tool("gh", listOf(gh, "--version"), true, "Termux'ta: pkg install gh"),
-            Tool("opencode", opencode + "--version", false, "Kurulumu yeniden çalıştır ya da Ayarlar > OpenCode komutu alanına yolunu yaz."),
-            Tool("claude", claude + "--version", false, "Sadece Claude Code hesabı kullanacaksan gerekir: npm install -g @anthropic-ai/claude-code"),
+            Tool("ubuntu", listOf("proot-distro", "login", "ubuntu", "--", "true"), false, UBUNTU_HINT),
+            Tool("opencode", opencode + "--version", false, "Kurulumu yeniden çalıştır; Ocder OpenCode'u Ubuntu'da çalıştırır."),
+            Tool("claude", claude + "--version", false, CLAUDE_HINT),
         )
         val checks = tools.map { t ->
             val r = if (t.argv.firstOrNull().isNullOrBlank()) ProcResult(127, "", "komut boş")
