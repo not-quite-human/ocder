@@ -1,9 +1,11 @@
 # Ocder: Termux tarafı kurulum. Ocder uygulaması bu betiği RUN_COMMAND ile çalıştırır.
 # Kullanım: bash -c "<bu dosya>" ocder-install <daemon_jar_url> <sha256>
+# Daemon JAR'ı APK'nın içindedir; uygulama onu bu kurulum süresince yalnızca 127.0.0.1'de verir.
 # Aynı anda ikinci kez çalıştırılırsa temiz çıkar; başka bir apt işlemi sürüyorsa bitmesini bekler.
 set -eu
 URL="$1"; SHA="$2"
-case "$URL" in https://github.com/*/releases/download/*/ocder-daemon.jar) ;; *) echo "geçersiz adres"; exit 2 ;; esac
+case "$URL" in http://127.0.0.1:[0-9]*/[0-9a-f]*/ocder-daemon.jar) ;; *) echo "geçersiz adres"; exit 2 ;; esac
+case "$URL" in *[!A-Za-z0-9:/._-]*) echo "geçersiz adres"; exit 2 ;; esac
 case "$SHA" in [0-9a-f]*) [ ${#SHA} -eq 64 ] || { echo "geçersiz özet"; exit 2; } ;; *) echo "geçersiz özet"; exit 2 ;; esac
 
 umask 077
@@ -31,22 +33,26 @@ apt_step() {
   fi
 }
 
-echo "[1/5] Paket listesi ve yarım kalmış güncellemeler…"
+echo "[1/5] Daemon uygulamadan alınıyor ve doğrulanıyor…"
+# JAR'ı ilk adımda al: uygulamanın verdiği yerel adres yalnızca kurulum sürerken açıktır.
+command -v curl >/dev/null 2>&1 || apt_step $APT install curl
+TMP="$HOME/.ocder/bin/.ocder-daemon.jar.part"
+if ! curl -fsS --retry 3 --noproxy 127.0.0.1 -o "$TMP" "$URL"; then
+  rm -f "$TMP"; echo "HATA: daemon uygulamadan alınamadı. Ocder açıkken kurulumu yeniden deneyin."; exit 3
+fi
+GOT=$(sha256sum "$TMP" | cut -d' ' -f1)
+if [ "$GOT" != "$SHA" ]; then rm -f "$TMP"; echo "SHA-256 uyuşmuyor! beklenen $SHA, gelen $GOT"; exit 3; fi
+mv -f "$TMP" "$HOME/.ocder/bin/ocder-daemon.jar"
+
+echo "[2/5] Paket listesi ve yarım kalmış güncellemeler…"
 dpkg --configure -a >> "$LOG" 2>&1 || true
 apt_step $APT update
 apt_step $APT full-upgrade
 
-echo "[2/5] Paketler kuruluyor (openjdk-21, git, gh, termux-api, glibc-runner)…"
+echo "[3/5] Paketler kuruluyor (openjdk-21, git, gh, termux-api, glibc-runner)…"
 apt_step $APT install openjdk-21 git gh termux-api glibc-repo
 apt_step $APT update
 apt_step $APT install glibc-runner
-
-echo "[3/5] Daemon indiriliyor ve doğrulanıyor…"
-TMP="$HOME/.ocder/bin/.ocder-daemon.jar.part"
-curl -fsSL --retry 3 -o "$TMP" "$URL"
-GOT=$(sha256sum "$TMP" | cut -d' ' -f1)
-if [ "$GOT" != "$SHA" ]; then rm -f "$TMP"; echo "SHA-256 uyuşmuyor! beklenen $SHA, gelen $GOT"; exit 3; fi
-mv -f "$TMP" "$HOME/.ocder/bin/ocder-daemon.jar"
 
 # Resmî OpenCode ikilisi glibc ister (yorumlayıcısı /lib/ld-linux-aarch64.so.1); Termux bionic olduğu için
 # doğrudan çalıştırınca "required file not found" verir. glibc-runner (grun) ile çalıştırılır.

@@ -6,9 +6,27 @@ plugins {
 
 val ocderVersionCode: Int = (findProperty("ocderVersionCode") as String?)?.toIntOrNull() ?: 1
 val ocderVersion: String = (findProperty("ocderVersion") as String?) ?: "0.0.0-dev"
-// Daemon JAR'ının SHA-256'sı derlemede APK'ya gömülür; panel indirdiği JAR'ı bununla doğrular.
-val daemonSha256: String = (findProperty("ocderDaemonSha256") as String?) ?: ""
-val releaseRepo: String = (findProperty("ocderRepo") as String?) ?: "not-quite-human/ocder"
+
+// Daemon JAR'ı APK'nın assets'ine gömülür: kurulum için hiçbir şey indirilmez, panel JAR'ı Termux'a
+// kendisi verir ve betik SHA-256'sını doğrular. Her derleme taze `:daemon:fatJar` çıktısını kullanır.
+abstract class BundleDaemon : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NONE) abstract val jar: ConfigurableFileCollection
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    @TaskAction fun copy() {
+        val dir = outputDir.get().asFile
+        dir.deleteRecursively(); dir.mkdirs()
+        jar.singleFile.copyTo(File(dir, "ocder-daemon.jar"), overwrite = true)
+    }
+}
+
+val daemonBundle = configurations.dependencyScope("daemonBundle")
+val daemonJar = configurations.resolvable("daemonJar") {
+    extendsFrom(daemonBundle.get())
+    attributes { attribute(Usage.USAGE_ATTRIBUTE, objects.named("ocder-daemon-jar")) }
+}
+dependencies { add("daemonBundle", project(":daemon")) }
+val bundleDaemon = tasks.register<BundleDaemon>("bundleDaemon") { jar.from(daemonJar) }
 
 android {
     namespace = "dev.ocder.app"
@@ -22,8 +40,6 @@ android {
         targetSdk = 36
         versionCode = ocderVersionCode
         versionName = ocderVersion
-        buildConfigField("String", "DAEMON_SHA256", "\"$daemonSha256\"")
-        buildConfigField("String", "DAEMON_URL", "\"https://github.com/$releaseRepo/releases/download/v$ocderVersion/ocder-daemon.jar\"")
     }
 
     // İmza anahtarı repoda DEĞİL: CI'da GitHub Secrets'tan açılır. Yoksa standart debug imzası.
@@ -58,6 +74,10 @@ android {
     }
     packaging { resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/versions/9/OSGI-INF/MANIFEST.MF") }
     testOptions { unitTests.isReturnDefaultValues = true }
+}
+
+androidComponents {
+    onVariants { v -> v.sources.assets?.addGeneratedSourceDirectory(bundleDaemon, BundleDaemon::outputDir) }
 }
 
 dependencies {

@@ -229,8 +229,7 @@ private fun PlaybookEditor(p: PlaybookDto?, st: UiState, onSave: (NewPlaybook) -
                 WorkspacePicker(st.workspaces, ws) { ws = it }
 
                 HorizontalDivider()
-                Text("Ne zaman çalışsın", style = MaterialTheme.typography.titleSmall)
-                Text("Hiç tetik yoksa yalnızca elle çalışır.", style = MaterialTheme.typography.labelSmall)
+                TitleWithInfo("Ne zaman çalışsın", "Tetikler", "Hiç tetik yoksa playbook yalnızca elle çalışır.", style = MaterialTheme.typography.titleSmall)
                 triggers.forEachIndexed { i, t -> TriggerEditor(t, st, p?.id, onRemove = { triggers.removeAt(i) }) }
                 TextButton(onClick = { triggers.add(TriggerDraft(TriggerDto(TriggerKind.CRON))) }) { Text("+ Tetik ekle") }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -239,8 +238,12 @@ private fun PlaybookEditor(p: PlaybookDto?, st: UiState, onSave: (NewPlaybook) -
                 }
 
                 HorizontalDivider()
-                Text("Adımlar (sırayla, önceki bitince)", style = MaterialTheme.typography.titleSmall)
-                Text("Değişkenler: {{önceki.özet}}, {{önceki.durum}}, {{adım.1.sonuç}}, {{adım.1.dal}}, {{görev.dal}}, {{tarih}}, {{çalışma_alanı}}", style = MaterialTheme.typography.labelSmall)
+                TitleWithInfo(
+                    "Adımlar", "Adımlar ve değişkenler",
+                    "Adımlar sırayla çalışır; biri bitince sonraki başlar. İstemlerde şu değişkenler kullanılabilir:\n\n" +
+                        "{{önceki.özet}}, {{önceki.durum}}, {{adım.1.sonuç}}, {{adım.1.dal}}, {{görev.dal}}, {{tarih}}, {{çalışma_alanı}}",
+                    style = MaterialTheme.typography.titleSmall,
+                )
                 steps.forEachIndexed { i, s ->
                     StepEditor(i, s, st,
                         onUp = if (i > 0) ({ steps.add(i - 1, steps.removeAt(i)) }) else null,
@@ -261,12 +264,9 @@ private fun PlaybookEditor(p: PlaybookDto?, st: UiState, onSave: (NewPlaybook) -
 
 @Composable
 private fun <T> Picker(label: String, current: String, options: List<Pair<T, String>>, onPick: (T) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        TextButton(onClick = { open = true }) { Text("$label: $current"); Icon(Icons.Default.ArrowDropDown, null) }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            options.forEach { (v, l) -> DropdownMenuItem(text = { Text(l) }, onClick = { open = false; onPick(v) }) }
-        }
+    // Diğer kutularla aynı boyda açılır alan; seçenek adları gösterilir.
+    PickerField(label, current, options.map { it.second }, display = { it }) { picked ->
+        options.firstOrNull { it.second == picked }?.let { onPick(it.first) }
     }
 }
 
@@ -285,8 +285,10 @@ private fun TriggerEditor(t: TriggerDraft, st: UiState, selfId: String?, onRemov
             }
             when (t.kind) {
                 TriggerKind.CRON -> {
-                    OutlinedTextField(t.cron, { t.cron = it.take(100) }, label = { Text("dakika saat gün ay haftagünü") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Text("Örnek: 0 2 * * * her gece 02:00 · */30 * * * * yarım saatte bir · 0 9 * * 1-5 hafta içi 09:00", style = MaterialTheme.typography.labelSmall)
+                    FormField(
+                        t.cron, { t.cron = it.take(100) }, "Cron", placeholder = "0 2 * * *", infoTitle = "Cron nasıl yazılır?",
+                        info = "Beş alan sırayla: dakika saat gün ay haftagünü.\n\n0 2 * * *  her gece 02:00\n*/30 * * * *  yarım saatte bir\n0 9 * * 1-5  hafta içi 09:00",
+                    )
                 }
                 TriggerKind.AT -> OutlinedTextField(t.at, { t.at = it.take(20) }, label = { Text("Saat (2026-12-17 02:00)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 else -> {

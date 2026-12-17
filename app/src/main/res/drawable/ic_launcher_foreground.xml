@@ -1,27 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ocder logosu: ortadaki komut istemi (>_) etrafında dönen ajanlar. Güvenli alan 66dp çember. -->
+<!-- Ocder logosu: siyah zemin üzerinde beyaz ">", yeşil imleç "_" ve kırmızı nokta. Güvenli alan 66dp çember. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <!-- yörünge -->
-    <path
-        android:strokeColor="#6C4CF5" android:strokeWidth="5.5"
-        android:pathData="M30,54 a24,24 0 1,0 48,0 a24,24 0 1,0 -48,0" />
-    <!-- ajanlar (beyaz halka ile yörüngeden ayrılır) -->
-    <path
-        android:fillColor="#0FB5D6" android:strokeColor="#FFFFFF" android:strokeWidth="3"
-        android:pathData="M64.97,37.03 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0" />
-    <path
-        android:fillColor="#FF9F1C" android:strokeColor="#FFFFFF" android:strokeWidth="3"
-        android:pathData="M48,78 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0" />
-    <path
-        android:fillColor="#E0457B" android:strokeColor="#FFFFFF" android:strokeWidth="3"
-        android:pathData="M25.45,45.79 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0" />
     <!-- komut istemi -->
     <path
-        android:strokeColor="#16133A" android:strokeWidth="5.5" android:strokeLineCap="round"
-        android:strokeLineJoin="round" android:pathData="M45,45 L54,54 L45,63" />
+        android:strokeColor="#F7F7F7" android:strokeWidth="6.5" android:strokeLineCap="round"
+        android:strokeLineJoin="round" android:pathData="M38,43.5 L50,55.5 L38,67.5" />
+    <!-- imleç -->
     <path
-        android:strokeColor="#16133A" android:strokeWidth="5.5" android:strokeLineCap="round"
-        android:pathData="M59,63 L66,63" />
+        android:strokeColor="#3DE38A" android:strokeWidth="6.5" android:strokeLineCap="round"
+        android:pathData="M56,67.5 L68,67.5" />
+    <!-- kayıt/etkinlik noktası -->
+    <path
+        android:fillColor="#FF4D4D"
+        android:pathData="M62.5,42.5 a5.5,5.5 0 1,0 11,0 a5.5,5.5 0 1,0 -11,0" />
 </vector>

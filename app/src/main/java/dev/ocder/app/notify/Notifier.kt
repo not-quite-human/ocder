@@ -44,7 +44,7 @@ object Notifier {
         if (!canPost(ctx)) return
         fun s(k: String) = e.payload[k]?.jsonPrimitive?.contentOrNull
         val nm = NotificationManagerCompat.from(ctx)
-        val b = NotificationCompat.Builder(ctx, CH_ALERTS).setSmallIcon(dev.ocder.app.R.drawable.ic_notification).setColor(0xFF6C4CF5.toInt()).setAutoCancel(true)
+        val b = NotificationCompat.Builder(ctx, CH_ALERTS).setSmallIcon(dev.ocder.app.R.drawable.ic_notification).setColor(0xFFFF4D4D.toInt()).setAutoCancel(true)
         try {
             when (e.type) {
                 "approval.requested" -> {

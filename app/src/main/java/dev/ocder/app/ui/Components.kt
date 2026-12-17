@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -20,6 +21,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,7 +35,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -44,14 +54,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -59,21 +70,23 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.ocder.shared.mask
-import kotlin.math.cos
-import kotlin.math.sin
 
-/** Ton → renk (temaya göre). */
+/**
+ * Ton → renk (temaya göre). Yeşil başarılı/hazır, kırmızı hata; çalışan işler için mavi,
+ * bekleyenler için sarı yalnızca küçük nokta ve çiplerde kullanılır.
+ */
 @Composable
 fun Tone.color(): Color {
     val s = LocalStatusColors.current
     return when (this) {
         Tone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
-        Tone.ACTIVE -> MaterialTheme.colorScheme.primary
+        Tone.ACTIVE -> s.info
         Tone.SUCCESS -> s.success
         Tone.WARNING -> s.warning
         Tone.DANGER -> s.danger
@@ -81,33 +94,31 @@ fun Tone.color(): Color {
 }
 
 /**
- * Ocder logosu (uygulama simgesiyle aynı): beyaz daire, mor yörünge, üç ajan ve `>_`.
- * [animated] açıkken ajanlar yörüngede yavaşça döner.
+ * Ocder logosu (uygulama simgesiyle aynı): siyah daire içinde beyaz `>`, yeşil imleç `_` ve kırmızı nokta.
+ * [animated] açıkken imleç yavaşça yanıp söner; başka hareket yok.
  */
 @Composable
 fun BrandMark(modifier: Modifier = Modifier, size: Dp = 48.dp, animated: Boolean = false) {
-    val angle = if (animated) {
-        val t = rememberInfiniteTransition(label = "orbit")
-        t.animateFloat(0f, 360f, infiniteRepeatable(tween(12_000, easing = LinearEasing)), label = "orbit").value
-    } else 0f
+    val cursor = if (animated) {
+        val t = rememberInfiniteTransition(label = "cursor")
+        t.animateFloat(1f, 0.15f, infiniteRepeatable(tween(700, easing = LinearEasing), RepeatMode.Reverse), label = "cursor").value
+    } else 1f
+    val ring = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
     Canvas(modifier.size(size)) {
+        // 64x64'lük tasarım ızgarası (simgede 108'lik alanın ortası).
         val s = this.size.minDimension / 64f
-        fun p(x: Float, y: Float) = Offset((x - 22f) * s, (y - 22f) * s)
-        val c = p(54f, 54f)
-        drawCircle(Color.White, radius = 32f * s, center = c)
-        drawCircle(Brand.Violet, radius = 24f * s, center = c, style = Stroke(5.5f * s))
-        listOf(-45f to Brand.Cyan, 90f to Brand.Amber, 200f to Brand.Pink).forEach { (deg, col) ->
-            val r = Math.toRadians((deg + angle).toDouble())
-            val n = p(54f + 24f * cos(r).toFloat(), 54f + 24f * sin(r).toFloat())
-            drawCircle(Color.White, 7.5f * s, n)
-            drawCircle(col, 6f * s, n)
-        }
+        fun p(x: Float, y: Float) = Offset(x * s, y * s)
+        val r = 32f * s
+        drawCircle(Brand.Black, radius = r, center = p(32f, 32f))
+        drawCircle(ring, radius = r - 0.5f * s, center = p(32f, 32f), style = Stroke(1f * s))
         val chevron = Path().apply {
-            val a = p(45f, 45f); val b = p(54f, 54f); val d = p(45f, 63f)
+            val a = p(16f, 21.5f); val b = p(28f, 33.5f); val d = p(16f, 45.5f)
             moveTo(a.x, a.y); lineTo(b.x, b.y); lineTo(d.x, d.y)
         }
-        drawPath(chevron, Brand.Ink, style = Stroke(5.5f * s, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawLine(Brand.Ink, p(59f, 63f), p(66f, 63f), strokeWidth = 5.5f * s, cap = StrokeCap.Round)
+        val w = 6.5f * s
+        drawPath(chevron, Brand.White, style = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawLine(Brand.Green.copy(alpha = cursor), p(34f, 45.5f), p(46f, 45.5f), strokeWidth = w, cap = StrokeCap.Round)
+        drawCircle(Brand.Red, radius = 5.5f * s, center = p(46f, 20.5f))
     }
 }
 
@@ -189,21 +200,21 @@ fun EmptyState(icon: ImageVector, title: String, text: String, actionLabel: Stri
     }
 }
 
-/** Sayısı yumuşakça değişen özet kutusu. */
+/** Sayısı yumuşakça değişen sade özet kutusu: büyük sayı, kısa ad ve küçük renkli nokta. */
 @Composable
-fun StatTile(label: String, value: Int, icon: ImageVector, tone: Tone, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun StatTile(label: String, value: Int, tone: Tone, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val shown by animateIntAsState(value, tween(600), label = "stat")
-    val c = tone.color()
+    val c = if (value > 0) tone.color() else MaterialTheme.colorScheme.outline
     Card(
         onClick = onClick, modifier = modifier,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(Modifier.size(32.dp).background(c.copy(alpha = 0.15f), CircleShape), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = c, modifier = Modifier.size(18.dp))
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("$shown", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                PulseDot(c, size = 6.dp)
             }
-            Text("$shown", style = MaterialTheme.typography.headlineMedium)
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -216,9 +227,10 @@ fun QuickAction(icon: ImageVector, label: String, modifier: Modifier = Modifier,
         modifier.clickable(onClick = onClick).padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(Modifier.size(52.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
-        }
+        Box(
+            Modifier.size(48.dp).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp)) }
         Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2)
     }
 }
@@ -246,14 +258,77 @@ fun ExpandableSection(title: String, subtitle: String? = null, initiallyOpen: Bo
     }
 }
 
-/** Marka renklerinde yumuşak geçişli üst kart. */
+/**
+ * Küçük "i" düğmesi: nasıl ve neden sorularının cevabını ekranı kalabalıklaştırmadan bir pencerede gösterir.
+ * Uzun açıklamalar ekranda değil burada durur.
+ */
 @Composable
-fun GradientBanner(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val brush = Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer))
-    Column(
-        modifier.fillMaxWidth().background(brush, MaterialTheme.shapes.large).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp), content = content,
-    )
+fun InfoButton(title: String, text: String, modifier: Modifier = Modifier, link: Pair<String, String>? = null) {
+    var open by remember { mutableStateOf(false) }
+    IconButton(onClick = { open = true }, modifier = modifier.size(36.dp)) {
+        Icon(Icons.Outlined.Info, "$title hakkında bilgi", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+    }
+    if (open) {
+        val ctx = LocalContext.current
+        AlertDialog(
+            onDismissRequest = { open = false },
+            icon = { Icon(Icons.Outlined.Info, null, tint = MaterialTheme.colorScheme.primary) },
+            title = { Text(title) },
+            text = { Text(text, style = MaterialTheme.typography.bodyMedium) },
+            confirmButton = { TextButton(onClick = { open = false }) { Text("Tamam") } },
+            dismissButton = link?.let { (label, url) ->
+                @Composable {
+                    TextButton(onClick = {
+                        open = false
+                        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }) { Text(label) }
+                }
+            },
+        )
+    }
+}
+
+/** Başlık + sağda info düğmesi. Diyalog başlıkları ve bölüm başlıkları için. */
+@Composable
+fun TitleWithInfo(title: String, infoTitle: String, info: String, style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.titleLarge) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = style, modifier = Modifier.weight(1f, fill = false))
+        Spacer(Modifier.width(4.dp))
+        InfoButton(infoTitle, info)
+    }
+}
+
+/**
+ * Açılır seçim alanı: diğer metin kutularıyla aynı boyda ve aynı çerçevede durur
+ * (bağlantı gibi görünen metin düğmeleri yerine).
+ */
+@Composable
+fun <T> PickerField(
+    label: String, value: T, options: List<T>, display: (T) -> String,
+    modifier: Modifier = Modifier, info: Pair<String, String>? = null, onPick: (T) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = display(value), onValueChange = {}, readOnly = true, singleLine = true,
+            label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            trailingIcon = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    info?.let { (t, text) -> InfoButton(t, text) }
+                    Icon(Icons.Default.ArrowDropDown, null, Modifier.padding(end = 8.dp).clickable { open = true })
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        // Metin kutusu salt okunur; dokunuşu üstteki şeffaf katman alır ("i" düğmesinin alanı hariç).
+        Box(
+            Modifier.matchParentSize().padding(top = 8.dp, end = if (info != null) 76.dp else 0.dp)
+                .clip(MaterialTheme.shapes.extraSmall).clickable(onClickLabel = label) { open = true },
+        )
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            options.forEach { o -> DropdownMenuItem(text = { Text(display(o)) }, onClick = { open = false; onPick(o) }) }
+        }
+    }
 }
 
 fun copyText(ctx: Context, label: String, text: String) {

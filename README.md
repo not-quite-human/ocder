@@ -25,7 +25,8 @@ Ayrıntılı plan: [YOL_HARITASI.md](YOL_HARITASI.md) · Tasarım: [docs/superpo
 - **Playbook'lar (Otomasyon sekmesi):** sıralı istemler; cron, belirli saat, "X bitince" tetikleyicileri; koşullar, hata durumunda yeniden dene/atla/dur; `{{tarih}}`, `{{çalışma_alanı}}` gibi değişkenler. Çalıştırma geçmişi ve elle başlat/durdur.
 
 ## Görünüm ve kolaylıklar
-- **Yeni logo:** beyaz zemin üzerinde mor yörünge, üç renkli ajan ve `>_`. Uyarlanabilir simge (Android 13+ tek renkli tema simgesi dahil), açılış ekranı ve bildirim simgesi aynı çizimden.
+- **Logo ve renkler:** siyah zemin üzerinde beyaz `>`, yeşil imleç `_` ve kırmızı nokta. Uygulama yalnızca siyah, beyaz, yeşil ve kırmızı kullanır;
+  başka renkler küçük durum işaretlerinde kalır. Uyarlanabilir simge (Android 13+ tek renkli tema simgesi dahil), açılış ekranı ve bildirim simgesi aynı çizimden.
 - **AMOLED uyumlu tema:** koyu tema saf siyah (`#000000`) zemin ve çok koyu kartlarla gelir, varsayılan budur. Ayarlar > *Görünüm*'den Sistem / Açık / Koyu seçilir;
   Android 12+ cihazlarda istersen renkler duvar kâğıdından alınır (zemin yine siyah kalır).
 - **Özet sekmesi:** selamlama, daemon durumu, dört sayaç (çalışan hesap, açık görev, karar bekleyen, etkin otomasyon), kararını bekleyen onay ve görevler,
@@ -45,7 +46,7 @@ Ayrıntılı plan: [YOL_HARITASI.md](YOL_HARITASI.md) · Tasarım: [docs/superpo
 2. Ocder'ı Releases'ten kur, aç; sihirbaz şunları yaptırır:
    - Termux'ta `allow-external-apps=true` (komut uygulamada kopyalanır),
    - Ocder'a "Termux: komut çalıştır" izni,
-   - **Kur**: Termux'a `openjdk-21 git gh termux-api` kurulur, daemon bu sürümün release'inden indirilir ve APK'ya gömülü **SHA-256** ile doğrulanır,
+   - **Kur**: Termux'a `openjdk-21 git gh termux-api` kurulur, daemon APK'nın içinden alınır (internetten indirilmez) ve **SHA-256** ile doğrulanır,
    - eşleştirme: daemon token'ı Android Keystore ile şifreli saklanır.
 3. **OpenCode:** resmî OpenCode ikilisi glibc ister, Termux ise bionic kullanır; doğrudan çalıştırınca "required file not found" verir.
    Kurulum bu yüzden `glibc-runner` (grun) paketini kurar, `opencode-linux-arm64` paketinin sabit sürümünü npm'den indirip **SHA-512** ile doğrular
@@ -62,7 +63,7 @@ Ayrıntılı plan: [YOL_HARITASI.md](YOL_HARITASI.md) · Tasarım: [docs/superpo
 - Repoda imza anahtarı yoktur. CI, anahtarı GitHub Secrets'tan açar; PR denetimi repoya anahtar/sır girmesini engeller.
 
 ## Derleme (GitHub Actions)
-`main`'e her push: testler → `ocder-daemon.jar` → JAR özeti gömülü debug APK → `v1.1.<n>` "latest" release (APK, JAR, kaynak ZIP, SHA256SUMS).
+`main`'e her push: testler → `ocder-daemon.jar` → daemon JAR'ı gömülü debug APK → `v1.1.<n>` "latest" release (APK, JAR, kaynak ZIP, SHA256SUMS).
 
 Sürümler arası güncelleme için sabit bir debug anahtarı gerekir. Bir kez:
 ```sh

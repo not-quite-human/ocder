@@ -431,7 +431,7 @@ Her fazın sonunda gözden geçirilir.
 - `build.yml` (main push + elle): `./gradlew test :daemon:shadowJar :app:assembleDebug` → Release `v1.<faz>.<run_number>` (APK, JAR, `SHA256SUMS`, kaynak ZIP), `make_latest: true`, otomatik sürüm notları.
 - `pr.yml` (PR): test + derleme; secret yok; `contents: read`.
 - APK, `DEBUG_KEYSTORE_B64` + `DEBUG_KEYSTORE_PASSWORD` secret'larıyla imzalanır; secret yoksa (fork PR) imzasız derlenir, release atlanır.
-- Daemon JAR'ının SHA-256'sı derleme sırasında APK'ya gömülür; panel indirdiği JAR'ı bununla doğrular.
+- Daemon JAR'ı derleme sırasında APK'nın assets'ine gömülür; panel kurulumda onu Termux'a yalnızca 127.0.0.1 üzerinden verir, betik SHA-256 ile doğrular.
 - Her faz sonunda kaynak ZIP'i proje dosyalarına da konur.
 
 ## 14. Kullanıcının bir kez yapacakları

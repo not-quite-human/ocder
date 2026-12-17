@@ -227,11 +227,11 @@ private fun NewGoalDialog(agents: List<AgentDto>, workspaces: List<WorkspaceDto>
         onDismissRequest = onDismiss,
         title = { Text("Yeni hedef") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                OutlinedTextField(title, { title = it.take(120) }, label = { Text("Başlık") }, singleLine = true)
-                OutlinedTextField(text, { text = it.take(20_000) }, label = { Text("Ne yapılsın?") }, modifier = Modifier.heightIn(min = 120.dp))
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                FormField(title, { title = it.take(120) }, "Başlık")
+                OutlinedTextField(text, { text = it.take(20_000) }, label = { Text("Ne yapılsın?") }, modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp))
                 WorkspacePicker(workspaces, ws) { ws = it }
-                Text("Lider hesap (planı bir kez böler):", style = MaterialTheme.typography.labelMedium)
+                GroupHeader("Lider hesap", "Lider hesap", "Lider hesap hedefi bir kez görevlere böler; sen planı onaylarsın. Görevler sonra üye hesaplara dağıtılır.")
                 agents.forEach { a ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = lead == a.id, onCheckedChange = { lead = a.id })

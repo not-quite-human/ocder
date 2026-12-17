@@ -23,10 +23,8 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -76,27 +74,26 @@ fun HomeScreen(
         contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
     ) {
         item {
-            GradientBanner {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(greeting(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        Text(
-                            when {
-                                attention.isNotEmpty() || st.approvals.isNotEmpty() -> "Birkaç şey kararını bekliyor."
-                                busy > 0 -> "$busy hesap şu an çalışıyor."
-                                else -> "Her şey sakin."
-                            },
-                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                    }
-                    BrandMark(size = 56.dp, animated = busy > 0)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    PulseDot(Tone.SUCCESS.color(), pulsing = true, size = 8.dp)
+            // Sade karşılama: çerçevesiz başlık, tek satır özet ve gerçek bağlantı durumu.
+            val online = st.conn == Conn.ONLINE
+            Column(Modifier.padding(top = 8.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(greeting(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)), style = MaterialTheme.typography.headlineMedium)
+                Text(
+                    when {
+                        !online -> "Daemon'a ulaşılamıyor; bilgiler güncel olmayabilir."
+                        attention.isNotEmpty() || st.approvals.isNotEmpty() -> "Birkaç şey kararını bekliyor."
+                        busy > 0 -> "$busy hesap şu an çalışıyor."
+                        else -> "Her şey sakin."
+                    },
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PulseDot(if (online) Tone.SUCCESS.color() else Tone.DANGER.color(), pulsing = online && busy > 0, size = 7.dp)
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        "Daemon çalışıyor" + (st.health?.version?.let { " · v$it" } ?: "") + (st.health?.opencodeVersion?.let { " · OpenCode $it" } ?: ""),
-                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        if (online) "Daemon çalışıyor" + (st.health?.version?.let { " · v$it" } ?: "") + (st.health?.opencodeVersion?.let { " · OpenCode $it" } ?: "")
+                        else "Bağlantı yok",
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -105,13 +102,13 @@ fun HomeScreen(
 
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatTile("Çalışan hesap", busy, Icons.Default.Person, Tone.ACTIVE, Modifier.weight(1f)) { onNavigate(Tab.AGENT) }
-                StatTile("Açık görev", activeTasks(st.tasks), Icons.Default.CheckCircle, Tone.SUCCESS, Modifier.weight(1f)) { onNavigate(Tab.BOARD) }
+                StatTile("Çalışan hesap", busy, Tone.ACTIVE, Modifier.weight(1f)) { onNavigate(Tab.AGENT) }
+                StatTile("Açık görev", activeTasks(st.tasks), Tone.SUCCESS, Modifier.weight(1f)) { onNavigate(Tab.BOARD) }
             }
             Spacer(Modifier.size(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatTile("Karar bekleyen", attention.size + st.approvals.size, Icons.Default.Warning, Tone.WARNING, Modifier.weight(1f)) { onNavigate(Tab.BOARD) }
-                StatTile("Etkin otomasyon", st.playbooks.count { it.enabled }, Icons.Default.DateRange, Tone.NEUTRAL, Modifier.weight(1f)) { onNavigate(Tab.AUTOMATION) }
+                StatTile("Karar bekleyen", attention.size + st.approvals.size, Tone.WARNING, Modifier.weight(1f)) { onNavigate(Tab.BOARD) }
+                StatTile("Etkin otomasyon", st.playbooks.count { it.enabled }, Tone.SUCCESS, Modifier.weight(1f)) { onNavigate(Tab.AUTOMATION) }
             }
         }
 

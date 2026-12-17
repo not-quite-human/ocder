@@ -23,108 +23,119 @@ import androidx.compose.ui.unit.dp
 /** Görünüm tercihi. Koyu tema AMOLED ekranlar için saf siyahtır. */
 enum class ThemeMode(val label: String) { SYSTEM("Sistem"), LIGHT("Açık"), DARK("Koyu") }
 
-/** Marka renkleri: mor yörünge, camgöbeği/turuncu/pembe ajanlar (logoyla aynı). */
+/**
+ * Marka renkleri: AMOLED siyah üzerinde kırmızı, yeşil ve beyaz.
+ * Sarı/turuncu, mavi ve mor yalnızca küçük durum işaretlerinde kullanılır (bkz. [StatusColors]).
+ */
 object Brand {
-    val Violet = Color(0xFF6C4CF5)
-    val VioletLight = Color(0xFFB3A2FF)
-    val Cyan = Color(0xFF0FB5D6)
-    val Amber = Color(0xFFFF9F1C)
-    val Pink = Color(0xFFE0457B)
-    val Ink = Color(0xFF16133A)
+    val Red = Color(0xFFFF4D4D)
+    val RedDeep = Color(0xFFD92B2B)
+    val Green = Color(0xFF3DE38A)
+    val GreenDeep = Color(0xFF0F8F4C)
+    val White = Color(0xFFF7F7F7)
+    val Black = Color.Black
 }
 
-/** Material renk şemasında olmayan durum renkleri. */
+/** Material renk şemasında olmayan durum renkleri. Bunlar yalnızca nokta, çip ve küçük simgelerde görünür. */
 @Immutable
 data class StatusColors(val success: Color, val warning: Color, val info: Color, val danger: Color)
 
 val LocalStatusColors = staticCompositionLocalOf {
-    StatusColors(Color(0xFF3DDC97), Color(0xFFFFB547), Color(0xFF4FC3F7), Color(0xFFFF6B81))
+    StatusColors(Brand.Green, Color(0xFFFFB020), Color(0xFF5AA9FF), Brand.Red)
 }
 
-private val DarkStatus = StatusColors(success = Color(0xFF3DDC97), warning = Color(0xFFFFB547), info = Color(0xFF4FC3F7), danger = Color(0xFFFF6B81))
-private val LightStatus = StatusColors(success = Color(0xFF13894F), warning = Color(0xFFB26A00), info = Color(0xFF0277BD), danger = Color(0xFFC62842))
+private val DarkStatus = StatusColors(success = Brand.Green, warning = Color(0xFFFFB020), info = Color(0xFF5AA9FF), danger = Brand.Red)
+private val LightStatus = StatusColors(success = Brand.GreenDeep, warning = Color(0xFFB26A00), info = Color(0xFF1565C0), danger = Brand.RedDeep)
 
-/** AMOLED: arka plan ve yüzey saf siyah; kartlar çok koyu gri, yazılar yüksek kontrastlı. */
+/**
+ * AMOLED: zemin saf siyah, kartlar çok koyu nötr gri, yazılar beyaz.
+ * Ana renk yeşil (düğmeler, anahtarlar, seçimler); kırmızı marka ve uyarı rengi.
+ * Mor/mavi tonlu kaplar yok: her şey siyah-gri, renk yalnızca vurguda.
+ */
 private val AmoledColors = darkColorScheme(
-    primary = Brand.VioletLight,
-    onPrimary = Color(0xFF1E0F6B),
-    primaryContainer = Color(0xFF2D1F7A),
-    onPrimaryContainer = Color(0xFFE6DEFF),
-    secondary = Color(0xFF6FD8F0),
-    onSecondary = Color(0xFF00363F),
-    secondaryContainer = Color(0xFF0D3440),
-    onSecondaryContainer = Color(0xFFBDEFFB),
-    tertiary = Color(0xFFFFC266),
-    onTertiary = Color(0xFF3F2500),
-    tertiaryContainer = Color(0xFF3D2A0A),
-    onTertiaryContainer = Color(0xFFFFE1B5),
+    primary = Brand.Green,
+    onPrimary = Color(0xFF00210F),
+    primaryContainer = Color(0xFF0C2418),
+    onPrimaryContainer = Color(0xFFC4F7DA),
+    inversePrimary = Brand.GreenDeep,
+    secondary = Brand.Red,
+    onSecondary = Color(0xFF2B0000),
+    secondaryContainer = Color(0xFF1C1C1C),
+    onSecondaryContainer = Brand.White,
+    tertiary = Brand.White,
+    onTertiary = Color.Black,
+    tertiaryContainer = Color(0xFF1C1C1C),
+    onTertiaryContainer = Brand.White,
     background = Color.Black,
-    onBackground = Color(0xFFEDEDF2),
+    onBackground = Brand.White,
     surface = Color.Black,
-    onSurface = Color(0xFFEDEDF2),
-    surfaceVariant = Color(0xFF1B1B22),
-    onSurfaceVariant = Color(0xFFB9B9C6),
-    surfaceTint = Brand.VioletLight,
+    onSurface = Brand.White,
+    surfaceVariant = Color(0xFF161616),
+    onSurfaceVariant = Color(0xFF9E9E9E),
+    surfaceTint = Color.Transparent,
     surfaceDim = Color.Black,
-    surfaceBright = Color(0xFF26262E),
+    surfaceBright = Color(0xFF222222),
     surfaceContainerLowest = Color.Black,
-    surfaceContainerLow = Color(0xFF09090C),
-    surfaceContainer = Color(0xFF0E0E12),
-    surfaceContainerHigh = Color(0xFF141419),
-    surfaceContainerHighest = Color(0xFF1A1A21),
-    outline = Color(0xFF4A4A58),
-    outlineVariant = Color(0xFF26262F),
-    error = Color(0xFFFF8A9B),
-    onError = Color(0xFF5C0014),
-    errorContainer = Color(0xFF3B0A14),
-    onErrorContainer = Color(0xFFFFD9DE),
-    inverseSurface = Color(0xFFEDEDF2),
-    inverseOnSurface = Color(0xFF111114),
+    surfaceContainerLow = Color(0xFF070707),
+    surfaceContainer = Color(0xFF0B0B0B),
+    surfaceContainerHigh = Color(0xFF101010),
+    surfaceContainerHighest = Color(0xFF171717),
+    outline = Color(0xFF3A3A3A),
+    outlineVariant = Color(0xFF1F1F1F),
+    error = Brand.Red,
+    onError = Color(0xFF2B0000),
+    errorContainer = Color(0xFF240808),
+    onErrorContainer = Color(0xFFFFD6D6),
+    inverseSurface = Brand.White,
+    inverseOnSurface = Color(0xFF111111),
     scrim = Color.Black,
 )
 
 private val LightColors = lightColorScheme(
-    primary = Brand.Violet,
+    primary = Brand.GreenDeep,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFE7E0FF),
-    onPrimaryContainer = Color(0xFF21106B),
-    secondary = Color(0xFF00788F),
+    primaryContainer = Color(0xFFDDF7E8),
+    onPrimaryContainer = Color(0xFF002912),
+    secondary = Brand.RedDeep,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFCDF3FB),
-    onSecondaryContainer = Color(0xFF00313A),
-    tertiary = Color(0xFF9A5B00),
+    secondaryContainer = Color(0xFFEDEDED),
+    onSecondaryContainer = Color(0xFF111111),
+    tertiary = Color(0xFF111111),
     onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFFFE3BF),
-    onTertiaryContainer = Color(0xFF301A00),
-    background = Color(0xFFF8F7FC),
-    onBackground = Color(0xFF16151D),
-    surface = Color(0xFFF8F7FC),
-    onSurface = Color(0xFF16151D),
-    surfaceVariant = Color(0xFFE7E5F0),
-    onSurfaceVariant = Color(0xFF4A4858),
+    tertiaryContainer = Color(0xFFEDEDED),
+    onTertiaryContainer = Color(0xFF111111),
+    background = Color.White,
+    onBackground = Color(0xFF111111),
+    surface = Color.White,
+    onSurface = Color(0xFF111111),
+    surfaceVariant = Color(0xFFF0F0F0),
+    onSurfaceVariant = Color(0xFF5C5C5C),
+    surfaceTint = Color.Transparent,
     surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Color(0xFFF3F1F9),
-    surfaceContainer = Color(0xFFEEECF5),
-    surfaceContainerHigh = Color(0xFFE9E7F1),
-    surfaceContainerHighest = Color(0xFFE3E1EC),
-    outline = Color(0xFF7A7889),
-    outlineVariant = Color(0xFFCBC8D7),
-    error = Color(0xFFBA1A3A),
+    surfaceContainerLow = Color(0xFFF7F7F7),
+    surfaceContainer = Color(0xFFF2F2F2),
+    surfaceContainerHigh = Color(0xFFF5F5F5),
+    surfaceContainerHighest = Color(0xFFEAEAEA),
+    outline = Color(0xFF9A9A9A),
+    outlineVariant = Color(0xFFE2E2E2),
+    error = Brand.RedDeep,
+    errorContainer = Color(0xFFFFE3E3),
+    onErrorContainer = Color(0xFF410000),
 )
 
 /** Dinamik (Material You) renklerde de koyu tema saf siyah kalır. */
 private fun ColorScheme.amoled() = copy(
     background = Color.Black, surface = Color.Black, surfaceDim = Color.Black,
-    surfaceContainerLowest = Color.Black, surfaceContainerLow = Color(0xFF09090C), surfaceContainer = Color(0xFF0E0E12),
-    surfaceContainerHigh = Color(0xFF141419), surfaceContainerHighest = Color(0xFF1A1A21),
+    surfaceContainerLowest = Color.Black, surfaceContainerLow = Color(0xFF070707), surfaceContainer = Color(0xFF0B0B0B),
+    surfaceContainerHigh = Color(0xFF101010), surfaceContainerHighest = Color(0xFF171717),
 )
 
 private val OcderShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(32.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
 
 private val OcderTypography = Typography().let { t ->

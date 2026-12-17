@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -40,6 +42,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -51,6 +54,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -68,6 +72,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -179,7 +185,9 @@ private fun MainStage(vm: OcderViewModel, st: UiState, snack: SnackbarHostState,
             )
         },
         bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+            Column {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            NavigationBar(containerColor = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {
                 Tab.entries.filter { it.inBar }.forEach { t ->
                     NavigationBarItem(
                         selected = tab == t, onClick = { tab = t },
@@ -187,9 +195,17 @@ private fun MainStage(vm: OcderViewModel, st: UiState, snack: SnackbarHostState,
                             if (t == Tab.BOARD && attention > 0) BadgedBox(badge = { Badge { Text("$attention") } }) { Icon(t.icon, null) }
                             else Icon(t.icon, null)
                         },
-                        label = { Text(t.label) },
+                        label = { Text(t.label, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                            selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                            indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
                     )
                 }
+            }
             }
         },
         snackbarHost = { SnackbarHost(snack) },
@@ -204,7 +220,7 @@ private fun MainStage(vm: OcderViewModel, st: UiState, snack: SnackbarHostState,
                     PulseDot(MaterialTheme.colorScheme.error, pulsing = true, size = 8.dp)
                     Spacer(Modifier.width(10.dp))
                     Text("Daemon'a bağlanılamıyor, yeniden deneniyor…", Modifier.weight(1f), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.labelMedium)
-                    TextButton(onClick = onOpenSetup) { Text("Kurulum") }
+                    TextButton(onClick = onOpenSetup, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer)) { Text("Kurulum") }
                 }
             }
             AnimatedVisibility(st.busy != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
@@ -248,7 +264,7 @@ private fun AccountSwitcher(agents: List<AgentDto>, selected: String?, onSelect:
     var open by remember { mutableStateOf(false) }
     val cur = agents.firstOrNull { it.id == selected }
     Box {
-        TextButton(onClick = { open = true }) {
+        TextButton(onClick = { open = true }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) {
             cur?.let { PulseDot(agentTone(it.state).color(), pulsing = it.state == AgentState.BUSY, size = 8.dp); Spacer(Modifier.width(8.dp)) }
             Text(cur?.name ?: "Hesap yok", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
             Icon(Icons.Default.ArrowDropDown, null)
@@ -307,40 +323,33 @@ private fun NewAccountDialog(workspaces: List<WorkspaceDto>, keys: List<ApiKeyDt
     val kindKeys = keys.filter { it.provider == kind }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Yeni hesap") },
+        title = { TitleWithInfo("Yeni hesap", "Hesap nasıl eklenir?", accountInfo(kind)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            // Tüm alanlar aynı genişlikte ve aynı boyda; açıklamalar ekranda değil, "i" düğmelerinde.
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KindPicker(kind) { kind = it; picked = emptyList() }
-                OutlinedTextField(name, { name = it.take(40) }, label = { Text("Ad") }, singleLine = true)
-                OutlinedTextField(model, { model = it.take(120) }, label = { Text(modelHint(kind)) }, singleLine = true)
-                WorkspacePicker(workspaces, ws) { ws = it }
+                FormField(name, { name = it.take(40) }, "Ad", placeholder = "ör. kişisel", infoTitle = "Ad", info = NAME_INFO)
+                FormField(model, { model = it.take(120) }, if (api) "Model" else "Model (isteğe bağlı)", placeholder = modelExample(kind), infoTitle = "Model", info = modelInfo(kind))
+                WorkspacePicker(workspaces, ws, info = WORKSPACE_INFO) { ws = it }
                 if (api) {
-                    Text("Bağlı anahtarlar (sırayla denenir; sınıra takılan atlanır):", style = MaterialTheme.typography.labelMedium)
-                    if (kindKeys.isEmpty()) Text("Bu sağlayıcı için anahtar yok. Ayarlar > API anahtarları'ndan ekle.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    GroupHeader("Anahtarlar", "Anahtarlar", KEYS_INFO)
+                    if (kindKeys.isEmpty()) Text("Bu sağlayıcı için anahtar yok.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     kindKeys.forEach { k ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = k.id in picked, onCheckedChange = { on -> picked = if (on) picked + k.id else picked - k.id })
-                            Text("${k.label} ${k.hint}")
+                            Text("${k.label} ${k.hint}", style = MaterialTheme.typography.bodyMedium)
                         }
                     }
-                    Row {
-                        OutlinedTextField(inPrice, { inPrice = it.take(10) }, label = { Text("Girdi $/1M") }, singleLine = true, modifier = Modifier.weight(1f))
-                        Spacer(Modifier.width(6.dp))
-                        OutlinedTextField(outPrice, { outPrice = it.take(10) }, label = { Text("Çıktı $/1M") }, singleLine = true, modifier = Modifier.weight(1f))
-                    }
+                    GroupHeader("Fiyat ($ / 1M token)", "Fiyat", PRICE_INFO)
+                    FieldPair(
+                        inPrice, { inPrice = it.take(10) }, "Girdi",
+                        outPrice, { outPrice = it.take(10) }, "Çıktı", decimal = true,
+                    )
                 }
-                Row {
-                    OutlinedTextField(tokenLimit, { tokenLimit = it.filter(Char::isDigit).take(12) }, label = { Text("Günlük token") }, singleLine = true, modifier = Modifier.weight(1f))
-                    Spacer(Modifier.width(6.dp))
-                    OutlinedTextField(costLimit, { costLimit = it.take(10) }, label = { Text("Günlük $") }, singleLine = true, modifier = Modifier.weight(1f))
-                }
-                Text(
-                    if (api) "Anahtarlar daemon'da şifreli durur; panel yalnızca son 4 haneyi görür. Boş sınır = sınırsız."
-                    else if (kind == AgentKind.CLAUDE_CODE) "Her Claude Code hesabı kendi girişini Termux'ta tutar: oluşturduktan sonra " +
-                        "\"Termux'ta giriş yap\" ile Claude Code açılır, /login ile girersin. Model boşsa Claude Code'un varsayılanı kullanılır."
-                    else "Her hesap ayrı bir OpenCode örneğidir. API anahtarını Ocder'a yazmazsın: oluşturduktan sonra " +
-                        "\"Termux'ta giriş yap\" ile anahtar doğrudan OpenCode'a girilir.",
-                    style = MaterialTheme.typography.bodySmall,
+                GroupHeader("Günlük sınır (isteğe bağlı)", "Günlük sınır", LIMIT_INFO)
+                FieldPair(
+                    tokenLimit, { tokenLimit = it.filter(Char::isDigit).take(12) }, "Token",
+                    costLimit, { costLimit = it.take(10) }, "Dolar", decimal = true,
                 )
             }
         },
@@ -359,6 +368,91 @@ private fun NewAccountDialog(workspaces: List<WorkspaceDto>, keys: List<ApiKeyDt
     )
 }
 
+/** Tam genişlikte, tek satırlı metin kutusu; sağında isteğe bağlı bir "i" düğmesi. */
+@Composable
+fun FormField(
+    value: String, onChange: (String) -> Unit, label: String,
+    modifier: Modifier = Modifier, placeholder: String? = null, infoTitle: String? = null, info: String? = null,
+    keyboard: KeyboardOptions = KeyboardOptions.Default, visual: VisualTransformation = VisualTransformation.None,
+    infoLink: Pair<String, String>? = null,
+) {
+    val hint: (@Composable () -> Unit)? = placeholder?.let { p -> @Composable { Text(p, maxLines = 1, overflow = TextOverflow.Ellipsis) } }
+    val trailing: (@Composable () -> Unit)? = info?.let { i -> @Composable { InfoButton(infoTitle ?: label, i, link = infoLink) } }
+    OutlinedTextField(
+        value, onChange, modifier.fillMaxWidth(),
+        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        placeholder = hint,
+        trailingIcon = trailing,
+        singleLine = true, keyboardOptions = keyboard, visualTransformation = visual,
+    )
+}
+
+/** Yan yana iki eşit kutu (ör. token ve dolar). Etiketler kısa tutulur, kutular hep aynı boyda kalır. */
+@Composable
+fun FieldPair(
+    a: String, onA: (String) -> Unit, labelA: String,
+    b: String, onB: (String) -> Unit, labelB: String, decimal: Boolean = false,
+) {
+    val numbers = KeyboardOptions(keyboardType = KeyboardType.Number)
+    val money = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number)
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        FormField(a, onA, labelA, Modifier.weight(1f), keyboard = numbers)
+        FormField(b, onB, labelB, Modifier.weight(1f), keyboard = money)
+    }
+}
+
+/** Küçük grup başlığı ve "i" düğmesi. */
+@Composable
+fun GroupHeader(title: String, infoTitle: String, info: String) {
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        InfoButton(infoTitle, info)
+    }
+}
+
+private const val NAME_INFO = "Hesabı listede ve üstteki hesap menüsünde tanıman için kısa bir ad. Yalnızca sende görünür; sağlayıcıya gönderilmez."
+private const val WORKSPACE_INFO = "Hesabın varsayılan olarak çalışacağı klasör ya da depo. Depolar sekmesinden eklenir. " +
+    "Şimdi boş bırakıp sonra hesabı düzenleyerek seçebilirsin."
+private const val KEYS_INFO = "İşaretlediğin anahtarlar sırayla denenir; sınıra takılan anahtar atlanır. " +
+    "Listede anahtar yoksa önce Ayarlar > API anahtarları'ndan bu sağlayıcı için bir anahtar ekle."
+private const val PRICE_INFO = "Sağlayıcının 1 milyon token için girdi ve çıktı fiyatı (dolar). Ocder harcamayı ve günlük dolar sınırını bununla hesaplar. " +
+    "Bilmiyorsan boş bırakabilirsin."
+private const val LIMIT_INFO = "Bu hesabın bir günde harcayabileceği en fazla token ve dolar. Sınıra ulaşınca o gün hesaba iş yönlendirilmez. " +
+    "Boş bırakırsan sınır yoktur."
+
+private fun accountInfo(k: AgentKind) = when (k) {
+    AgentKind.OPENCODE ->
+        "Her OpenCode hesabı telefonda ayrı bir OpenCode örneği olarak çalışır.\n\n" +
+            "1. Adı ve istersen modeli yazıp Oluştur'a dokun.\n" +
+            "2. Hesap ekranında ⋮ > Termux'ta giriş yap'a dokun.\n" +
+            "3. Açılan OpenCode'da sağlayıcının API anahtarını gir.\n\n" +
+            "Anahtar Ocder'a yazılmaz; doğrudan OpenCode'da saklanır."
+    AgentKind.CLAUDE_CODE ->
+        "Her Claude Code hesabı kendi girişini Termux'ta tutar.\n\n" +
+            "1. Adı yazıp Oluştur'a dokun (model boşsa Claude Code'un varsayılanı kullanılır).\n" +
+            "2. Hesap ekranında ⋮ > Termux'ta giriş yap'a dokun.\n" +
+            "3. Açılan Claude Code'da /login yazıp giriş yap."
+    else ->
+        "API hesabı, Ocder'a eklediğin anahtarlarla sağlayıcıya doğrudan bağlanır.\n\n" +
+            "1. Önce Ayarlar > API anahtarları'ndan bu sağlayıcı için anahtar ekle.\n" +
+            "2. Burada model adını yaz ve kullanılacak anahtarları işaretle.\n\n" +
+            "Anahtarlar daemon'da şifreli durur; panel yalnızca son 4 haneyi görür."
+}
+
+private fun modelInfo(k: AgentKind) = when (k) {
+    AgentKind.OPENCODE -> "OpenCode'un kullanacağı model, sağlayıcı/model biçiminde yazılır. Boş bırakırsan OpenCode'un varsayılanı kullanılır."
+    AgentKind.CLAUDE_CODE -> "Claude Code'un kullanacağı model (ör. opus ya da sonnet). Boş bırakırsan Claude Code'un varsayılanı kullanılır."
+    else -> "Sağlayıcının sitesinde yazan model adı. API hesabı için zorunludur."
+}
+
+private fun modelExample(k: AgentKind) = when (k) {
+    AgentKind.OPENCODE -> "ör. deepseek/deepseek-chat"
+    AgentKind.GEMINI -> "ör. gemini-3-pro"
+    AgentKind.OPENAI -> "ör. gpt-5"
+    AgentKind.ANTHROPIC -> "ör. claude-sonnet-5-5"
+    AgentKind.CLAUDE_CODE -> "ör. opus"
+}
+
 fun kindLabel(k: AgentKind) = when (k) {
     AgentKind.OPENCODE -> "OpenCode"
     AgentKind.GEMINI -> "Gemini"
@@ -367,39 +461,21 @@ fun kindLabel(k: AgentKind) = when (k) {
     AgentKind.CLAUDE_CODE -> "Claude Code"
 }
 
-private fun modelHint(k: AgentKind) = when (k) {
-    AgentKind.OPENCODE -> "Model (ör. deepseek/deepseek-chat)"
-    AgentKind.GEMINI -> "Model (ör. gemini-3-pro)"
-    AgentKind.OPENAI -> "Model (ör. gpt-5)"
-    AgentKind.ANTHROPIC -> "Model (ör. claude-opus-5-5)"
-    AgentKind.CLAUDE_CODE -> "Model (boş = varsayılan, ör. opus)"
-}
-
 @Composable
 fun KindPicker(selected: AgentKind, apiOnly: Boolean = false, onPick: (AgentKind) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        TextButton(onClick = { open = true }) { Text("Sağlayıcı: ${kindLabel(selected)}"); Icon(Icons.Default.ArrowDropDown, null) }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            listOf(AgentKind.OPENCODE, AgentKind.CLAUDE_CODE, AgentKind.GEMINI, AgentKind.OPENAI, AgentKind.ANTHROPIC)
-                .filter { !apiOnly || (it != AgentKind.OPENCODE && it != AgentKind.CLAUDE_CODE) }.forEach { k ->
-                DropdownMenuItem(text = { Text(kindLabel(k)) }, onClick = { open = false; onPick(k) })
-            }
-        }
-    }
+    val kinds = listOf(AgentKind.OPENCODE, AgentKind.CLAUDE_CODE, AgentKind.GEMINI, AgentKind.OPENAI, AgentKind.ANTHROPIC)
+        .filter { !apiOnly || (it != AgentKind.OPENCODE && it != AgentKind.CLAUDE_CODE) }
+    PickerField("Sağlayıcı", selected, kinds, ::kindLabel, onPick = onPick)
 }
 
 @Composable
-fun WorkspacePicker(workspaces: List<WorkspaceDto>, selected: String?, label: String = "Çalışma alanı", onPick: (String?) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        TextButton(onClick = { open = true }) {
-            Text("$label: " + (workspaces.firstOrNull { it.id == selected }?.name ?: "yok"))
-            Icon(Icons.Default.ArrowDropDown, null)
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text("yok") }, onClick = { open = false; onPick(null) })
-            workspaces.forEach { w -> DropdownMenuItem(text = { Text(w.name) }, onClick = { open = false; onPick(w.id) }) }
-        }
-    }
+fun WorkspacePicker(
+    workspaces: List<WorkspaceDto>, selected: String?, label: String = "Çalışma alanı", info: String? = null,
+    onPick: (String?) -> Unit,
+) {
+    val options: List<String?> = listOf<String?>(null) + workspaces.map { it.id }
+    PickerField(
+        label, selected, options, display = { id -> workspaces.firstOrNull { it.id == id }?.name ?: "yok" },
+        info = info?.let { label to it }, onPick = onPick,
+    )
 }

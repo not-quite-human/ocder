@@ -1,18 +1,14 @@
 package dev.ocder.app.ui
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -42,7 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -88,7 +83,6 @@ private fun keyPage(k: AgentKind) = when (k) {
 
 @Composable
 private fun AddKeyDialog(onAdd: (NewApiKey) -> Unit, onDismiss: () -> Unit) {
-    val ctx = LocalContext.current
     var kind by remember { mutableStateOf(AgentKind.GEMINI) }
     var label by remember { mutableStateOf("") }
     var value by remember { mutableStateOf("") }
@@ -98,36 +92,27 @@ private fun AddKeyDialog(onAdd: (NewApiKey) -> Unit, onDismiss: () -> Unit) {
     var dayCost by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("API anahtarı ekle") },
+        title = { TitleWithInfo("API anahtarı ekle", "API anahtarı", KEY_DIALOG_INFO) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 KindPicker(kind, apiOnly = true) { kind = it }
-                keyPage(kind)?.let { url ->
-                    TextButton(onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) {
-                        Text("Anahtarı sağlayıcının sitesinden al")
-                    }
-                }
-                OutlinedTextField(label, { label = it.take(40) }, label = { Text("Ad (ör. kişisel)") }, singleLine = true)
-                OutlinedTextField(
-                    value, { value = it.trim().take(500) }, label = { Text("Anahtar") }, singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+                FormField(label, { label = it.take(40) }, "Ad", placeholder = "ör. kişisel", infoTitle = "Ad",
+                    info = "Anahtarı listede tanıman için kısa bir ad. Yalnızca sende görünür.")
+                FormField(
+                    value, { value = it.trim().take(500) }, "Anahtar", infoTitle = "Anahtar nereden alınır?",
+                    info = "Anahtarı sağlayıcının sitesinde oluşturup buraya yapıştır. Bir kez gönderilir, daemon'da şifreli saklanır ve bir daha okunamaz; " +
+                        "panelde yalnızca son 4 hanesi görünür.",
+                    infoLink = keyPage(kind)?.let { "Siteyi aç" to it },
+                    visual = PasswordVisualTransformation(),
+                    keyboard = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
                 )
-                Row {
-                    OutlinedTextField(rpm, { rpm = it.filter(Char::isDigit).take(6) }, label = { Text("İstek/dk") }, singleLine = true, modifier = Modifier.weight(1f))
-                    Spacer(Modifier.width(6.dp))
-                    OutlinedTextField(tpm, { tpm = it.filter(Char::isDigit).take(9) }, label = { Text("Token/dk") }, singleLine = true, modifier = Modifier.weight(1f))
-                }
-                Row {
-                    OutlinedTextField(dayTokens, { dayTokens = it.filter(Char::isDigit).take(12) }, label = { Text("Günlük token") }, singleLine = true, modifier = Modifier.weight(1f))
-                    Spacer(Modifier.width(6.dp))
-                    OutlinedTextField(dayCost, { dayCost = it.take(10) }, label = { Text("Günlük $") }, singleLine = true, modifier = Modifier.weight(1f))
-                }
-                Text(
-                    "Anahtar bir kez gönderilir, daemon'da şifreli saklanır ve bir daha okunamaz. Birden çok hesabı yalnızca ücretsiz kotayı " +
-                        "aşmak için kullanmak sağlayıcının koşullarına aykırı olabilir; sorumluluk sende.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
+                GroupHeader("Hız sınırı", "Hız sınırı",
+                    "Sağlayıcının bu anahtar için izin verdiği dakikalık istek ve token sayısı. Ocder bu sınıra yaklaşınca anahtarı bir süre dinlendirir. " +
+                        "Emin değilsen varsayılanları bırak.")
+                FieldPair(rpm, { rpm = it.filter(Char::isDigit).take(6) }, "İstek/dk", tpm, { tpm = it.filter(Char::isDigit).take(9) }, "Token/dk")
+                GroupHeader("Günlük sınır (isteğe bağlı)", "Günlük sınır",
+                    "Bu anahtarla bir günde harcanabilecek en fazla token ve dolar. Boş bırakırsan sınır yoktur.")
+                FieldPair(dayTokens, { dayTokens = it.filter(Char::isDigit).take(12) }, "Token", dayCost, { dayCost = it.take(10) }, "Dolar", decimal = true)
             }
         },
         confirmButton = {
@@ -140,11 +125,19 @@ private fun AddKeyDialog(onAdd: (NewApiKey) -> Unit, onDismiss: () -> Unit) {
     )
 }
 
+private const val KEY_DIALOG_INFO =
+    "Gemini, ChatGPT ya da Claude API hesapları bu anahtarlarla çalışır.\n\n" +
+        "1. Sağlayıcıyı seç ve anahtarı sağlayıcının sitesinden al (Anahtar alanındaki i düğmesi siteyi açar).\n" +
+        "2. Anahtarı yapıştır ve kaydet.\n" +
+        "3. Yeni hesap eklerken bu anahtarı işaretle.\n\n" +
+        "Birden çok hesabı yalnızca ücretsiz kotayı aşmak için kullanmak sağlayıcının koşullarına aykırı olabilir; sorumluluk sende."
+
 /** 2.6-2.8 Yönlendirme tablosu: her rol için sıralı ajan listesi (yukarı/aşağı ile sıralanır). */
 @Composable
 fun RoutingSection(vm: OcderViewModel, st: UiState) {
     var newRole by remember { mutableStateOf(false) }
-    Text("Görev rolüne düşünce listedeki ilk müsait ajan kullanılır (boşta, sınırda değil, bütçesi var). Liste boşsa hedefin üyeleri kullanılır.", style = MaterialTheme.typography.bodySmall)
+    GroupHeader("Roller", "Yönlendirme nasıl çalışır?",
+        "Görev bir role düşünce o rolün listesindeki ilk müsait hesap kullanılır: boşta, sınırda değil ve bütçesi var. Liste boşsa hedefin üyeleri kullanılır.")
     st.roles.forEach { r ->
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(10.dp)) {
