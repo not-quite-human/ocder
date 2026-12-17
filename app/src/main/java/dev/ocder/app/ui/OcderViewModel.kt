@@ -8,6 +8,8 @@ import dev.ocder.app.notify.WatchService
 import dev.ocder.app.ocder
 import dev.ocder.app.termux.Installer
 import dev.ocder.shared.AgentDto
+import dev.ocder.shared.ChatEntryDto
+import dev.ocder.shared.OcderJson
 import dev.ocder.shared.ApiKeyDto
 import dev.ocder.shared.BudgetStatusDto
 import dev.ocder.shared.NewApiKey
@@ -56,7 +58,6 @@ import kotlinx.serialization.json.jsonPrimitive
 
 enum class Conn { NO_TERMUX, NO_PERMISSION, NOT_PAIRED, OFFLINE, ONLINE }
 
-data class ChatLine(val fromUser: Boolean, val text: String, val error: Boolean = false)
 data class TermLine(val command: String, val output: String, val exitCode: Int)
 
 data class UiState(
@@ -72,7 +73,9 @@ data class UiState(
     val github: List<GithubAccountDto> = emptyList(),
     val repos: List<RepoDto> = emptyList(),
     val runs: List<WorkflowRunDto> = emptyList(),
-    val chats: Map<String, List<ChatLine>> = emptyMap(),
+    /** Hesap kimliğine göre sohbet kaydı (eskiden yeniye) ve daha eskisinin olup olmadığı. */
+    val chats: Map<String, List<ChatEntryDto>> = emptyMap(),
+    val chatHasMore: Map<String, Boolean> = emptyMap(),
     val terminal: Map<String, List<TermLine>> = emptyMap(),
     val activity: Map<String, String> = emptyMap(),
     val draft: PlanDto? = null,
@@ -179,15 +182,17 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
                     api.events(since).collect { e ->
                         fun s(k: String) = e.payload[k]?.jsonPrimitive?.contentOrNull
                         when (e.type) {
-                            "chat.user", "chat.agent" -> {
-                                val id = s("agentId") ?: return@collect
-                                val line = if (e.type == "chat.user") ChatLine(true, s("text").orEmpty())
-                                else ChatLine(false, s("error")?.let { err -> "Hata: $err" } ?: s("text").orEmpty(), s("error") != null)
-                                _state.update { st -> st.copy(chats = st.chats + (id to ((st.chats[id] ?: emptyList()) + line).takeLast(200))) }
+                            "chat.entry" -> {
+                                val entry = runCatching { OcderJson.decodeFromJsonElement(ChatEntryDto.serializer(), e.payload) }.getOrNull() ?: return@collect
+                                // Yalnızca kaydı yüklenmiş hesaplara eklenir; diğerleri açılınca baştan yüklenir.
+                                _state.update { st ->
+                                    val cur = st.chats[entry.agentId] ?: return@update st
+                                    st.copy(chats = st.chats + (entry.agentId to mergeChat(cur, listOf(entry))))
+                                }
                             }
                             "agent.activity" -> {
                                 val id = s("id") ?: return@collect
-                                _state.update { st -> st.copy(activity = st.activity + (id to "${s("tool")}: ${s("status")}")) }
+                                _state.update { st -> st.copy(activity = st.activity + (id to activityLabel(s("tool"), s("status")))) }
                             }
                             "goal.state" -> { s("error")?.let { say("Planlama başarısız: $it") }; refreshRequests.tryEmit(Unit) }
                             "notify" -> { s("text")?.let(::say); refreshRequests.tryEmit(Unit) }
@@ -405,6 +410,22 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
         try { api.chat(id, text, newSession) } finally { _state.update { it.copy(activity = it.activity - id) } }
     }
     fun abortChat(id: String) = run(null) { api.abortChat(id) }
+
+    /** Hesabın sohbet kaydını baştan yükler (ekran açılınca ve bağlantı dönünce). */
+    fun loadChat(id: String) = run(null) {
+        val page = api.transcript(id, limit = CHAT_PAGE)
+        _state.update { st -> st.copy(chats = st.chats + (id to mergeChat(st.chats[id].orEmpty(), page)), chatHasMore = st.chatHasMore + (id to (page.size >= CHAT_PAGE))) }
+    }
+    /** Daha eski satırlar. */
+    fun loadOlderChat(id: String) = run(null) {
+        val first = _state.value.chats[id]?.firstOrNull()?.seq ?: return@run
+        val page = api.transcript(id, before = first, limit = CHAT_PAGE)
+        _state.update { st -> st.copy(chats = st.chats + (id to mergeChat(st.chats[id].orEmpty(), page)), chatHasMore = st.chatHasMore + (id to (page.size >= CHAT_PAGE))) }
+    }
+    fun clearChat(id: String) = run(null) {
+        api.clearTranscript(id)
+        _state.update { st -> st.copy(chats = st.chats + (id to emptyList()), chatHasMore = st.chatHasMore - id) }
+    }
 
     fun exec(id: String, command: String) = run(null) {
         val r = api.exec(id, command)

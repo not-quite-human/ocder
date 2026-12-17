@@ -21,6 +21,7 @@ import dev.ocder.shared.AgentDto
 import dev.ocder.daemon.opencode.AgentRuntime
 import dev.ocder.daemon.opencode.PromptResult
 import dev.ocder.shared.AgentKind
+import dev.ocder.shared.ChatKind
 import dev.ocder.daemon.workspace.Git
 import dev.ocder.daemon.workspace.Workspaces
 import io.ktor.client.HttpClient
@@ -38,6 +39,8 @@ class Daemon(val paths: OcderPaths, val version: String) : Closeable {
     val db = Db(paths.db)
     val tokens = TokenStore(paths.token)
     val events = EventBus(db)
+    /** Her hesabın sohbet kaydı; araç adımlarını olaylardan kendisi toplar. */
+    val transcript = dev.ocder.daemon.chat.Transcript(db, events).also { t -> events.listen(t::onEvent) }
     val http = HttpClient(CIO) {
         install(HttpTimeout) { requestTimeoutMillis = 60_000; connectTimeoutMillis = 10_000 }
         expectSuccess = false
@@ -84,6 +87,7 @@ class Daemon(val paths: OcderPaths, val version: String) : Closeable {
     val runtime = AgentRuntimes(
         { opencode.agents.get(it) }, opencode, api, cache, claude = claude,
         recordOpenCode = { id, r -> budget.record(id, null, r.inputTokens, r.outputTokens, r.cost) },
+        transcript = transcript,
     )
     val router = Router(db, events, agentExists = { opencode.agents.get(it) != null }, available = { apiAgentReady(it) && budget.agentOk(it) }, manager = { managerAgentId() })
     /** 3.2/3.5 Baş yönetici kuralları (özet tembel: pano oluştuktan sonra). */
@@ -152,13 +156,21 @@ class AgentRuntimes(
     private val claude: AgentRuntime? = null,
     private val recordOpenCode: (String, PromptResult) -> Unit = { _, _ -> },
     private val headOf: suspend (java.io.File) -> String = { dir -> Proc.run(listOf("git", "rev-parse", "HEAD"), cwd = dir).stdout.trim() },
+    /** Panonun, planlayıcının ve yöneticinin verdiği işler hesabın sohbet kaydına da yazılır. */
+    private val transcript: dev.ocder.daemon.chat.Transcript? = null,
 ) : AgentRuntime {
     override suspend fun run(agentId: String, root: java.io.File, title: String, prompt: String, taskId: String?, timeoutMs: Long, readOnly: Boolean): PromptResult {
         val a = agentOf(agentId)
         val isOpenCode = (a?.kind ?: AgentKind.OPENCODE) == AgentKind.OPENCODE
         // 2.11: yalnızca salt okunur işler (planlama, özet) önbelleğe girer; anahtar depo durumunu (HEAD) da içerir.
         val key = if (readOnly && cache != null && a != null) ResponseCache.key(a.kind.name, a.model, agentId, root.path, headOf(root), prompt) else null
-        key?.let { k -> cache!!.get(k)?.let { return PromptResult(it) } }
+        transcript?.add(agentId, ChatKind.TASK, prompt, title = title, taskId = taskId)
+        key?.let { k ->
+            cache!!.get(k)?.let {
+                transcript?.add(agentId, ChatKind.AGENT, it, title = "$title (önbellekten)", taskId = taskId)
+                return PromptResult(it)
+            }
+        }
         val rt = when {
             isOpenCode -> opencode
             a?.kind == AgentKind.CLAUDE_CODE && claude != null -> claude
@@ -166,9 +178,17 @@ class AgentRuntimes(
         }
         val r = rt.run(agentId, root, title, prompt, taskId, timeoutMs, readOnly)
         if (isOpenCode) recordOpenCode(agentId, r)
+        transcript?.add(agentId, ChatKind.AGENT, replyText(r), title = title, taskId = taskId, error = r.error != null)
         if (key != null && r.error == null) cache!!.put(key, r.text)
         return r
     }
 
     override suspend fun abort(taskId: String) { opencode.abort(taskId); api.abort(taskId); claude?.abort(taskId) }
+}
+
+/** Yanıt metni; hata varsa sonuna eklenir. Sohbet kaydında ve panelde aynı biçimde görünür. */
+fun replyText(r: PromptResult): String = when {
+    r.error == null -> r.text
+    r.text.isBlank() -> "Hata: ${r.error}"
+    else -> "${r.text}\n\nHata: ${r.error}"
 }

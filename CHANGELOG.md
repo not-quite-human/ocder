@@ -2,6 +2,15 @@
 
 ## Yayınlanmamış
 
+### Sohbet ekranı
+- Her hesabın (OpenCode, Claude Code, Gemini, OpenAI, Anthropic) sohbet ekranı artık o yapay zekânın **ne yaptığını** da gösteriyor:
+  panonun ona verdiği işler (plan, görev, yönetici soruları), yanıtları ve çalıştırdığı araç adımları aynı akışta.
+- Sohbet geçmişi daemon'da saklanıyor; uygulamayı kapatıp açınca kaybolmuyor. Hesap başına son 1000 satır tutulur, "Daha eski kayıtlar" ile geriye gidilir.
+- Yanıtlar okunur biçimde: başlık, madde, alıntı, kod bloğu (yatay kayar), satır içi `kod` ve **kalın**. Uzun yanıtlar kısaltılır; her yanıtta "Kopyala".
+- Art arda araç adımları tek satırda özetlenir ("4 adım · bash, edit"), dokununca açılır. Hata veren adım kırmızı.
+- Süzgeç: Tümü, Sohbet, Pano işleri. Birden çok hesap varsa üstte hesaplar arası hızlı geçiş şeridi; çalışan hesabın o an ne yaptığı yazar.
+- Hesap menüsünde "Sohbeti temizle".
+
 ### Yapay zekâ akışları ve roller
 - Yeni hedefte "Lider hesap" yerine **Koordinatör** seçiliyor. Koordinatör herhangi bir yapay zekâ olabilir (OpenCode, Claude Code,
   Gemini, OpenAI, Anthropic). Akışı uygulama değil koordinatör kurar: hedefi görevlere böler ve işaretlediğin hesaplara rol verir.

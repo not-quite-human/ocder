@@ -1,6 +1,8 @@
 package dev.ocder.app.ui
 
 import dev.ocder.shared.AgentState
+import dev.ocder.shared.ChatEntryDto
+import dev.ocder.shared.ChatKind
 import dev.ocder.shared.FlowMemberDto
 import dev.ocder.shared.FlowRole
 import dev.ocder.shared.GoalState
@@ -157,3 +159,128 @@ fun compareDaemon(app: String, daemon: String?): DaemonVersion {
     }
     return DaemonVersion.SAME
 }
+
+// --- Sohbet ekranı ---
+
+/** Sohbet kaydı sayfa boyu. */
+const val CHAT_PAGE = 150
+
+/** Yeni gelen satırları kayda katar: aynı `seq` bir kez, eskiden yeniye sıralı; bellekte en çok [max] satır. */
+fun mergeChat(cur: List<ChatEntryDto>, add: List<ChatEntryDto>, max: Int = 1_000): List<ChatEntryDto> =
+    (cur + add).associateBy { it.seq }.values.sortedBy { it.seq }.takeLast(max)
+
+/** Hesabın o an ne yaptığını anlatan kısa satır (ör. "bash çalışıyor"). */
+fun activityLabel(tool: String?, status: String?): String {
+    val t = tool?.takeIf { it.isNotBlank() } ?: "araç"
+    return when (status) {
+        "pending" -> "$t hazırlanıyor"
+        "running" -> "$t çalışıyor"
+        "completed" -> "$t bitti"
+        "error" -> "$t hata verdi"
+        else -> t
+    }
+}
+
+/** Sohbet ekranındaki süzgeç: hepsi, yalnızca senin sohbetin ya da yalnızca panonun verdiği işler. */
+enum class ChatFilter(val label: String) { ALL("Tümü"), CHAT("Sohbet"), WORK("Pano işleri") }
+
+/** Panonun (plan, görev, yönetici) verdiği işe ait satır mı. Doğrudan sohbette `taskId` ve başlık yoktur ("Yeni oturum" dışında). */
+fun isWork(e: ChatEntryDto): Boolean = e.kind == ChatKind.TASK || e.taskId != null || (e.kind == ChatKind.AGENT && e.title != null)
+
+fun ChatFilter.accepts(e: ChatEntryDto): Boolean = when (this) {
+    ChatFilter.ALL -> true
+    ChatFilter.CHAT -> !isWork(e)
+    ChatFilter.WORK -> isWork(e)
+}
+
+/** Ekrandaki bir sohbet öğesi: tek satır ya da art arda gelen araç adımlarının tek grubu. */
+sealed interface ChatItem {
+    val key: Long
+    data class One(val e: ChatEntryDto) : ChatItem { override val key get() = e.seq }
+    data class Tools(val steps: List<ChatEntryDto>) : ChatItem { override val key get() = steps.first().seq }
+}
+
+/** Art arda gelen araç adımlarını gruplar; böylece uzun işler sohbeti boğmaz. */
+fun groupChat(entries: List<ChatEntryDto>): List<ChatItem> {
+    val out = mutableListOf<ChatItem>()
+    val tools = mutableListOf<ChatEntryDto>()
+    fun flush() { if (tools.isNotEmpty()) { out += ChatItem.Tools(tools.toList()); tools.clear() } }
+    entries.forEach { e -> if (e.kind == ChatKind.TOOL) tools += e else { flush(); out += ChatItem.One(e) } }
+    flush()
+    return out
+}
+
+/** Araç grubunun özeti: "4 adım · bash, edit, read". Aynı araç bir kez yazılır. */
+fun toolSummary(steps: List<ChatEntryDto>): String {
+    val names = steps.map { it.text }.distinct()
+    val shown = names.take(4).joinToString(", ") + if (names.size > 4) " +${names.size - 4}" else ""
+    val errors = steps.count { it.error }
+    return "${steps.size} adım · $shown" + if (errors > 0) " · $errors hata" else ""
+}
+
+/** Yanıt metninin blokları: düz paragraf, başlık, madde, alıntı ya da kod bloğu. */
+sealed interface MdBlock {
+    data class Para(val text: String) : MdBlock
+    data class Heading(val text: String) : MdBlock
+    data class Bullet(val text: String, val mark: String) : MdBlock
+    data class Quote(val text: String) : MdBlock
+    data class Code(val code: String, val lang: String) : MdBlock
+}
+
+private val bulletRe = Regex("^\\s*([-*•]|\\d+[.)])\\s+(.*)$")
+
+/** Yapay zekâ yanıtlarındaki sade Markdown'ı bloklara ayırır. Kapanmayan kod bloğu metnin sonuna kadar sürer. */
+fun parseMarkdown(text: String): List<MdBlock> {
+    val out = mutableListOf<MdBlock>()
+    val para = mutableListOf<String>()
+    fun flush() { if (para.isNotEmpty()) { out += MdBlock.Para(para.joinToString("\n")); para.clear() } }
+    val lines = text.replace("\r\n", "\n").lines()
+    var i = 0
+    while (i < lines.size) {
+        val l = lines[i]
+        val t = l.trimStart()
+        when {
+            t.startsWith("```") -> {
+                flush()
+                val lang = t.removePrefix("```").trim()
+                val code = mutableListOf<String>()
+                i++
+                while (i < lines.size && !lines[i].trimStart().startsWith("```")) { code += lines[i]; i++ }
+                out += MdBlock.Code(code.joinToString("\n"), lang)
+            }
+            t.startsWith("#") && t.trimStart('#').startsWith(" ") -> { flush(); out += MdBlock.Heading(t.trimStart('#').trim()) }
+            t.startsWith(">") -> { flush(); out += MdBlock.Quote(t.removePrefix(">").trim()) }
+            bulletRe.matches(l) -> {
+                flush()
+                val m = bulletRe.find(l)!!
+                val mark = m.groupValues[1].let { if (it.first().isDigit()) it else "•" }
+                out += MdBlock.Bullet(m.groupValues[2], mark)
+            }
+            t.isBlank() -> flush()
+            else -> para += l
+        }
+        i++
+    }
+    flush()
+    return out
+}
+
+/** Satır içi parça: düz, kalın ya da `kod`. */
+data class Span(val text: String, val bold: Boolean = false, val code: Boolean = false)
+
+private val inlineRe = Regex("`([^`\n]+)`|\\*\\*([^*\n]+)\\*\\*")
+
+fun inlineSpans(text: String): List<Span> {
+    val out = mutableListOf<Span>()
+    var at = 0
+    inlineRe.findAll(text).forEach { m ->
+        if (m.range.first > at) out += Span(text.substring(at, m.range.first))
+        out += if (m.groups[1] != null) Span(m.groupValues[1], code = true) else Span(m.groupValues[2], bold = true)
+        at = m.range.last + 1
+    }
+    if (at < text.length) out += Span(text.substring(at))
+    return out
+}
+
+/** Uzun yanıtlar ilk açılışta kısaltılır; "Devamını göster" tamamını açar. */
+fun isLongReply(text: String): Boolean = text.length > 1_500 || text.count { it == '\n' } > 30

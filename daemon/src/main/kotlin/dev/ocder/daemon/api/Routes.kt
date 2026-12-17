@@ -4,6 +4,7 @@ import dev.ocder.daemon.Daemon
 import dev.ocder.daemon.Log
 import dev.ocder.daemon.Proc
 import dev.ocder.shared.ApprovalDecision
+import dev.ocder.shared.ChatKind
 import dev.ocder.shared.ChatRequest
 import dev.ocder.shared.CloneRequest
 import dev.ocder.shared.ErrorDto
@@ -189,18 +190,25 @@ private fun Route.agents(d: Daemon) = route("/agents") {
     get { call.respond(d.opencode.list()) }
     post { call.respond(HttpStatusCode.Created, d.opencode.create(call.receive<NewAgent>())) }
     patch("/{id}") { call.respond(d.opencode.update(call.id(), call.receive<AgentPatch>())) }
-    delete("/{id}") { val id = call.id(); d.opencode.delete(id); d.router.forgetAgent(id); call.respond(HttpStatusCode.NoContent) }
+    delete("/{id}") { val id = call.id(); d.opencode.delete(id); d.router.forgetAgent(id); d.transcript.clear(id); call.respond(HttpStatusCode.NoContent) }
+    // Sohbet kaydı: eskiden yeniye; `before` ile daha eskisi istenir.
+    get("/{id}/transcript") {
+        val before = call.request.queryParameters["before"]?.toLongOrNull()
+        val limit = call.request.queryParameters["limit"]?.toIntOrNull() ?: 200
+        call.respond(d.transcript.list(call.id(), before, limit))
+    }
+    delete("/{id}/transcript") { d.transcript.clear(call.id()); call.respond(HttpStatusCode.NoContent) }
     post("/{id}/start") { d.opencode.start(call.id()); call.respond(HttpStatusCode.NoContent) }
     post("/{id}/stop") { val id = call.id(); d.claude.abortChat(id); d.opencode.stop(id); call.respond(HttpStatusCode.NoContent) }
     post("/{id}/chat") {
         val id = call.id(); val req = call.receive<ChatRequest>()
         require(req.text.isNotBlank()) { "mesaj boş" }
-        d.events.emit("chat.user", "agentId" to id, "text" to req.text.take(20_000))
         val agent = d.opencode.agents.get(id) ?: throw NoSuchElementException("ajan yok")
+        d.transcript.add(id, ChatKind.USER, req.text.take(20_000), title = if (req.newSession) "Yeni oturum" else null)
         val r = if (agent.kind == AgentKind.OPENCODE) d.opencode.chat(id, req.text, req.newSession).also { d.budget.record(id, null, it.inputTokens, it.outputTokens, it.cost) }
         else if (agent.kind == AgentKind.CLAUDE_CODE) d.claude.chat(id, req.text, req.newSession)
         else d.api.chat(id, d.workspaces.root(agent.workspaceId)?.takeIf { it.isDirectory } ?: File(System.getProperty("user.home")), req.text, req.newSession)
-        d.events.emit("chat.agent", "agentId" to id, "text" to r.text.take(50_000), "error" to r.error)
+        d.transcript.add(id, ChatKind.AGENT, dev.ocder.daemon.replyText(r), error = r.error != null)
         call.respond(ExecResult(if (r.error == null) 0 else 1, r.error?.let { "${r.text}\n[$it]".trim() } ?: r.text))
     }
     post("/{id}/abort") {

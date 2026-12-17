@@ -14,6 +14,10 @@ import kotlinx.serialization.json.put
 class EventBus(private val db: Db, private val keep: Int = 10_000) {
     private val _flow = MutableSharedFlow<EventDto>(extraBufferCapacity = 1024)
     val flow: SharedFlow<EventDto> = _flow
+    private val listeners = java.util.concurrent.CopyOnWriteArrayList<(String, JsonObject) -> Unit>()
+
+    /** Her olaydan sonra aynı iş parçacığında çağrılır (ör. araç adımlarını sohbet kaydına yazmak için). */
+    fun listen(l: (type: String, payload: JsonObject) -> Unit) { listeners += l }
 
     fun emit(type: String, payload: JsonObject = JsonObject(emptyMap())): EventDto {
         val safe = OcderJson.parseToJsonElement(mask(payload.toString())).jsonObject
@@ -28,6 +32,7 @@ class EventBus(private val db: Db, private val keep: Int = 10_000) {
         }
         val e = EventDto(seq, ts, type, safe)
         _flow.tryEmit(e)
+        listeners.forEach { l -> runCatching { l(type, safe) } }
         return e
     }
 
