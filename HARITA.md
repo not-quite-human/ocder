@@ -34,6 +34,7 @@ Kısaltmalar: `app/…` = `app/src/main/java/dev/ocder/app/`, `daemon/…` = `da
 | `app/…/ui/SetupScreen.kt`, `WelcomeScreen.kt` | İlk kurulum ve tanıtım |
 | `app/…/ui/HomeScreen.kt` | Özet sekmesi |
 | `app/…/ui/BoardScreen.kt` | Pano: plan, görevler, onay |
+| `app/…/ui/ModelPicker.kt` | Platforma özel model seçme ekranı |
 | `app/…/ui/AgentScreen.kt` | Seçili hesap: başlat/durdur, giriş, sohbet ekranı (kayıt, araç adımları, Markdown) |
 | `app/…/ui/ReposScreen.kt`, `PullsUi.kt` | GitHub hesapları, depolar, çalışma alanları, PR'lar |
 | `app/…/ui/PlaybooksScreen.kt` | Otomasyon (playbook) |

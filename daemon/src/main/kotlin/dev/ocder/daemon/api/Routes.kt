@@ -206,6 +206,7 @@ private fun Route.agents(d: Daemon) = route("/agents") {
         val limit = call.request.queryParameters["limit"]?.toIntOrNull() ?: 200
         call.respond(d.transcript.list(call.id(), before, limit))
     }
+    get("/{id}/models") { call.respond(d.agentModels(call.id())) }
     delete("/{id}/transcript") { d.transcript.clear(call.id()); call.respond(HttpStatusCode.NoContent) }
     post("/{id}/start") { d.opencode.start(call.id()); call.respond(HttpStatusCode.NoContent) }
     post("/{id}/stop") { val id = call.id(); d.claude.abortChat(id); d.opencode.stop(id); call.respond(HttpStatusCode.NoContent) }
@@ -247,16 +248,8 @@ private fun Route.keys(d: Daemon) = route("/keys") {
     get { call.respond(d.keys.list()) }
     post { call.respond(HttpStatusCode.Created, d.keys.add(call.receive<NewApiKey>())) }
     patch("/{id}") { call.respond(d.keys.update(call.id(), call.receive<ApiKeyPatch>())) }
-    // Anahtarı dener ve erişebildiği modelleri döner (şimdilik Gemini / Google AI Studio).
-    get("/{id}/models") {
-        val k = d.keys.get(call.id()) ?: throw NoSuchElementException("anahtar yok")
-        require(k.provider == AgentKind.GEMINI) { "model listesi yalnızca Gemini anahtarları için" }
-        val value = d.keys.value(k.id) ?: throw NoSuchElementException("anahtar yok")
-        val models = try { d.gemini.listModels(value) } catch (e: dev.ocder.daemon.provider.ProviderException) {
-            throw IllegalStateException("anahtar denenemedi: ${e.message}")
-        }
-        call.respond(models)
-    }
+    // Anahtarı dener ve erişebildiği modelleri döner (Gemini / Google AI Studio, OpenAI, Anthropic).
+    get("/{id}/models") { call.respond(d.keyModels(call.id())) }
     delete("/{id}") {
         val id = call.id()
         val users = d.opencode.list().filter { id in it.keyIds }
@@ -342,6 +335,7 @@ private fun Route.board(d: Daemon) {
             call.respond(d.board.approve(plan))
         }
         post("/{id}/stop") { d.board.stop(call.id()); call.respond(HttpStatusCode.NoContent) }
+        post("/{id}/cancel") { call.respond(d.board.cancelGoal(call.id())) }
         post("/{id}/resume") { call.respond(d.board.resume(call.id())) }
         post("/{id}/tasks") { call.respond(HttpStatusCode.Created, d.board.addTask(call.id(), call.receive<TaskDraft>())) }
     }

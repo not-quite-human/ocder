@@ -143,6 +143,7 @@ private fun agentName(agents: List<AgentDto>, id: String?) = agents.firstOrNull 
 private fun GoalCard(vm: OcderViewModel, st: UiState, g: GoalDto, tasks: List<TaskDto>, onHandoff: (String) -> Unit) {
     val progress by animateFloatAsState(goalProgress(tasks), tween(700), label = "goal")
     var open by rememberSaveable(g.id) { mutableStateOf(g.state != GoalState.DONE) }
+    var confirmCancelGoal by remember { mutableStateOf(false) }
     OcderCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(g.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -164,8 +165,16 @@ private fun GoalCard(vm: OcderViewModel, st: UiState, g: GoalDto, tasks: List<Ta
                 else -> {}
             }
             Spacer(Modifier.weight(1f))
+            if (canCancelGoal(g.state)) TextButton(onClick = { confirmCancelGoal = true }) { Text("İptal et") }
             if (tasks.isNotEmpty()) TextButton(onClick = { open = !open }) { Text(if (open) "Görevleri gizle" else "Görevleri göster") }
         }
+        if (confirmCancelGoal) AlertDialog(
+            onDismissRequest = { confirmCancelGoal = false },
+            title = { Text("Hedef iptal edilsin mi?") },
+            text = { Text("\"${g.title}\" iptal edilir: planlama ve çalışan görevler durdurulur, birleşmemiş görevler iptal edilir. Birleşmiş işler kalır. Geri alınamaz.") },
+            confirmButton = { TextButton(onClick = { vm.cancelGoal(g.id); confirmCancelGoal = false }) { Text("İptal et") } },
+            dismissButton = { TextButton(onClick = { confirmCancelGoal = false }) { Text("Vazgeç") } },
+        )
         AnimatedVisibility(open && tasks.isNotEmpty(), enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 HorizontalDivider()
@@ -178,6 +187,7 @@ private fun GoalCard(vm: OcderViewModel, st: UiState, g: GoalDto, tasks: List<Ta
 @Composable
 private fun TaskRow(vm: OcderViewModel, st: UiState, t: TaskDto, onHandoff: (String) -> Unit) {
     var answer by remember { mutableStateOf("") }
+    var confirmCancel by remember { mutableStateOf(false) }
     Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -205,14 +215,32 @@ private fun TaskRow(vm: OcderViewModel, st: UiState, t: TaskDto, onHandoff: (Str
             Row {
                 TextButton(enabled = answer.isNotBlank(), onClick = { vm.answer(t.id, answer); answer = "" }) { Text("Yanıtla") }
                 TextButton(onClick = { onHandoff(t.id) }) { Text("Claude'a devret") }
-                TextButton(onClick = { vm.cancel(t.id) }) { Text("İptal") }
             }
         }
-        if (t.state == TaskState.FAILED) Row {
-            TextButton(onClick = { vm.retry(t.id) }) { Text("Tekrar dene") }
-            TextButton(onClick = { onHandoff(t.id) }) { Text("Claude'a devret") }
+        Row {
+            if (t.state == TaskState.FAILED) {
+                TextButton(onClick = { vm.retry(t.id) }) { Text("Tekrar dene") }
+                TextButton(onClick = { onHandoff(t.id) }) { Text("Claude'a devret") }
+            }
+            if (canCancelTask(t.state)) TextButton(onClick = { confirmCancel = true }) { Text("İptal et") }
         }
     }
+    if (confirmCancel) AlertDialog(
+        onDismissRequest = { confirmCancel = false },
+        title = { Text("Görev iptal edilsin mi?") },
+        text = {
+            Text(
+                "\"${t.title}\" " + when (t.state) {
+                    TaskState.RUNNING, TaskState.ASSIGNED -> "şu an çalışıyor; yapay zekâ durdurulur ve görev bir daha alınmaz."
+                    TaskState.PR_OPEN -> "için açılan PR GitHub'da açık kalır, Ocder onu izlemeyi ve birleştirmeyi bırakır."
+                    TaskState.DONE -> "bitti ama henüz birleşmedi; birleştirilmez."
+                    else -> "kuyruktan çıkarılır ve bir daha alınmaz."
+                } + " Geri alınamaz.",
+            )
+        },
+        confirmButton = { TextButton(onClick = { vm.cancel(t.id); confirmCancel = false }) { Text("İptal et") } },
+        dismissButton = { TextButton(onClick = { confirmCancel = false }) { Text("Vazgeç") } },
+    )
 }
 
 @Composable

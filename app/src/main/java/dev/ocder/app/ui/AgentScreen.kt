@@ -94,6 +94,7 @@ fun AgentScreen(vm: OcderViewModel, st: UiState, onNew: () -> Unit) {
     var confirmDelete by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
+    var pickModel by remember { mutableStateOf(false) }
     var filter by rememberSaveable { mutableStateOf(ChatFilter.ALL) }
     LaunchedEffect(a.id, st.conn) { if (st.conn == Conn.ONLINE) vm.loadChat(a.id) }
     val all = st.chats[a.id].orEmpty()
@@ -133,6 +134,10 @@ fun AgentScreen(vm: OcderViewModel, st: UiState, onNew: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 StateDot(a.state)
                 Spacer(Modifier.weight(1f))
+                TextButton(onClick = { pickModel = true; if (st.agentModels[a.id] == null) vm.loadAgentModels(a.id) }) {
+                    Text(a.model.ifBlank { "Model seç" }, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Icon(OcderIcons.ChevronDown, null)
+                }
                 if (a.state == AgentState.STOPPED || a.state == AgentState.ERROR) Button(shape = MaterialTheme.shapes.small, onClick = { vm.startAgent(a.id) }) { Icon(OcderIcons.Play, null); Spacer(Modifier.width(4.dp)); Text("Başlat") }
                 else OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { vm.stopAgent(a.id) }) { Text("Kapat") }
             }
@@ -211,10 +216,6 @@ fun AgentScreen(vm: OcderViewModel, st: UiState, onNew: () -> Unit) {
                     FormField(model, { model = it.take(120) }, "Model")
                     WorkspacePicker(st.workspaces, ws) { ws = it }
                     if (a.kind == AgentKind.OPENCODE) {
-                        gemKey?.let { k ->
-                            TextButton(onClick = { vm.loadKeyModels(k) }) { Text(if (st.keyModels[k] == null) "Gemini modellerini getir" else "Modelleri yenile") }
-                            ModelChips(st.keyModels[k].orEmpty(), model, "google/") { model = it }
-                        }
                         GeminiKeyPicker(st.keys, gemKey, onAddKey = { addingKey = true }) { gemKey = it }
                     }
                 }
@@ -230,6 +231,12 @@ fun AgentScreen(vm: OcderViewModel, st: UiState, onNew: () -> Unit) {
         text = { Text("Hesabın Ocder kaydı ve OpenCode ortamı (giriş bilgileri dahil) silinir. Geri alınamaz.") },
         confirmButton = { TextButton(onClick = { vm.deleteAgent(a.id); confirmDelete = false }) { Text("Sil") } },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Vazgeç") } },
+    )
+    if (pickModel) ModelPickerDialog(
+        a.kind, a.model, st.agentModels[a.id], loading = st.modelsLoading == a.id,
+        onRefresh = { vm.loadAgentModels(a.id) },
+        onPick = { m -> vm.updateAgent(a.id, AgentPatch(model = m)); pickModel = false },
+        onDismiss = { pickModel = false },
     )
     if (confirmClear) AlertDialog(
         onDismissRequest = { confirmClear = false },

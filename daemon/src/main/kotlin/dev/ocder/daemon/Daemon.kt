@@ -69,11 +69,12 @@ class Daemon(val paths: OcderPaths, val version: String) : Closeable {
         checkKeys = { k, ids -> keys.validate(k, ids) },
         geminiKey = { a -> a.keyIds.firstOrNull()?.let { keys.value(it) } },
     )
-    /** Gemini API istemcisi (Google AI Studio anahtarı); model listesi için de kullanılır. */
-    val gemini = GeminiClient(http)
+    /** API sağlayıcı istemcileri (Gemini / Google AI Studio, OpenAI, Anthropic); model listesi için de kullanılır. */
+    val llm: Map<AgentKind, dev.ocder.daemon.provider.LlmClient> =
+        mapOf(AgentKind.GEMINI to GeminiClient(http), AgentKind.OPENAI to OpenAiClient(http), AgentKind.ANTHROPIC to AnthropicClient(http))
     val api = ApiRuntime(
         opencode.agents, keys,
-        mapOf(AgentKind.GEMINI to gemini, AgentKind.OPENAI to OpenAiClient(http), AgentKind.ANTHROPIC to AnthropicClient(http)),
+        llm,
         { policy }, approvals, events, scope,
         onUsage = { agentId, keyId, _, u -> budget.record(agentId, keyId, u.inputTokens, u.outputTokens) },
         agentOk = { budget.agentOk(it) },
@@ -123,6 +124,34 @@ class Daemon(val paths: OcderPaths, val version: String) : Closeable {
     )
 
     val summary: dev.ocder.daemon.mcp.Summary = dev.ocder.daemon.mcp.Summary(board, workspaces, agents = { opencode.list() }, pendingApprovals = { approvals.list().size })
+
+    /** Anahtarın erişebildiği modeller (anahtarı da dener). */
+    suspend fun keyModels(keyId: String): List<String> {
+        val k = keys.get(keyId) ?: throw NoSuchElementException("anahtar yok")
+        val client = llm[k.provider] ?: throw IllegalArgumentException("bu sağlayıcı için model listesi yok")
+        val value = keys.value(k.id) ?: throw NoSuchElementException("anahtar yok")
+        return try { client.listModels(value) } catch (e: dev.ocder.daemon.provider.ProviderException) {
+            throw IllegalStateException("anahtar denenemedi: ${e.message}")
+        }
+    }
+
+    /**
+     * Hesabın platformuna göre seçilebilecek modeller: OpenCode `opencode models` (hesabın girişleri ve bağlı Gemini
+     * anahtarıyla), Claude Code takma adları, API hesaplarında ilk anahtarın sağlayıcıdan aldığı liste.
+     */
+    suspend fun agentModels(agentId: String): List<String> {
+        val a = opencode.agents.get(agentId) ?: throw NoSuchElementException("ajan yok")
+        return when (a.kind) {
+            AgentKind.CLAUDE_CODE -> dev.ocder.shared.CLAUDE_CODE_MODELS
+            AgentKind.OPENCODE -> {
+                opencode.writeConfig(agentId)
+                val r = Proc.run(opencodeCommand().split(' ').filter { it.isNotBlank() } + "models", env = opencode.env(agentId), timeout = kotlin.time.Duration.parse("2m"), cwd = null)
+                check(r.ok) { "OpenCode modelleri alınamadı: ${(r.stderr.ifBlank { r.stdout }).take(300)}" }
+                parseOpenCodeModels(r.stdout)
+            }
+            else -> keyModels(a.keyIds.firstOrNull() ?: throw IllegalStateException("hesaba bağlı anahtar yok"))
+        }
+    }
 
     /** 3.2 Baş yönetici ajan (Ayarlar'da seçilir); silinmişse null. */
     fun managerAgentId(): String? = db.setting("managerAgentId")?.takeIf { it.isNotBlank() && opencode.agents.get(it) != null }
@@ -202,3 +231,9 @@ fun replyText(r: PromptResult): String = when {
     r.text.isBlank() -> "Hata: ${r.error}"
     else -> "${r.text}\n\nHata: ${r.error}"
 }
+
+/** `opencode models` çıktısı: satır başına `sağlayıcı/model`; diğer satırlar (uyarı, ilerleme) atlanır. */
+fun parseOpenCodeModels(out: String): List<String> =
+    out.lineSequence().map { it.trim() }.filter { OPENCODE_MODEL_RX.matches(it) }.distinct().toList()
+
+private val OPENCODE_MODEL_RX = Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.:@\\[\\]/-]+$")

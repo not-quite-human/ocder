@@ -66,4 +66,7 @@ class ProviderException(
 /** Bir sağlayıcının tek çağrılık istemcisi. Anahtar her çağrıda verilir (hangi anahtarın kullanılacağına üst katman karar verir). */
 interface LlmClient {
     suspend fun complete(req: LlmRequest, apiKey: String): LlmResponse
+
+    /** Anahtarın erişebildiği sohbet modelleri; anahtarı denemek için de kullanılır (geçersizse [ProviderException]). */
+    suspend fun listModels(apiKey: String): List<String> = emptyList()
 }

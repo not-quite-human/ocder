@@ -136,4 +136,17 @@ class AdaptersTest {
         val e = assertFailsWith<ProviderException> { c.listModels("yanlış") }
         assertTrue(e.message!!.contains("API key not valid"))
     }
+
+    @Test fun openAiListsOnlyChatModels() = runTest {
+        val c = OpenAiClient(http { """{"data":[{"id":"gpt-x"},{"id":"text-embedding-3"},{"id":"gpt-x-realtime"},{"id":"o9-mini"},{"id":"dall-e-9"}]}""" })
+        assertEquals(listOf("gpt-x", "o9-mini"), c.listModels("k"))
+        assertEquals("Bearer k", seen.last().headers["Authorization"])
+    }
+
+    @Test fun anthropicListsModelsWithVersionHeader() = runTest {
+        val c = AnthropicClient(http { """{"data":[{"id":"claude-a"},{"id":"claude-b"}],"has_more":false}""" })
+        assertEquals(listOf("claude-a", "claude-b"), c.listModels("k"))
+        assertEquals("k", seen.last().headers["x-api-key"])
+        assertEquals(AnthropicClient.API_VERSION, seen.last().headers["anthropic-version"])
+    }
 }

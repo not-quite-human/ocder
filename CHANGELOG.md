@@ -2,6 +2,18 @@
 
 ## Yayınlanmamış
 
+### Görev ve hedef iptali
+- Pano'da birleşmemiş her görevin altında "İptal et" var (sırada, çalışıyor, bitti, PR açık, başarısız...). Çalışan görevde yapay zekâ
+  durdurulur; iptal edilen görev ajan sonradan bitse de iptal kalır ve bir daha alınmaz. Açık PR GitHub'da kalır, yalnızca izlenmez.
+- Hedef kartında "İptal et": planlama ve çalışan görevler durur, birleşmemiş görevler iptal edilir; birleşmiş işler kalır.
+
+### Model seçme ekranı
+- Hesap ekranında modelin adına dokununca platforma özel model listesi açılıyor: arama, sağlayıcıya göre gruplar, "Varsayılan" ve elle yazma.
+  - OpenCode: hesabın kullanabildiği modeller (`opencode models`; giriş yapılan sağlayıcılar, bağlı Gemini anahtarı, ücretsiz modeller).
+  - Claude Code: takma adlar (opus, sonnet, haiku, fable, opusplan, [1m] olanlar...).
+  - Gemini, OpenAI, Anthropic: bağlı anahtarın sağlayıcıdan aldığı model listesi.
+- Yeni hesap penceresinde "Listeden seç". Ayarlar > API anahtarları'ndaki "Dene" artık OpenAI ve Anthropic anahtarlarında da çalışıyor.
+
 ### Gemini (Google AI Studio) anahtarı
 - Yeni Gemini hesabı açarken AI Studio anahtarını aynı pencereden ekleyebiliyorsun. "Modelleri getir" anahtarı deniyor ve
   anahtarın erişebildiği modelleri listeliyor; dokununca model alanına yazılıyor. Elle model adı yazmak gerekmiyor.

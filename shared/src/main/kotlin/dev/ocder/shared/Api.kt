@@ -221,7 +221,7 @@ data class ReleaseDto(
 @Serializable
 data class ReleaseAssetDto(val name: String, val size: Long, val downloadUrl: String)
 
-@Serializable enum class GoalState { DRAFT, PLANNING, AWAITING_APPROVAL, RUNNING, DONE, STOPPED, FAILED }
+@Serializable enum class GoalState { DRAFT, PLANNING, AWAITING_APPROVAL, RUNNING, DONE, STOPPED, FAILED, CANCELLED }
 
 @Serializable
 data class GoalDto(
@@ -342,6 +342,12 @@ data class ApprovalDto(
 
 @Serializable
 data class ApprovalDecision(val allow: Boolean)
+
+/**
+ * Claude Code'un `--model` için kabul ettiği takma adlar (code.claude.com/docs/en/model-config). Tam model adı da yazılabilir.
+ * Boş model hesabın varsayılanıdır.
+ */
+val CLAUDE_CODE_MODELS: List<String> = listOf("opus", "sonnet", "haiku", "fable", "best", "opusplan", "opus[1m]", "sonnet[1m]", "default")
 
 @Serializable
 data class ChatRequest(val text: String, val newSession: Boolean = false)

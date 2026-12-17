@@ -183,4 +183,19 @@ class UiLogicTest {
         assertEquals("Şu kelimeler geçince: git, pr", ruleScope(false, listOf("git", "pr")))
         assertEquals("Yalnızca haritada", ruleScope(false, emptyList()))
     }
+
+    @Test fun cancelRules() {
+        assertTrue(canCancelTask(TaskState.RUNNING)); assertTrue(canCancelTask(TaskState.QUEUED)); assertTrue(canCancelTask(TaskState.PR_OPEN))
+        assertFalse(canCancelTask(TaskState.MERGED)); assertFalse(canCancelTask(TaskState.CANCELLED))
+        assertTrue(canCancelGoal(GoalState.PLANNING)); assertFalse(canCancelGoal(GoalState.DONE)); assertFalse(canCancelGoal(GoalState.CANCELLED))
+        assertEquals("iptal edildi", goalLabels[GoalState.CANCELLED])
+    }
+
+    @Test fun modelSearchAndGroups() {
+        val ms = listOf("google/gemini-x-flash", "google/gemini-x-pro", "opencode/big-pickle", "opus")
+        assertEquals(listOf("google/gemini-x-flash"), filterModels(ms, " Gemini  FLASH "))
+        assertEquals(ms, filterModels(ms, ""))
+        assertEquals(listOf("google", "opencode", ""), groupModels(ms).map { it.first })
+        assertEquals(2, groupModels(ms).first().second.size)
+    }
 }

@@ -39,10 +39,11 @@ fun taskTone(s: TaskState): Tone = when (s) {
 val goalLabels: Map<GoalState, String> = mapOf(
     GoalState.DRAFT to "taslak", GoalState.PLANNING to "planlanıyor", GoalState.AWAITING_APPROVAL to "onay bekliyor",
     GoalState.RUNNING to "çalışıyor", GoalState.DONE to "bitti", GoalState.STOPPED to "durduruldu", GoalState.FAILED to "başarısız",
+    GoalState.CANCELLED to "iptal edildi",
 )
 
 fun goalTone(s: GoalState): Tone = when (s) {
-    GoalState.DRAFT, GoalState.STOPPED -> Tone.NEUTRAL
+    GoalState.DRAFT, GoalState.STOPPED, GoalState.CANCELLED -> Tone.NEUTRAL
     GoalState.PLANNING, GoalState.RUNNING -> Tone.ACTIVE
     GoalState.AWAITING_APPROVAL -> Tone.WARNING
     GoalState.DONE -> Tone.SUCCESS
@@ -297,3 +298,24 @@ fun ruleScope(always: Boolean, keywords: List<String>): String = when {
     keywords.isNotEmpty() -> "Şu kelimeler geçince: " + keywords.joinToString(", ")
     else -> "Yalnızca haritada"
 }
+
+// --- İptal ---
+
+/** Birleşmiş ya da zaten iptal edilmiş görev dışında her görev iptal edilebilir. */
+fun canCancelTask(s: TaskState): Boolean = s != TaskState.MERGED && s != TaskState.CANCELLED
+
+/** Bitmiş ya da zaten iptal edilmiş hedef dışında her hedef iptal edilebilir. */
+fun canCancelGoal(s: GoalState): Boolean = s != GoalState.DONE && s != GoalState.CANCELLED
+
+// --- Model seçimi ---
+
+/** Aramaya uyan modeller (büyük/küçük harf fark etmez; boşlukla ayrılan her parça geçmeli). */
+fun filterModels(models: List<String>, query: String): List<String> {
+    val parts = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    return if (parts.isEmpty()) models else models.filter { m -> parts.all { m.lowercase().contains(it) } }
+}
+
+/** "sağlayıcı/model" biçimindeki modeller sağlayıcıya göre gruplanır; öneki olmayanlar tek grupta ("" başlıklı). */
+fun groupModels(models: List<String>): List<Pair<String, List<String>>> =
+    models.groupBy { if ('/' in it) it.substringBefore('/') else "" }.toList()
+
