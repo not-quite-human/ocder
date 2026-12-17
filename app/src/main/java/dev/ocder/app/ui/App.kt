@@ -219,7 +219,14 @@ private fun MainStage(vm: OcderViewModel, st: UiState, snack: SnackbarHostState,
                 ) {
                     PulseDot(MaterialTheme.colorScheme.error, pulsing = true, size = 8.dp)
                     Spacer(Modifier.width(10.dp))
-                    Text("Daemon'a bağlanılamıyor, yeniden deneniyor…", Modifier.weight(1f), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.labelMedium)
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            if (st.authFailed) "Daemon çalışıyor ama bu uygulamayı tanımıyor; yeniden eşleştiriliyor…"
+                            else "Daemon'a bağlanılamıyor, yeniden deneniyor…",
+                            color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.labelMedium,
+                        )
+                        st.lastError?.let { Text("Sebep: $it", color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.labelSmall, maxLines = 2) }
+                    }
                     TextButton(onClick = onOpenSetup, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer)) { Text("Kurulum") }
                 }
             }

@@ -47,13 +47,17 @@ class Installer(private val ctx: Context) {
     /** Daemon token'ını alır (sadece Termux'un sonuç kanalıyla gelir). */
     suspend fun pair(): Result<String> {
         val r = Termux.script(ctx, asset("pair.sh"), "ocder-pair", timeoutMs = 60_000L)
-        val token = r.stdout.trim()
-        return if (r.ok && token.matches(Regex("^[A-Za-z0-9_-]{40,}$"))) Result.success(token)
+        // Java bazen çıktıya uyarı satırları ekler: anahtar biçimine uyan son satırı al.
+        val token = r.stdout.lines().map { it.trim() }.lastOrNull { it.matches(TOKEN) }
+        return if (r.ok && token != null) Result.success(token)
         else Result.failure(IllegalStateException(r.error ?: r.stderr.ifBlank { "eşleştirme başarısız" }))
     }
 
     fun openAccount(mode: String, accountId: String, opencodeCmd: String): String? =
         Termux.openSession(ctx, asset("account.sh"), "ocder-account", mode, accountId, opencodeCmd)
 
-    private companion object { const val DAEMON_ASSET = "ocder-daemon.jar" }
+    private companion object {
+        const val DAEMON_ASSET = "ocder-daemon.jar"
+        val TOKEN = Regex("^[A-Za-z0-9_-]{40,}$")
+    }
 }

@@ -14,6 +14,10 @@
 - Tüm ekranlar ortak bileşenlerle yenilendi: ince çerçeveli kartlar, durum etiketleri, boş liste ekranları, yumuşak geçişler.
 
 ### Kurulum
+- Bağlantı: kurulumdan sonra daemon her zaman yeniden başlatılıp eşleştirilir (eski sürüm çalışıyorsa yeni JAR açılır).
+  Daemon anahtarı reddederse (401, ör. uygulama yeniden kurulunca) uygulama kendisi yeniden eşleştirir; olmazsa daemon'u
+  yeniden başlatıp tekrar dener. Üst şerit "ulaşılamıyor" ile "çalışıyor ama tanımıyor"u ayırır ve sebebi yazar.
+- "Yeniden kontrol et" artık gerçekten kontrol eder: bağlantıyı baştan kurar, gerekirse eşleştirir ve sonucu söyler.
 - Güncelleme düzeltmesi: yeni APK eski sürümün üzerine kurulmuyordu, çünkü imza secret'ları tanımlı olmadığından CI her sürümü
   farklı, rastgele bir debug anahtarıyla imzalıyordu. `scripts/imza-anahtari.sh` sabit anahtarı bir kez üretip secret'lara yazar;
   her sürümün imza parmak izi Actions özetinde ve `SIGNING-CERT-SHA256.txt` dosyasında görünür. Boş secret'lar artık "yok" sayılır.
