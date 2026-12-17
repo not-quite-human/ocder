@@ -32,6 +32,7 @@ Kural: her görev tek dal ve tek PR'dır. PR'ı elle birleştirme. Birleştirmey
   - **Denetim:** neyi nasıl doğruladın.
 - Repoda auto-merge açıksa PR'ı açtıktan hemen sonra auto-merge'ü de aç. `allow_auto_merge` değerine `gh api repos/{owner}/{repo}` ile bakılır. Birleştirme yöntemi `merge` olur (geçmiş merge commit'leriyle aynı).
   CI yeşil olunca GitHub birleştirir ve `main`'e push release'i (`build.yml`) tetikler.
+- Repo ayarı: `main` kuralı ("main: PR denetimi zorunlu") `check` kontrolünü (GitHub Actions, `pr.yml` işi) zorunlu tutar. İşin adını değiştirirsen kuraldaki adı da kullanıcıya güncellet.
 - Bir Actions botuyla (`GITHUB_TOKEN`) birleştirme yapma. Öyle yapılırsa `main`'e push iş akışları tetiklenmez ve release çıkmaz.
 
 ## 5. CI
