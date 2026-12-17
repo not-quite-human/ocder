@@ -42,11 +42,19 @@ android {
         versionName = ocderVersion
     }
 
-    // İmza anahtarı repoda DEĞİL: CI'da GitHub Secrets'tan açılır. Yoksa standart debug imzası.
+    // Debug APK'lar repodaki sabit debug anahtarıyla (app/debug.keystore, standart "android" parolaları) imzalanır:
+    // her derleme aynı imzayı taşır, yeni APK telefondaki sürümün üzerine kurulur. Bu anahtar gizli DEĞİLDİR.
+    // İsteğe bağlı: OCDER_KEYSTORE_PATH verilirse (CI'da GitHub Secrets'tan) onunla imzalanır.
     // CI, eksik secret'ları boş metin olarak verir; boş değerler "yok" sayılır.
     fun env(name: String) = System.getenv(name)?.takeIf { it.isNotBlank() }
     val ksPath = env("OCDER_KEYSTORE_PATH")
     signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         if (ksPath != null && file(ksPath).exists()) {
             val storePass = env("OCDER_KEYSTORE_PASSWORD")
                 ?: throw GradleException("OCDER_KEYSTORE_PASSWORD (DEBUG_KEYSTORE_PASSWORD secret'ı) boş: anahtar açılamaz.")
@@ -61,7 +69,7 @@ android {
 
     buildTypes {
         debug {
-            signingConfigs.findByName("ocder")?.let { signingConfig = it }
+            signingConfig = signingConfigs.findByName("ocder") ?: signingConfigs.getByName("debug")
         }
     }
 

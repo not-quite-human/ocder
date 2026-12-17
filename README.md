@@ -60,21 +60,23 @@ Ayrıntılı plan: [YOL_HARITASI.md](YOL_HARITASI.md) · Tasarım: [docs/superpo
 - Panelin ağ ayarı sadece 127.0.0.1'e düz HTTP'ye izin verir; yedekleme kapalı.
 - Her OpenCode sunucusu rastgele port + rastgele parola ile açılır; izinler varsayılan "sor", kurallar karar verir.
 - Komutlar argv ile çalışır (kabuk enjeksiyonu yok); loglar ve olaylar anahtar maskelemesinden geçer.
-- Repoda imza anahtarı yoktur. CI, anahtarı GitHub Secrets'tan açar; PR denetimi repoya anahtar/sır girmesini engeller.
+- Repoda gizli imza anahtarı yoktur. Debug APK'lar herkese açık sabit debug anahtarıyla (`app/debug.keystore`) imzalanır; PR denetimi
+  bu dosya dışında repoya anahtar/sır girmesini engeller.
 
 ## Derleme (GitHub Actions)
 `main`'e her push: testler → `ocder-daemon.jar` → daemon JAR'ı gömülü debug APK → `v1.1.<n>` "latest" release (APK, JAR, kaynak ZIP, SHA256SUMS).
 
-Yeni APK'nın telefondaki sürümün üzerine kurulabilmesi için her sürüm **aynı** anahtarla imzalanmalı. Secret'lar yoksa
-CI her derlemede rastgele bir debug anahtarı kullanır ve güncelleme "uygulama yüklenmedi" hatasıyla reddedilir. Bir kez,
-Termux'ta (ya da JDK ve `gh` olan herhangi bir makinede, `gh auth login` yapılmışken):
-```sh
-bash scripts/imza-anahtari.sh            # varsayılan repo: not-quite-human/ocder
-```
-Betik anahtarı `~/.ocder-imza/` içinde üretir (varsa onu kullanır) ve `DEBUG_KEYSTORE_B64`, `DEBUG_KEYSTORE_PASSWORD`,
-`DEBUG_KEY_ALIAS` secret'larını doğrudan GitHub'a yazar; anahtar ekrana yazdırılmaz, repoya girmez. `~/.ocder-imza/`'yı yedekle.
-Repo değişirse aynı anahtarla betiği yeni repo adıyla yeniden çalıştır. Her sürümün Actions özetinde ve `SIGNING-CERT-SHA256.txt`
-dosyasında imza parmak izi görünür; sürümden sürüme aynı kalmalı. Anahtar dosyasını repoya ekleme.
+Yeni APK'nın telefondaki sürümün üzerine kurulabilmesi için her sürüm **aynı** anahtarla imzalanmalı. Şimdilik bunu
+repodaki sabit debug anahtarı sağlar: `app/debug.keystore` (alias `androiddebugkey`, parolalar `android`). CI'da ve yerelde
+her debug APK bununla imzalanır, kurulum gerekmez. Sertifika SHA-256'sı
+`15ffb2a5f81295395d5d0308b6e7b662940fe0f15d2583be34226e52c832d51a`; Actions özetinde ve `SIGNING-CERT-SHA256.txt`'de görünür,
+PR denetimi değişirse durur. Bu anahtar herkese açıktır: aynı imzayla başkası da APK üretebilir, bu yüzden Ocder'i yalnızca bu
+reponun Releases sayfasından kur. Bu anahtarı değiştirmek ya da silmek, telefondaki uygulamanın bir kez kaldırılıp yeniden
+kurulmasını gerektirir.
+
+İleride gizli bir anahtara geçmek için (isteğe bağlı) `scripts/imza-anahtari.sh` anahtar üretip `DEBUG_KEYSTORE_B64`,
+`DEBUG_KEYSTORE_PASSWORD`, `DEBUG_KEY_ALIAS` secret'larını yazar; secret'lar tanımlıysa CI onları kullanır. Bu da imzayı
+değiştirir, yani bir kez kaldır-kur gerekir.
 
 Yerelde: `./gradlew :shared:test :daemon:test :daemon:fatJar :app:testDebugUnitTest :app:assembleDebug` (JDK 21, Android SDK 36).
 Panelin ekran dışı kuralları (`UiLogic.kt`) birim testlidir ve PR denetiminde çalışır.

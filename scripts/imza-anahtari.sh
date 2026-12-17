@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Ocder APK'ları için kalıcı imza anahtarı: bir kez çalıştır, yeni sürümler eskisinin üzerine kurulsun.
+# İSTEĞE BAĞLI: Şimdilik gerekmez, debug APK'lar repodaki sabit app/debug.keystore ile imzalanır.
+# Bu betik ileride gizli bir anahtara geçmek içindir; imzayı değiştirir, telefonda bir kez kaldır-kur gerekir.
 #
 # Ne yapar:
 #   1. ~/.ocder-imza/ocder.keystore yoksa rastgele parolalı yeni bir anahtar üretir (varsa onu kullanır).

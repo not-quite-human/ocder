@@ -46,7 +46,8 @@ jobs:
           mkdir -p out
           cp daemon/build/libs/ocder-daemon.jar out/ocder-daemon.jar
 
-      - name: İmza anahtarını aç (GitHub Secrets)
+      # Varsayılan: repodaki sabit app/debug.keystore. Secret'lar tanımlıysa onlar kullanılır (isteğe bağlı).
+      - name: İmza anahtarı (isteğe bağlı GitHub Secrets)
         env:
           KS_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
         run: |
@@ -54,7 +55,7 @@ jobs:
             printf '%s' "$KS_B64" | base64 -d > "$RUNNER_TEMP/ocder.keystore"
             echo "OCDER_KEYSTORE_PATH=$RUNNER_TEMP/ocder.keystore" >> "$GITHUB_ENV"
           else
-            echo "::warning::DEBUG_KEYSTORE_B64 yok: APK bu derlemeye özel rastgele bir debug anahtarıyla imzalanır ve telefondaki eski sürümün üzerine KURULAMAZ. Bir kez: scripts/imza-anahtari.sh"
+            echo "::notice::APK repodaki sabit debug anahtarıyla (app/debug.keystore) imzalanıyor; her sürüm aynı imzayı taşır."
           fi
 
       # APK, aynı sürümle derlenen daemon JAR'ını assets'ine kendisi gömer (app/build.gradle.kts).

@@ -24,9 +24,10 @@
   paket kurmaz; veritabanı, anahtarlar ve ayarlar kalır), eski süreci kapatıp yenisini açar ve yeniden eşleştirir. Bu da
   olmazsa üstte "Güncelle" düğmeli bir şerit gösterir.
 - "Yeniden kontrol et" artık gerçekten kontrol eder: bağlantıyı baştan kurar, gerekirse eşleştirir ve sonucu söyler.
-- Güncelleme düzeltmesi: yeni APK eski sürümün üzerine kurulmuyordu, çünkü imza secret'ları tanımlı olmadığından CI her sürümü
-  farklı, rastgele bir debug anahtarıyla imzalıyordu. `scripts/imza-anahtari.sh` sabit anahtarı bir kez üretip secret'lara yazar;
-  her sürümün imza parmak izi Actions özetinde ve `SIGNING-CERT-SHA256.txt` dosyasında görünür. Boş secret'lar artık "yok" sayılır.
+- Güncelleme düzeltmesi: yeni APK eski sürümün üzerine kurulmuyordu, çünkü CI her sürümü farklı, rastgele bir debug
+  anahtarıyla imzalıyordu. Artık her debug APK repodaki sabit `app/debug.keystore` ile imzalanır, kurulum gerekmez; imza
+  parmak izi Actions özetinde ve `SIGNING-CERT-SHA256.txt` dosyasında görünür, PR denetimi değişirse durur. GitHub Secrets ile
+  gizli anahtar isteğe bağlıdır (`scripts/imza-anahtari.sh`).
 - Daemon artık APK'nın içinde geliyor; "Kur" onu GitHub Releases'ten indirmiyor. Panel JAR'ı kurulum süresince yalnızca
   127.0.0.1'de, tahmin edilemeyen bir adresle Termux'a verir; betik SHA-256'yı doğrular. Depo gizli olsa da kurulum çalışır.
 
