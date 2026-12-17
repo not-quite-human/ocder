@@ -40,6 +40,7 @@ class Summary(
                 for (t in gt.filter { it.state in ACTIVE }) {
                     val who = t.agentId?.let { agentName[it] ?: it } ?: "-"
                     var line = "  · ${t.state} ${t.title} (id ${t.id}) → $who"
+                    t.prNumber?.let { line += " · PR #$it (${t.checks ?: "?"})" }
                     if (ws != null && t.branch != null && diffBudget-- > 0) {
                         runCatching { workspaces.shortStat(ws, t.id) }.getOrNull()?.takeIf { it.isNotBlank() }?.let { line += " · $it" }
                     }
@@ -58,7 +59,7 @@ class Summary(
 
     companion object {
         val ATTENTION = setOf(TaskState.QUESTION, TaskState.BLOCKED, TaskState.FAILED)
-        val ACTIVE = setOf(TaskState.ASSIGNED, TaskState.RUNNING, TaskState.DONE, TaskState.MERGING)
+        val ACTIVE = setOf(TaskState.ASSIGNED, TaskState.RUNNING, TaskState.DONE, TaskState.MERGING, TaskState.PR_OPEN)
 
         fun counts(ts: List<TaskDto>): String =
             if (ts.isEmpty()) "görev yok" else ts.groupingBy { it.state }.eachCount().entries.sortedBy { it.key.ordinal }.joinToString(", ") { "${it.value} ${it.key}" }

@@ -2,7 +2,7 @@
 
 > Bu dosya Ocder'da yapılacak **her şeyin** tek kaynağıdır: fazlar, özellikler, görevler, kabul ölçütleri ve sıralama. Tasarımın gerekçeleri [docs/superpowers/specs/2026-12-16-ocder-design.md](docs/superpowers/specs/2026-12-16-ocder-design.md) içindedir. Bir madde bittiğinde kutusu işaretlenir (`- [x]`).
 >
-> Son güncelleme: 2026-12-16 · Durum: Faz 2 tamamlandı, Faz 3 sırada
+> Son güncelleme: 2026-12-17 · Durum: Faz 3 tamamlandı (cihazda kabul testi bekliyor)
 
 ---
 
@@ -384,11 +384,16 @@ Amaç: en tepede Claude hedefleri yönetir; Claude Code panelden kontrol edilir;
 
 ### 10.2 PR ve merge yönetimi
 
-- [ ] **3.6 Görev başına PR.** `GITHUB` çalışma alanında `DONE` görevin dalı push edilir (o hesabın kimliğiyle; push izin politikasında bu akış için özel olarak izinli), küçük bir PR açılır; başlık/gövde şablondan.
-- [ ] **3.7 CI takibi.** Daemon PR kontrollerini izler (GitHub API, olay başına sorgu aralığı artan).
-- [ ] **3.8 Auto-merge ve merge queue.** Depoda etkinse auto-merge açılır / merge queue'ya eklenir; değilse daemon kontroller yeşil olunca kendisi birleştirir (kullanıcının seçtiği yöntemle: squash/merge/rebase).
-- [ ] **3.9 Sorun çözme.** Çakışma → görev "ana dalı al, çakışmayı çöz" talimatıyla aynı ajana; kırmızı CI → başarısız iş logunun özeti ile "Test düzeltme" rolüne; 2 denemeden sonra Claude'a devir.
-- [ ] **3.10 Panelde PR'lar.** Depolar sekmesinde PR listesi, durum, kontroller, diff özeti, birleştir/kapat, inceleme yorumları (dış siteye gitmeden).
+- [x] **3.6 Görev başına PR.** `GITHUB` çalışma alanında `DONE` görevin dalı push edilir (o hesabın kimliğiyle; push izin politikasında bu akış için özel olarak izinli), küçük bir PR açılır; başlık/gövde şablondan.
+  - Uygulama: `board/PrPipeline.publish`. Görev dalı `ocder/<görev>` `origin/<ana dal>`dan açılır; bekleyen değişiklik commit'lenir, test komutu koşar, sonra `git push --force-with-lease` (yalnızca `ocder/` dalları, hesabın `gh auth git-credential` yardımcısıyla). PR REST `gh api` ile açılır (gövde stdin'den JSON, görev kimliği ve diff istatistiği şablonda, metin maskelenir); açık PR varsa yeniden kullanılır. Yeni durum `PR_OPEN`. Çalışma alanı başına `pullRequests` (açık/kapalı) ve `mergeMethod`; kapalıysa eski yerel birleştirme sürer.
+- [x] **3.7 CI takibi.** Daemon PR kontrollerini izler (GitHub API, olay başına sorgu aralığı artan).
+  - Uygulama: `PrPipeline.poll`; check run'lar ve commit durumları birleştirilir (kırmızı > sürüyor > yeşil). Aralık 30 sn → 1 → 2 → 4 → 8 → 10 dk (tavan); kontroller değişince başa döner. Daemon yeniden başlayınca `PR_OPEN` görevler hemen sorgulanır. Değişiklikte `task.checks` olayı.
+- [x] **3.8 Auto-merge ve merge queue.** Depoda etkinse auto-merge açılır / merge queue'ya eklenir; değilse daemon kontroller yeşil olunca kendisi birleştirir (kullanıcının seçtiği yöntemle: squash/merge/rebase).
+  - Uygulama: depoda `allow_auto_merge` ya da ana dal kurallarında merge queue varsa `gh pr merge --auto` (kuyruk varsa PR kuyruğa girer). Yoksa yeşil ve birleştirilebilir olunca `PUT pulls/N/merge` (seçili yöntem, baş SHA'sı sabitlenmiş). Birleşince yerel ana dal `--ff-only` güncellenir, worktree silinir, görev `MERGED`.
+- [x] **3.9 Sorun çözme.** Çakışma → görev "ana dalı al, çakışmayı çöz" talimatıyla aynı ajana; kırmızı CI → başarısız iş logunun özeti ile "Test düzeltme" rolüne; 2 denemeden sonra Claude'a devir.
+  - Uygulama: çakışmada görev `git merge origin/<ana dal>` talimatıyla aynı ajana döner; kırmızıda en fazla 3 başarısız işin logu çekilir, zaman damgası/renk kodu atılır, hata satırları ve son 25 satır maskelenip 3000 karakterle sınırlanır, görev `test_fix` rolüne gider. Aynı dal aynı PR'ı günceller. Deneme sayımı ve devir 3.5'teki `retryOrFail` ile. PR birleştirilmeden kapatılırsa görev `FAILED`.
+- [x] **3.10 Panelde PR'lar.** Depolar sekmesinde PR listesi, durum, kontroller, diff özeti, birleştir/kapat, inceleme yorumları (dış siteye gitmeden).
+  - Uygulama: `GET/POST /github/repos/{sahip}/{depo}/pulls[/{n}[/merge|/close|/comments|/failed-log]]?account=`. Depolar sekmesinde depo ve çalışma alanı kartlarında "PR'lar": liste (kontroller, +/−, dosya sayısı, bağlı görev), ayrıntı (kontroller, dosyalar, açıklama, yorumlar ve inceleme yorumları, yorum yazma, hata özeti, yöntem seçerek onaylı birleştir/kapat). Çalışma alanı ayarları (`PATCH /workspaces/{id}`): PR modu, birleştirme yöntemi, test komutu. Pano satırında PR numarası ve kontrol durumu. Ayarlar'da Claude Code bölümü: `claudeCmd`, baş yönetici seçimi, MCP ekleme komutunu kopyalama; hesap ekleme penceresinde "Claude Code" türü ve Termux girişi.
 
 **Faz 3 kabul ölçütleri:** Claude bir hedefi MCP üzerinden böler ve işçilere dağıtır; en az bir görev PR olarak açılıp CI yeşilken otomatik birleşir; çakışan bir PR otomatik olarak yeniden kuyruğa girip çözülür.
 
@@ -468,6 +473,7 @@ Her fazın sonunda gözden geçirilir.
 | 2026-12-15 | Görev bölme (Faz 1) | Lider hesap bir kez böler, kullanıcı onaylar | Kullanıcı |
 | 2026-12-15 | Terminal | Komut çalıştırıcı + Termux'a geçiş | Kullanıcı |
 | 2026-12-16 | Mimari | İnce Android paneli + Termux'ta tek daemon | Kullanıcı |
+| 2026-12-17 | Faz 3'ün kalanı (3.6-3.10) | Tek PR'da, birleştirmeyi kullanıcı yapar, CI yeşil olmalı | Kullanıcı |
 | 2026-12-16 | Ek özellikler | Playbook, ChatGPT, yönlendirme tablosu, çalışma alanı ataması, Claude uygulamasına devir, çoklu GitHub hesabı, "dışarıya sadece giriş" | Kullanıcı |
 | 2026-12-16 | Tasarım | Onaylandı | Kullanıcı |
 | 2026-12-16 | Hesap tanımı | Ayrı OpenCode örneği + birden çok anahtar + birden çok proje oturumu | Kullanıcı |

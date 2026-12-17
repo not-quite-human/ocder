@@ -121,6 +121,12 @@ class GithubAccounts(
         return r.stdout
     }
 
+    /** 3.6-3.10 PR işlemleri için ham `gh` çağrısı (gövde stdin'den, UTF-8). */
+    suspend fun ghRaw(accountId: String, args: List<String>, stdin: String?): dev.ocder.daemon.ProcResult {
+        require(table.get(accountId) != null) { "bilinmeyen GitHub hesabı" }
+        return Proc.run(listOf(ghCmd()) + args, env = env(accountId), timeout = 3.minutes, stdin = stdin)
+    }
+
     /** Tüm hesapların depoları tek listede (5 dk önbellek). */
     suspend fun repos(refresh: Boolean = false): List<RepoDto> {
         repoCache?.let { (t, v) -> if (!refresh && System.currentTimeMillis() - t < 5 * 60_000) return v }

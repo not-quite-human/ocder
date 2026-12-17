@@ -10,6 +10,7 @@ import dev.ocder.daemon.routing.Router
 import dev.ocder.daemon.workspace.MergeResult
 import dev.ocder.daemon.workspace.Workspaces
 import dev.ocder.shared.AgentStatus
+import dev.ocder.shared.CheckState
 import dev.ocder.shared.GoalDto
 import dev.ocder.shared.GoalState
 import dev.ocder.shared.NewGoal
@@ -61,6 +62,9 @@ class Board(
     private val needsContext: (String) -> Boolean = { false },
     /** 3.2/3.5 Baş yönetici: soruları yanıtlar, tekrarlanan başarısızlıkları devralır. */
     private val escalation: dev.ocder.daemon.claude.Escalation? = null,
+    /** 3.6-3.9 GITHUB çalışma alanlarında görevler PR olarak ilerler; yoksa yerel birleştirme. */
+    private val prs: PrPipeline? = null,
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
     val goals = db.table("goals", GoalDto.serializer()) { it.id }
     val tasks = db.table("tasks", TaskDto.serializer()) { it.id }
@@ -68,6 +72,7 @@ class Board(
     private val busyAgents = ConcurrentHashMap.newKeySet<String>()
     private val jobs = ConcurrentHashMap<String, Job>()
     private val kicks = Channel<Unit>(Channel.CONFLATED)
+    private val polling = ConcurrentHashMap.newKeySet<String>()
 
     /** Daemon yeniden başladığında yarım kalan işleri kuyruğa geri koyar. */
     fun recover() {
@@ -75,6 +80,8 @@ class Board(
             tasks.put(t.copy(state = TaskState.QUEUED, agentId = null, updatedAt = now()))
         }
         tasks.all().filter { it.state == TaskState.MERGING }.forEach { t -> tasks.put(t.copy(state = TaskState.DONE, updatedAt = now())) }
+        // 3.7 Açık PR'lar hemen yeniden sorgulanır.
+        tasks.all().filter { it.state == TaskState.PR_OPEN }.forEach { t -> tasks.put(t.copy(nextPollAt = 0)) }
         goals.all().filter { it.state == GoalState.PLANNING }.forEach { g -> goals.put(g.copy(state = GoalState.DRAFT, note = "planlama yarıda kaldı")) }
     }
 
@@ -247,11 +254,17 @@ class Board(
                 continue
             }
             val ws = workspaces.get(g.workspaceId) ?: continue
-            // Bitmiş görevleri sırayla birleştir.
+            val viaPr = prs != null && workspaces.usesPullRequests(ws)
+            // Bitmiş görevleri sırayla birleştir (PR modunda: push + PR).
             for (t in gt.filter { it.state == TaskState.DONE }) {
                 tasks.put(t.copy(state = TaskState.MERGING, updatedAt = now()))
                 events.emit("task.state", "id" to t.id, "state" to "MERGING")
-                scope.launch { try { mergeTask(t, ws) } finally { kick() } }
+                scope.launch { try { if (viaPr) applyPr(t.id, ws, prs!!.publish(t, ws, g.title)) else mergeTask(t, ws) } finally { kick() } }
+            }
+            // 3.7 Açık PR'ların kontrolleri, her görevin kendi (artan) aralığında sorgulanır.
+            if (prs != null) for (t in gt.filter { it.state == TaskState.PR_OPEN && it.nextPollAt <= clock() }) {
+                if (!polling.add(t.id)) continue
+                scope.launch { try { applyPr(t.id, ws, prs.poll(t, ws)) } finally { polling.remove(t.id); kick() } }
             }
             val merged = tasks.all().filter { it.goalId == g.id && (it.state == TaskState.MERGED || it.state == TaskState.CANCELLED) }.map { it.id }.toSet()
             val ready = tasks.all().filter { it.goalId == g.id && it.state == TaskState.QUEUED && it.deps.all { d -> d in merged } }
@@ -341,6 +354,45 @@ class Board(
         val n = tasks.put(t.copy(body = t.body + "\n\n$who (önceki soru: ${t.lastStatus ?: "-"}):\n" + text.trim(), state = TaskState.QUEUED, agentId = null, updatedAt = now()))
         events.emit("task.state", "id" to n.id, "state" to n.state.name)
         return n
+    }
+
+    /** 3.6-3.9 PR sonucunu görev durumuna uygular. */
+    private suspend fun applyPr(taskId: String, ws: dev.ocder.shared.WorkspaceDto, o: PrOutcome) {
+        val t = tasks.get(taskId) ?: return
+        if (t.state != TaskState.MERGING && t.state != TaskState.PR_OPEN) return // bu arada iptal edildi
+        val p = prs!!
+        when (o) {
+            is PrOutcome.Opened -> {
+                val n = tasks.put(t.copy(state = TaskState.PR_OPEN, prNumber = o.number, prUrl = o.url, autoMerge = o.autoMerge,
+                    checks = CheckState.PENDING, pollStep = 0, nextPollAt = clock() + p.cfg.interval(0), updatedAt = now()))
+                events.emit("task.state", "id" to n.id, "state" to "PR_OPEN", "pr" to o.number.toString(), "url" to o.url)
+                if (t.prNumber != o.number) events.emit("notify", "level" to "info", "taskId" to n.id, "text" to "PR #${o.number} açıldı: ${n.title}")
+            }
+            PrOutcome.NothingToMerge, PrOutcome.Merged -> {
+                if (o == PrOutcome.Merged) runCatching { workspaces.syncBase(ws) }.onFailure { Log.warn("ana dal çekilemedi: ${it.message}") }
+                runCatching { workspaces.removeWorktree(ws, t.id) }
+                tasks.put(t.copy(state = TaskState.MERGED, checks = if (o == PrOutcome.Merged) CheckState.SUCCESS else t.checks, updatedAt = now()))
+                events.emit("task.state", "id" to t.id, "state" to "MERGED", "pr" to t.prNumber?.toString())
+            }
+            is PrOutcome.Retry -> {
+                val routed = when {
+                    o.sameAgent -> t.copy(preferAgentId = t.agentId ?: t.preferAgentId)
+                    o.role != null -> t.copy(role = o.role, preferAgentId = if (t.handedOff) t.preferAgentId else null)
+                    else -> t
+                }
+                retryOrFail(routed.copy(checks = if (o.role == "test_fix") CheckState.FAILURE else t.checks), o.reason)
+            }
+            is PrOutcome.Wait -> {
+                val changed = o.checks != t.checks
+                val step = if (changed) 0 else t.pollStep + 1
+                val noteNew = o.note != null && o.note != t.lastStatus
+                tasks.put(t.copy(checks = o.checks, autoMerge = o.autoMerge, pollStep = step, nextPollAt = clock() + p.cfg.interval(step),
+                    lastStatus = o.note ?: t.lastStatus, updatedAt = if (changed || noteNew) now() else t.updatedAt))
+                if (changed) events.emit("task.checks", "id" to t.id, "checks" to o.checks.name, "pr" to t.prNumber?.toString())
+                if (noteNew) events.emit("notify", "level" to "attention", "taskId" to t.id, "text" to o.note!!.take(300))
+            }
+            is PrOutcome.Failed -> fail(t, o.reason)
+        }
     }
 
     private suspend fun mergeTask(t: TaskDto, ws: dev.ocder.shared.WorkspaceDto) {

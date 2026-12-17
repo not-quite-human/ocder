@@ -41,6 +41,9 @@ fun ReposScreen(vm: OcderViewModel, st: UiState) {
     var addLocal by remember { mutableStateOf(false) }
     var newRepo by remember { mutableStateOf(false) }
     var runsOf by remember { mutableStateOf<RepoDto?>(null) }
+    // 3.10 PR listesi açık olan depo: (hesap, sahip/depo)
+    var pullsOf by remember { mutableStateOf<Pair<String, String>?>(null) }
+    fun showPulls(account: String, repo: String) { pullsOf = account to repo; vm.loadPulls(account, repo) }
 
     LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
@@ -51,14 +54,20 @@ fun ReposScreen(vm: OcderViewModel, st: UiState) {
         }
         items(st.workspaces, key = { "w" + it.id }) { w ->
             Card(Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(w.name, style = MaterialTheme.typography.titleSmall)
-                        Text((w.repo ?: w.path) + " · ${w.branch}", style = MaterialTheme.typography.bodySmall)
-                        val users = st.agents.filter { it.workspaceId == w.id }.joinToString { it.name }
-                        if (users.isNotEmpty()) Text("Hesaplar: $users", style = MaterialTheme.typography.labelSmall)
+                Column(Modifier.padding(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(w.name, style = MaterialTheme.typography.titleSmall)
+                            Text((w.repo ?: w.path) + " · ${w.branch}", style = MaterialTheme.typography.bodySmall)
+                            val users = st.agents.filter { it.workspaceId == w.id }.joinToString { it.name }
+                            if (users.isNotEmpty()) Text("Hesaplar: $users", style = MaterialTheme.typography.labelSmall)
+                        }
+                        if (w.repo != null && w.githubAccountId != null) TextButton(onClick = { showPulls(w.githubAccountId!!, w.repo!!) }) { Text("PR'lar") }
+                        TextButton(onClick = { vm.deleteWorkspace(w.id) }) { Text("Kaldır") }
                     }
-                    TextButton(onClick = { vm.deleteWorkspace(w.id) }) { Text("Kaldır") }
+                    var settings by remember { mutableStateOf(false) }
+                    TextButton(onClick = { settings = !settings }) { Text(if (settings) "Ayarları gizle" else "Ayarlar") }
+                    if (settings) WorkspacePrSettings(vm, w)
                 }
             }
         }
@@ -86,6 +95,7 @@ fun ReposScreen(vm: OcderViewModel, st: UiState) {
                         val cloned = st.workspaces.any { it.repo == r.fullName }
                         TextButton(enabled = !cloned, onClick = { vm.clone(r.accountId, r.fullName) }) { Text(if (cloned) "Klonlandı" else "Çalışma alanı yap") }
                         TextButton(onClick = { runsOf = r; vm.loadRuns(r.accountId, r.fullName) }) { Text("Derlemeler") }
+                        TextButton(onClick = { showPulls(r.accountId, r.fullName) }) { Text("PR'lar") }
                     }
                 }
             }
@@ -94,6 +104,11 @@ fun ReposScreen(vm: OcderViewModel, st: UiState) {
 
     if (addLocal) AddLocalDialog(onAdd = { vm.createWorkspace(it); addLocal = false }, onDismiss = { addLocal = false })
     if (newRepo) NewRepoDialog(st.github.filter { it.state == GithubState.ACTIVE }, onCreate = { vm.createRepo(it); newRepo = false }, onDismiss = { newRepo = false })
+    pullsOf?.let { (acc, repo) ->
+        val d = st.pullDetail
+        if (d != null) PullDetailDialog(vm, st, acc, repo, d)
+        else PullListDialog(vm, st, acc, repo, onDismiss = { pullsOf = null })
+    }
     runsOf?.let { r ->
         AlertDialog(
             onDismissRequest = { runsOf = null },

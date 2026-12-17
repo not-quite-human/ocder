@@ -28,6 +28,8 @@ import dev.ocder.shared.TaskDraft
 import dev.ocder.shared.TaskPatch
 import dev.ocder.shared.WorkspaceType
 import dev.ocder.shared.mask
+import dev.ocder.shared.MergeRequest
+import dev.ocder.shared.CommentRequest
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
@@ -239,6 +241,7 @@ private fun Route.workspaces(d: Daemon) = route("/workspaces") {
         if (req.type == WorkspaceType.LOCAL) require(req.path.isNotBlank()) { "klasör yolu gerekli" }
         call.respond(HttpStatusCode.Created, d.workspaces.create(req))
     }
+    patch("/{id}") { call.respond(d.workspaces.patch(call.id(), call.receive<dev.ocder.shared.WorkspacePatch>())) }
     delete("/{id}") { d.workspaces.delete(call.id()); call.respond(HttpStatusCode.NoContent) }
 }
 
@@ -261,6 +264,30 @@ private fun Route.github(d: Daemon) = route("/github") {
         val full = "${call.parameters["owner"]}/${call.parameters["repo"]}"
         val run = call.parameters["run"]?.toLongOrNull() ?: throw IllegalArgumentException("geçersiz çalışma")
         call.respond(ExecResult(0, mask(d.github.runLog(call.request.queryParameters["account"] ?: throw IllegalArgumentException("account gerekli"), full, run))))
+    }
+    // 3.10 PR'lar: liste, ayrıntı (kontroller, dosyalar, yorumlar), birleştir, kapat, yorum, başarısız log özeti.
+    route("/repos/{owner}/{repo}/pulls") {
+        get {
+            call.respond(d.prApi.list(call.account(), call.fullRepo(), call.request.queryParameters["state"] ?: "open"))
+        }
+        get("/{n}") { call.respond(d.prApi.detail(call.account(), call.fullRepo(), call.prNumber())) }
+        post("/{n}/merge") {
+            val err = d.prApi.merge(call.account(), call.fullRepo(), call.prNumber(), call.receive<MergeRequest>().method)
+            if (err != null) throw IllegalStateException(err)
+            d.events.emit("pr.merged", "repo" to call.fullRepo(), "number" to call.prNumber().toString())
+            d.board.kick()
+            call.respond(HttpStatusCode.NoContent)
+        }
+        post("/{n}/close") { d.prApi.close(call.account(), call.fullRepo(), call.prNumber()); d.board.kick(); call.respond(HttpStatusCode.NoContent) }
+        post("/{n}/comments") {
+            d.prApi.comment(call.account(), call.fullRepo(), call.prNumber(), call.receive<CommentRequest>().body)
+            call.respond(HttpStatusCode.NoContent)
+        }
+        get("/{n}/failed-log") {
+            val acc = call.account(); val repo = call.fullRepo()
+            val s = d.prApi.status(acc, repo, call.prNumber())
+            call.respond(ExecResult(0, if (s.failed.isEmpty()) "" else d.prApi.failedLog(acc, repo, s.failed)))
+        }
     }
     get("/repos/{owner}/{repo}/releases") {
         val full = "${call.parameters["owner"]}/${call.parameters["repo"]}"
@@ -293,3 +320,7 @@ private fun Route.board(d: Daemon) {
         post("/{id}/cancel") { call.respond(d.board.cancel(call.id())) }
     }
 }
+
+private fun ApplicationCall.account() = request.queryParameters["account"]?.takeIf { it.isNotBlank() } ?: throw IllegalArgumentException("account gerekli")
+private fun ApplicationCall.fullRepo() = "${parameters["owner"]}/${parameters["repo"]}".also { require(dev.ocder.daemon.REPO_RX.matches(it)) { "geçersiz depo adı" } }
+private fun ApplicationCall.prNumber() = parameters["n"]?.toIntOrNull()?.takeIf { it > 0 } ?: throw IllegalArgumentException("geçersiz PR numarası")

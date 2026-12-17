@@ -198,7 +198,7 @@ private fun NewAccountDialog(workspaces: List<WorkspaceDto>, keys: List<ApiKeyDt
     var outPrice by remember { mutableStateOf("") }
     var tokenLimit by remember { mutableStateOf("") }
     var costLimit by remember { mutableStateOf("") }
-    val api = kind != AgentKind.OPENCODE
+    val api = kind != AgentKind.OPENCODE && kind != AgentKind.CLAUDE_CODE
     val kindKeys = keys.filter { it.provider == kind }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -231,6 +231,8 @@ private fun NewAccountDialog(workspaces: List<WorkspaceDto>, keys: List<ApiKeyDt
                 }
                 Text(
                     if (api) "Anahtarlar daemon'da şifreli durur; panel yalnızca son 4 haneyi görür. Boş sınır = sınırsız."
+                    else if (kind == AgentKind.CLAUDE_CODE) "Her Claude Code hesabı kendi girişini Termux'ta tutar: oluşturduktan sonra " +
+                        "\"Termux'ta giriş yap\" ile Claude Code açılır, /login ile girersin. Model boşsa Claude Code'un varsayılanı kullanılır."
                     else "Her hesap ayrı bir OpenCode örneğidir. API anahtarını Ocder'a yazmazsın: oluşturduktan sonra " +
                         "\"Termux'ta giriş yap\" ile anahtar doğrudan OpenCode'a girilir.",
                     style = MaterialTheme.typography.bodySmall,
@@ -265,7 +267,7 @@ private fun modelHint(k: AgentKind) = when (k) {
     AgentKind.GEMINI -> "Model (ör. gemini-3-pro)"
     AgentKind.OPENAI -> "Model (ör. gpt-5)"
     AgentKind.ANTHROPIC -> "Model (ör. claude-opus-5-5)"
-    AgentKind.CLAUDE_CODE -> "Model"
+    AgentKind.CLAUDE_CODE -> "Model (boş = varsayılan, ör. opus)"
 }
 
 @Composable
@@ -274,7 +276,8 @@ fun KindPicker(selected: AgentKind, apiOnly: Boolean = false, onPick: (AgentKind
     Box {
         TextButton(onClick = { open = true }) { Text("Sağlayıcı: ${kindLabel(selected)}"); Icon(Icons.Default.ArrowDropDown, null) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            listOf(AgentKind.OPENCODE, AgentKind.GEMINI, AgentKind.OPENAI, AgentKind.ANTHROPIC).filter { !apiOnly || it != AgentKind.OPENCODE }.forEach { k ->
+            listOf(AgentKind.OPENCODE, AgentKind.CLAUDE_CODE, AgentKind.GEMINI, AgentKind.OPENAI, AgentKind.ANTHROPIC)
+                .filter { !apiOnly || (it != AgentKind.OPENCODE && it != AgentKind.CLAUDE_CODE) }.forEach { k ->
                 DropdownMenuItem(text = { Text(kindLabel(k)) }, onClick = { open = false; onPick(k) })
             }
         }

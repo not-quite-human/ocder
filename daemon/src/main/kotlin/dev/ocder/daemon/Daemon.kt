@@ -47,6 +47,8 @@ class Daemon(val paths: OcderPaths, val version: String) : Closeable {
     var policy = PermissionPolicy()
     val approvals = Approvals(db, events, scope)
     val github = GithubAccounts(paths, db, events, scope, ghCmd = { db.setting("ghCmd") ?: "gh" })
+    /** 3.6-3.10 PR işlemleri (gh REST). */
+    val prApi: dev.ocder.daemon.github.PrApi = dev.ocder.daemon.github.GhPrApi { acc, args, stdin -> github.ghRaw(acc, args, stdin) }
     val workspaces = Workspaces(paths, db, events, Git(), githubEnv = { github.env(it) }, clone = { a, r, d -> github.clone(a, r, d) })
     val mcp = dev.ocder.daemon.mcp.McpServer(paths.mcpToken, version) {
         dev.ocder.daemon.mcp.OcderTools.build(this) + dev.ocder.daemon.claude.PermissionTool.build({ policy }, approvals) { c, detail ->
@@ -90,6 +92,7 @@ class Daemon(val paths: OcderPaths, val version: String) : Closeable {
         db, events, workspaces, runtime, Planner(runtime), scope, agentExists = { opencode.agents.get(it) != null }, router = router,
         needsContext = { opencode.agents.get(it)?.kind?.let { k -> k != AgentKind.OPENCODE && k != AgentKind.CLAUDE_CODE } ?: false },
         escalation = manager,
+        prs = dev.ocder.daemon.board.PrPipeline(prApi, workspaces, events),
     )
 
     /** API ajanı: bağlı anahtarlarından biri kısa süre içinde kullanılabilir mi. OpenCode hesapları her zaman evet. */
