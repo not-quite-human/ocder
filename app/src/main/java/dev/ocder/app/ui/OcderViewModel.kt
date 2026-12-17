@@ -35,6 +35,7 @@ import dev.ocder.shared.WorkflowRunDto
 import dev.ocder.shared.WorkspaceDto
 import dev.ocder.shared.WorkspacePatch
 import dev.ocder.shared.McpInfoDto
+import dev.ocder.shared.DoctorDto
 import dev.ocder.shared.MergeMethod
 import dev.ocder.shared.PrDetailDto
 import dev.ocder.shared.PullRequestDto
@@ -86,6 +87,16 @@ data class UiState(
     val pullDetail: PrDetailDto? = null,
     val pullLog: String? = null,
     val mcp: McpInfoDto? = null,
+    /** Sistem kontrolü sonucu (Yardım ekranı). */
+    val doctor: DoctorDto? = null,
+    // Görünüm ve kolaylık tercihleri (cihazda, SharedPreferences'ta).
+    val themeMode: ThemeMode = ThemeMode.DARK,
+    val dynamicColor: Boolean = false,
+    val secureScreen: Boolean = false,
+    val onboarded: Boolean = true,
+    val guideHidden: Boolean = false,
+    /** Kurulumda Termux izin komutu kopyalandı mı (tek düğmeli akışta sıradaki adımı seçmek için). */
+    val allowCmdCopied: Boolean = false,
 )
 
 /** Ekranların tek durum kaynağı. İş yapmaz: her şey daemon'a iletilir, sonuç olaylarla gelir. */
@@ -95,7 +106,17 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
     private val api get() = ctx.client
     val installer = Installer(app)
 
-    private val _state = MutableStateFlow(UiState(selectedAgent = ctx.prefs.getString("selectedAgent", null)))
+    private val _state = MutableStateFlow(
+        UiState(
+            selectedAgent = ctx.prefs.getString("selectedAgent", null),
+            themeMode = runCatching { ThemeMode.valueOf(ctx.prefs.getString("themeMode", null) ?: "DARK") }.getOrDefault(ThemeMode.DARK),
+            dynamicColor = ctx.prefs.getBoolean("dynamicColor", false),
+            secureScreen = ctx.prefs.getBoolean("secureScreen", false),
+            onboarded = ctx.prefs.getBoolean("onboarded", ctx.hasToken()), // eşleşmiş eski kurulumlarda tanıtım atlanır
+            guideHidden = ctx.prefs.getBoolean("guideHidden", false),
+            allowCmdCopied = ctx.prefs.getBoolean("allowCmdCopied", false),
+        )
+    )
     val state: StateFlow<UiState> = _state
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     private val refreshRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -231,6 +252,9 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
         check()
     }
 
+    /** Tek düğmeli kurulum: release derlemesinde her şeyi kurar, değilse (yerel derleme) sadece başlatıp eşleştirir. */
+    fun installOrPair() { if (installer.canInstallFromRelease) install() else startDaemonAndPair() }
+
     fun stopDaemon() = run("Daemon durduruluyor…") { installer.stop(); WatchService.stop(getApplication()); check() }
 
     fun unpair() { ctx.setToken(null); WatchService.stop(getApplication()); stream?.cancel(); check() }
@@ -356,6 +380,17 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
     fun deletePlaybook(id: String) = run(null) { api.deletePlaybook(id); refreshAll() }
     fun runPlaybook(id: String) = run(null) { api.runPlaybook(id); refreshAll(); say("Playbook başlatıldı.") }
     fun stopRun(id: String) = run(null) { api.stopRun(id); refreshAll() }
+
+    // --- Görünüm ve kolaylık tercihleri ---
+    fun setThemeMode(m: ThemeMode) { ctx.prefs.edit().putString("themeMode", m.name).apply(); _state.update { it.copy(themeMode = m) } }
+    fun setDynamicColor(on: Boolean) { ctx.prefs.edit().putBoolean("dynamicColor", on).apply(); _state.update { it.copy(dynamicColor = on) } }
+    fun setSecureScreen(on: Boolean) { ctx.prefs.edit().putBoolean("secureScreen", on).apply(); _state.update { it.copy(secureScreen = on) } }
+    fun setOnboarded(done: Boolean) { ctx.prefs.edit().putBoolean("onboarded", done).apply(); _state.update { it.copy(onboarded = done) } }
+    fun setGuideHidden(hidden: Boolean) { ctx.prefs.edit().putBoolean("guideHidden", hidden).apply(); _state.update { it.copy(guideHidden = hidden) } }
+    fun markAllowCmdCopied() { ctx.prefs.edit().putBoolean("allowCmdCopied", true).apply(); _state.update { it.copy(allowCmdCopied = true) } }
+
+    /** Termux'taki araçları denetler (java, git, gh, opencode, claude, izinler, depolama). */
+    fun runDoctor() = run("Sistem kontrol ediliyor…") { val d = api.doctor(); _state.update { it.copy(doctor = d) } }
 
     // --- Ayarlar ---
     fun loadSettings() = run(null) {

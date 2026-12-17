@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Varsayılan tema AMOLED koyu olduğu için pencere arka planı saf siyah; Compose teması ayara göre üstüne çizer. -->
     <style name="Theme.Ocder" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/ic_bg</item>
+        <item name="android:windowBackground">@color/window_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 </resources>

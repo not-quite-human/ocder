@@ -24,7 +24,7 @@ class RoutesTest {
 
     @Test fun everyEndpointRequiresToken() = testApplication {
         application { ocderModule(d) }
-        for (path in listOf("/health", "/agents", "/workspaces", "/goals", "/tasks", "/approvals", "/github/accounts", "/events", "/settings", "/keys", "/mcp-info")) {
+        for (path in listOf("/health", "/agents", "/workspaces", "/goals", "/tasks", "/approvals", "/github/accounts", "/events", "/settings", "/keys", "/mcp-info", "/doctor")) {
             assertEquals(HttpStatusCode.Unauthorized, client.get(path).status, path)
             assertEquals(HttpStatusCode.Unauthorized, client.get(path) { header("Authorization", "Bearer yanlis") }.status, path)
         }
@@ -36,6 +36,16 @@ class RoutesTest {
         val r = client.get("/health") { header("Authorization", auth) }
         assertEquals(HttpStatusCode.OK, r.status)
         assertTrue(r.bodyAsText().contains("\"version\":\"test\""))
+    }
+
+    @Test fun doctorReportsTools() = testApplication {
+        application { ocderModule(d) }
+        val r = client.get("/doctor") { header("Authorization", auth) }
+        assertEquals(HttpStatusCode.OK, r.status)
+        val body = r.bodyAsText()
+        // Testler JVM'de koştuğu için java her zaman bulunur; opencode isteğe bağlıdır.
+        assertTrue(body.contains("\"name\":\"java\"") && body.contains("\"name\":\"opencode\""), body)
+        assertTrue(body.contains("\"required\":false"), body)
     }
 
     @Test fun createAgentAndValidation() = testApplication {

@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_bg">#0F1B1A</color>
+    <!-- Uygulama simgesinin arka planı: beyaz. -->
+    <color name="ic_bg">#FFFFFF</color>
+    <color name="brand">#6C4CF5</color>
+    <color name="amoled">#000000</color>
+    <color name="window_bg">#000000</color>
 </resources>

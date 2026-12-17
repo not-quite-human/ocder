@@ -474,6 +474,9 @@ Her fazın sonunda gözden geçirilir.
 | 2026-12-15 | Terminal | Komut çalıştırıcı + Termux'a geçiş | Kullanıcı |
 | 2026-12-16 | Mimari | İnce Android paneli + Termux'ta tek daemon | Kullanıcı |
 | 2026-12-17 | Faz 3'ün kalanı (3.6-3.10) | Tek PR'da, birleştirmeyi kullanıcı yapar, CI yeşil olmalı | Kullanıcı |
+| 2026-12-17 | Görünüm | Yeni logo (beyaz zeminli), AMOLED uyumlu saf siyah koyu tema varsayılan, sade ekranlar ve ölçülü animasyonlar | Kullanıcı |
+| 2026-12-17 | Kurulum | Her adımda tek ana düğme; release sürümünde "Kur ve bağla" her şeyi yapar | Claude |
+| 2026-12-17 | Gezinme | Alt çubukta 5 sekme (Özet, Pano, Hesap, Depolar, Otomasyon); Terminal, Ayarlar, Yardım üst menüde | Claude |
 | 2026-12-16 | Ek özellikler | Playbook, ChatGPT, yönlendirme tablosu, çalışma alanı ataması, Claude uygulamasına devir, çoklu GitHub hesabı, "dışarıya sadece giriş" | Kullanıcı |
 | 2026-12-16 | Tasarım | Onaylandı | Kullanıcı |
 | 2026-12-16 | Hesap tanımı | Ayrı OpenCode örneği + birden çok anahtar + birden çok proje oturumu | Kullanıcı |

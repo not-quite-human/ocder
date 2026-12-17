@@ -145,6 +145,7 @@ class DaemonClient(private val token: () -> String?) {
     }
     suspend fun pullFailedLog(account: String, repo: String, n: Int) = get(pullsPath(account, repo, "/$n/failed-log"), ExecResult.serializer())
     suspend fun mcpInfo() = get("/mcp-info", McpInfoDto.serializer())
+    suspend fun doctor() = get("/doctor", dev.ocder.shared.DoctorDto.serializer())
 
     suspend fun releases(account: String, repo: String) = get("/github/repos/$repo/releases?account=${enc(account)}", ListSerializer(ReleaseDto.serializer()))
 

@@ -35,7 +35,7 @@ jobs:
           validate-wrappers: true
 
       - name: Testler
-        run: ./gradlew --no-daemon :shared:test :daemon:test
+        run: ./gradlew --no-daemon :shared:test :daemon:test :app:testDebugUnitTest
 
       - name: Daemon JAR
         run: |

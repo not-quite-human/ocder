@@ -56,7 +56,6 @@ import java.util.Locale
 @Composable
 fun KeysSection(vm: OcderViewModel, st: UiState) {
     var adding by remember { mutableStateOf(false) }
-    Text("API anahtarları", style = MaterialTheme.typography.titleMedium)
     if (st.keys.isEmpty()) Text("Henüz anahtar yok. Gemini, ChatGPT ya da Claude ajanı için önce anahtar ekle.", style = MaterialTheme.typography.bodySmall)
     st.keys.forEach { k ->
         val users = st.agents.filter { k.id in it.keyIds }.joinToString { it.name }
@@ -145,7 +144,6 @@ private fun AddKeyDialog(onAdd: (NewApiKey) -> Unit, onDismiss: () -> Unit) {
 @Composable
 fun RoutingSection(vm: OcderViewModel, st: UiState) {
     var newRole by remember { mutableStateOf(false) }
-    Text("Yönlendirme tablosu", style = MaterialTheme.typography.titleMedium)
     Text("Görev rolüne düşünce listedeki ilk müsait ajan kullanılır (boşta, sınırda değil, bütçesi var). Liste boşsa hedefin üyeleri kullanılır.", style = MaterialTheme.typography.bodySmall)
     st.roles.forEach { r ->
         Card(Modifier.fillMaxWidth()) {
@@ -201,7 +199,6 @@ private fun NewRoleDialog(onCreate: (String, String) -> Unit, onDismiss: () -> U
 @Composable
 fun UsageSection(vm: OcderViewModel, st: UiState) {
     LaunchedEffect(st.agents.size) { vm.loadUsage() }
-    Text("Kullanım ve bütçe", style = MaterialTheme.typography.titleMedium)
     val u = st.usage ?: run { Text("Yükleniyor…", style = MaterialTheme.typography.bodySmall); return }
     val days = u.usage.filter { it.scope == UsageScope.AGENT }.groupBy { it.day }.toSortedMap()
     val max = days.values.maxOfOrNull { l -> l.sumOf { it.tokens } }?.coerceAtLeast(1) ?: 1

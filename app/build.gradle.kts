@@ -74,6 +74,6 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.okhttp.sse)
 
-    testImplementation(kotlin("test"))
+    testImplementation(libs.junit4)
     testImplementation(libs.coroutines.test)
 }
