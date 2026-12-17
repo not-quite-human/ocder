@@ -27,6 +27,8 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -73,6 +75,8 @@ class Board(
     private val jobs = ConcurrentHashMap<String, Job>()
     private val kicks = Channel<Unit>(Channel.CONFLATED)
     private val polling = ConcurrentHashMap.newKeySet<String>()
+    /** tick ile durdur/iptal aynı anda çalışmasın: yoksa tick'in eski hedef listesi, az önce kuyruğa dönen görevi yeniden atayabilir. */
+    private val loop = Mutex()
 
     /** Daemon yeniden başladığında yarım kalan işleri kuyruğa geri koyar. */
     fun recover() {
@@ -185,7 +189,7 @@ class Board(
         return g
     }
 
-    suspend fun stop(goalId: String) {
+    suspend fun stop(goalId: String): Unit = loop.withLock {
         goals.update(goalId) { it.copy(state = GoalState.STOPPED) } ?: throw NoSuchElementException("hedef yok")
         tasks.all().filter { it.goalId == goalId && it.state in setOf(TaskState.ASSIGNED, TaskState.RUNNING) }.forEach { t ->
             runtime.abort(t.id)
@@ -232,18 +236,20 @@ class Board(
         return t
     }
 
-    suspend fun cancel(taskId: String): TaskDto {
+    suspend fun cancel(taskId: String): TaskDto = loop.withLock {
         val t = tasks.get(taskId) ?: throw NoSuchElementException("görev yok")
         runtime.abort(taskId); jobs.remove(taskId)?.cancel(); t.agentId?.let { busyAgents.remove(it) }
         val n = tasks.put(t.copy(state = TaskState.CANCELLED, updatedAt = now()))
         events.emit("task.state", "id" to n.id, "state" to n.state.name)
         kick()
-        return n
+        n
     }
 
     // ------------------------------------------------------------------ döngü
 
-    internal suspend fun tick() {
+    internal suspend fun tick() = loop.withLock { tickLocked() }
+
+    private suspend fun tickLocked() {
         for (g in goals.all().filter { it.state == GoalState.RUNNING }) {
             val gt = tasks.all().filter { it.goalId == g.id }
             val live = gt.filter { it.state != TaskState.CANCELLED }
