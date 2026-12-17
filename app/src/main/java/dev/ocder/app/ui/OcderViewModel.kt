@@ -9,6 +9,9 @@ import dev.ocder.app.ocder
 import dev.ocder.app.termux.Installer
 import dev.ocder.shared.AgentDto
 import dev.ocder.shared.ChatEntryDto
+import dev.ocder.shared.RuleDto
+import dev.ocder.shared.RuleInput
+import dev.ocder.shared.RulesMapDto
 import dev.ocder.shared.OcderJson
 import dev.ocder.shared.ApiKeyDto
 import dev.ocder.shared.BudgetStatusDto
@@ -76,6 +79,9 @@ data class UiState(
     /** Hesap kimliğine göre sohbet kaydı (eskiden yeniye) ve daha eskisinin olup olmadığı. */
     val chats: Map<String, List<ChatEntryDto>> = emptyMap(),
     val chatHasMore: Map<String, Boolean> = emptyMap(),
+    /** Ortak kurallar ve yapay zekâya giden haritanın önizlemesi. */
+    val rules: List<RuleDto> = emptyList(),
+    val rulesMap: RulesMapDto? = null,
     val terminal: Map<String, List<TermLine>> = emptyMap(),
     val activity: Map<String, String> = emptyMap(),
     val draft: PlanDto? = null,
@@ -323,6 +329,7 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
                     workspaces = api.workspaces(), goals = api.goals(), tasks = api.tasks(),
                     approvals = api.approvals(), github = api.githubAccounts(),
                     keys = api.keys(), roles = api.roles(), playbooks = api.playbooks(), playbookRuns = api.playbookRuns(),
+                    rules = api.rules(),
                 )
             }
         }.onFailure { e -> _state.update { it.copy(conn = Conn.OFFLINE, lastError = describe(e)) }; connect() }
@@ -494,6 +501,19 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
     fun addKey(k: NewApiKey) = run("Anahtar kaydediliyor…") { api.addKey(k); refreshAll(); say("Anahtar şifreli olarak kaydedildi.") }
     fun deleteKey(id: String) = run(null) { api.deleteKey(id); refreshAll() }
     fun setRoleAgents(id: String, agents: List<String>) = run(null) { api.updateRole(id, RolePatch(agentIds = agents)); refreshAll() }
+    // --- Ortak kurallar ---
+    fun loadRulesMap() = run(null) { val m = api.rulesMap(); _state.update { it.copy(rulesMap = m) } }
+    fun saveRule(id: String?, r: RuleInput) = run(null) {
+        if (id == null) api.createRule(r) else api.updateRule(id, r)
+        val list = api.rules(); val m = api.rulesMap()
+        _state.update { it.copy(rules = list, rulesMap = m) }
+    }
+    fun deleteRule(id: String) = run(null) {
+        api.deleteRule(id)
+        val list = api.rules(); val m = api.rulesMap()
+        _state.update { it.copy(rules = list, rulesMap = m) }
+    }
+
     fun createRole(id: String, name: String) = run(null) { api.createRole(NewRole(id, name)); refreshAll() }
     fun deleteRole(id: String) = run(null) { api.deleteRole(id); refreshAll() }
     fun loadUsage() = run(null) { val u = api.usage(14); _state.update { it.copy(usage = u) } }

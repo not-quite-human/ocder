@@ -19,9 +19,11 @@ class OcderPaths(val root: File) {
     val logs = File(root, "logs")
     /** 2.5 Sağlayıcı anahtarları (AES-GCM ile şifreli). */
     val secrets = File(root, "secrets")
+    /** Ortak kurallar: HARITA.md ve her kural için bir dosya (yapay zekâların ve kullanıcının okuması için). */
+    val rules = File(root, "kurallar")
 
     fun ensure(): OcderPaths {
-        listOf(root, accounts, github, repos, worktrees, logs, secrets).forEach { secureDir(it) }
+        listOf(root, accounts, github, repos, worktrees, logs, secrets, rules).forEach { secureDir(it) }
         return this
     }
 

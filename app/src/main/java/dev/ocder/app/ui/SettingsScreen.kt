@@ -60,6 +60,7 @@ fun SettingsScreen(vm: OcderViewModel, st: UiState) {
             Button(shape = MaterialTheme.shapes.small, onClick = { vm.saveSettings(mapOf("opencodeCmd" to oc.trim(), "ghCmd" to gh.trim())) }) { Text("Kaydet") }
         }
         ExpandableSection("Claude Code ve MCP", "Baş yönetici ve Ocder araçları") { ClaudeCodeSection(vm, st) }
+        ExpandableSection("Ortak kurallar", "Bütün yapay zekâlara ve projelere") { RulesSection(vm, st) }
         ExpandableSection("API anahtarları", "Gemini, ChatGPT, Claude API") { KeysSection(vm, st) }
         ExpandableSection("Yönlendirme", "Hangi iş hangi hesaba gider") { RoutingSection(vm, st) }
         ExpandableSection("Kullanım", "Token ve maliyet") { UsageSection(vm, st) }

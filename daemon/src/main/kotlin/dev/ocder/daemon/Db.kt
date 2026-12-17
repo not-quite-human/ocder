@@ -123,6 +123,8 @@ class Db(file: File) : Closeable {
                     "kind VARCHAR(20) NOT NULL, text CLOB NOT NULL, title VARCHAR(200), task_id VARCHAR(64), error BOOLEAN DEFAULT FALSE NOT NULL)",
                 "CREATE INDEX IF NOT EXISTS chat_log_agent ON chat_log(agent_id, seq)",
             ),
+            // Kullanıcının bütün yapay zekâlara geçerli ortak kuralları.
+            listOf(entity("rules")),
         )
     }
 }

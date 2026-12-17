@@ -176,4 +176,11 @@ class UiLogicTest {
         assertTrue(isLongReply("x".repeat(1_600)))
         assertFalse(isLongReply("kısa"))
     }
+
+    @Test fun ruleKeywordsAndScope() {
+        assertEquals(listOf("git", "commit", "pr"), parseKeywords("git, Commit ,\n pr, git,"))
+        assertEquals("Her işe eklenir", ruleScope(true, listOf("x")))
+        assertEquals("Şu kelimeler geçince: git, pr", ruleScope(false, listOf("git", "pr")))
+        assertEquals("Yalnızca haritada", ruleScope(false, emptyList()))
+    }
 }

@@ -37,7 +37,7 @@ Kısaltmalar: `app/…` = `app/src/main/java/dev/ocder/app/`, `daemon/…` = `da
 | `app/…/ui/AgentScreen.kt` | Seçili hesap: başlat/durdur, giriş, sohbet ekranı (kayıt, araç adımları, Markdown) |
 | `app/…/ui/ReposScreen.kt`, `PullsUi.kt` | GitHub hesapları, depolar, çalışma alanları, PR'lar |
 | `app/…/ui/PlaybooksScreen.kt` | Otomasyon (playbook) |
-| `app/…/ui/SettingsScreen.kt`, `ProvidersSection.kt` | Ayarlar, API anahtarları |
+| `app/…/ui/SettingsScreen.kt`, `ProvidersSection.kt`, `RulesSection.kt` | Ayarlar, API anahtarları, ortak kurallar |
 | `app/…/ui/TerminalScreen.kt`, `HelpScreen.kt` | Terminal; yardım ve sistem kontrolü |
 | `app/src/test/…` | `UiLogicTest`, `InstallGuidesTest`, `JarServerTest` |
 
@@ -62,6 +62,7 @@ Kısaltmalar: `app/…` = `app/src/main/java/dev/ocder/app/`, `daemon/…` = `da
 | `daemon/…/github/`, `workspace/` | GitHub hesapları ve PR'lar; git ve çalışma alanları |
 | `daemon/…/mcp/` | Baş yöneticinin bağlandığı MCP sunucusu ve araçları |
 | `daemon/…/handoff/Handoff.kt` | Claude uygulamasına devir paketi |
+| `daemon/…/rules/Rules.kt` | Ortak kurallar: seçim (her zaman / anahtar kelime), kural haritası, `~/.ocder/kurallar/` |
 | `daemon/…/chat/Transcript.kt` | Hesapların sohbet kaydı: sohbet, pano işleri, araç adımları (`GET /agents/{id}/transcript`) |
 | `daemon/src/test/…` | Testler; aynı paket adıyla (ör. `board/BoardTest.kt`) |
 
