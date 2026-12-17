@@ -36,20 +36,10 @@ private fun serve(paths: OcderPaths, port: Int) {
 }
 
 private suspend fun doctor(paths: OcderPaths) {
-    // java, git ve gh zorunlu; opencode kullanıcı tarafından ayrıca kurulur (README adım 3), yokluğu sadece uyarıdır.
-    var ok = true
-    for (cmd in listOf(listOf("java", "-version"), listOf("git", "--version"), listOf("gh", "--version"), listOf(defaultOpencode(paths), "--version"))) {
-        val r = Proc.run(cmd)
-        val optional = cmd.first().endsWith("opencode")
-        if (!r.ok && !optional) ok = false
-        val status = when {
-            r.ok -> r.output.lineSequence().firstOrNull()
-            optional -> "BULUNAMADI (henüz kurulmamış olabilir: README adım 3, sonra Ayarlar > OpenCode komutu)"
-            else -> "BULUNAMADI (${r.output.take(120)})"
-        }
-        println("${cmd.first().substringAfterLast('/')}: $status")
-    }
-    if (!ok) exitProcess(1)
+    // java, git ve gh zorunlu; opencode ve claude isteğe bağlıdır, yoklukları sadece uyarıdır.
+    val r = Doctor.run(paths, listOf(defaultOpencode(paths)), listOf(java.io.File(paths.root, "bin/claude").takeIf { it.canExecute() }?.path ?: "claude"))
+    println(Doctor.format(r))
+    if (!r.ok) exitProcess(1)
 }
 
 fun mcpUrl(port: Int = DAEMON_PORT) = "http://127.0.0.1:$port/mcp"

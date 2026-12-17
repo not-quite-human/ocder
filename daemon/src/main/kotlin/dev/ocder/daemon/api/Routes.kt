@@ -115,6 +115,10 @@ fun Application.ocderModule(d: Daemon) {
             val days = call.request.queryParameters["days"]?.toIntOrNull()?.coerceIn(1, 90) ?: 14
             call.respond(d.budget.status(days, d.opencode.list(), d.keys.list()))
         }
+        get("/doctor") {
+            call.respond(dev.ocder.daemon.Doctor.run(d.paths, d.opencodeCommand().split(' ').filter { it.isNotBlank() },
+                d.claudeCommand().split(' ').filter { it.isNotBlank() }, d.db.setting("ghCmd") ?: "gh"))
+        }
         delete("/cache") { d.cache.clear(); call.respond(HttpStatusCode.NoContent) }
         route("/playbooks") {
             get { call.respond(d.playbooks.list()) }

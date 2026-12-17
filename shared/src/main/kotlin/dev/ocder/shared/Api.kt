@@ -400,6 +400,23 @@ data class MergeRequest(val method: MergeMethod = MergeMethod.SQUASH)
 @Serializable
 data class CommentRequest(val body: String)
 
+/** Sistem kontrolü (`doctor`): Termux'taki araçların varlığı ve sürümleri. */
+@Serializable
+data class DoctorCheckDto(
+    val name: String,
+    val ok: Boolean,
+    /** Zorunlu araç eksikse kurulum tamamlanmamıştır; isteğe bağlılar sadece uyarıdır. */
+    val required: Boolean,
+    val detail: String,
+    /** Eksikse ne yapılmalı (kısa, Türkçe). */
+    val hint: String? = null,
+)
+
+@Serializable
+data class DoctorDto(val checks: List<DoctorCheckDto>) {
+    val ok get() = checks.none { it.required && !it.ok }
+}
+
 /** 3.1 Claude Code'u daemon'un MCP sunucusuna bağlamak için. */
 @Serializable
 data class McpInfoDto(
