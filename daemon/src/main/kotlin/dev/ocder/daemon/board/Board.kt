@@ -129,6 +129,21 @@ class Board(
         }
     }
 
+    /**
+     * 3.1 `split_goal`: baş yönetici planı kendisi yazar; doğrulanıp taslak olarak saklanır ve
+     * `approve` ile kuyruğa girer (lider ajana ayrıca böldürülmez).
+     */
+    fun setDraft(goalId: String, list: List<TaskDraft>): GoalDto {
+        val g = goals.get(goalId) ?: throw NoSuchElementException("hedef yok")
+        require(g.state in setOf(GoalState.DRAFT, GoalState.AWAITING_APPROVAL, GoalState.FAILED)) { "hedef şu an planlanamaz (${g.state})" }
+        planner.validate(list)
+        list.forEach { d -> d.preferAgentId?.let { require(agentExists(it)) { "bilinmeyen ajan: $it" } } }
+        drafts[g.id] = list
+        val n = goals.put(g.copy(state = GoalState.AWAITING_APPROVAL, note = null))
+        events.emit("goal.planned", "id" to g.id, "count" to list.size.toString())
+        return n
+    }
+
     fun draft(goalId: String): PlanDto = PlanDto(goalId, drafts[goalId] ?: emptyList())
 
     /** Kullanıcının düzenlediği (ya da elle yazdığı) planı onaylar ve görevleri kuyruğa koyar. */

@@ -17,8 +17,10 @@ fun main(args: Array<String>) {
         // Panel eşleştirmesi: token'ı sadece Termux içinden (RUN_COMMAND ile) okunabilir şekilde yazar.
         "pair" -> println(TokenStore(paths.token).token)
         "doctor" -> runBlocking { doctor(paths) }
+        // 3.1 Claude Code'u MCP sunucusuna bağlama komutu (token yalnızca Termux içinde görünür).
+        "mcp-config" -> println(mcpAddCommand(TokenStore(paths.mcpToken).token, args.getOrNull(1)?.toIntOrNull() ?: DAEMON_PORT))
         "serve" -> serve(paths, args.getOrNull(1)?.toIntOrNull() ?: DAEMON_PORT)
-        else -> { System.err.println("kullanım: ocder-daemon [serve [port]|pair|version|doctor]"); exitProcess(2) }
+        else -> { System.err.println("kullanım: ocder-daemon [serve [port]|pair|version|doctor|mcp-config [port]]"); exitProcess(2) }
     }
 }
 
@@ -48,3 +50,8 @@ private suspend fun doctor(paths: OcderPaths) {
     }
     if (!ok) exitProcess(1)
 }
+
+fun mcpUrl(port: Int = DAEMON_PORT) = "http://127.0.0.1:$port/mcp"
+
+fun mcpAddCommand(token: String, port: Int = DAEMON_PORT) =
+    "claude mcp add --transport http --scope user ocder ${mcpUrl(port)} --header \"Authorization: Bearer $token\""

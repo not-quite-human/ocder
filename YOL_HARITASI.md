@@ -373,9 +373,10 @@ Amaç: en tepede Claude hedefleri yönetir; Claude Code panelden kontrol edilir;
 
 ### 10.1 MCP sunucusu ve baş yönetici
 
-- [ ] **3.1 MCP sunucusu.** Daemon yerel, token korumalı bir MCP sunucusu açar (Streamable HTTP, 127.0.0.1). Araçlar: `get_summary`, `list_goals`, `create_goal`, `split_goal`, `approve_plan`, `list_tasks`, `assign_task`, `get_task_result`, `answer_question`, `retry_task`, `run_playbook`, `list_repos`.
+- [x] **3.1 MCP sunucusu.** Daemon yerel, token korumalı bir MCP sunucusu açar (Streamable HTTP, 127.0.0.1). Araçlar: `get_summary`, `list_goals`, `create_goal`, `split_goal`, `approve_plan`, `list_tasks`, `assign_task`, `get_task_result`, `answer_question`, `retry_task`, `run_playbook`, `list_repos` (+ `list_agents`, `list_workspaces`, `list_playbooks`).
+  - Uygulama: `POST /mcp` (JSON-RPC, JSON yanıt; `GET` 405), panel token'ından **ayrı** `~/.ocder/mcp.token` (600); yabancı `Origin` 403. Bağlama komutu: `ocder-daemon mcp-config` ya da panelde `GET /mcp-info`.
 - [ ] **3.2 Baş yönetici rolü.** Claude Code Termux'ta (ya da başka bir makinede) çalışır ve bu MCP sunucusuna bağlanır. Sadece şunlar için çağrılır: hedefi bölme, `QUESTION`/`BLOCKED` görevleri çözme, "Zor iş" rolündeki görevler. Rutin dağıtım ve takip kodda kalır.
-- [ ] **3.3 Özet.** `get_summary`: hedef başlıkları, görev durumları, son hatalar, diff istatistiği; ham log yok; boyut sınırlı.
+- [x] **3.3 Özet.** `get_summary`: hedef başlıkları, görev durumları, son hatalar, diff istatistiği; ham log yok; boyut sınırlı.
 - [ ] **3.4 Claude Code kontrolü.** Claude Code oturumları panelde ajan olarak: başlat (seçilen çalışma alanında), durum, son çıktı, mesaj gönder, durdur. İzinler 1.20 politikasıyla.
 - [ ] **3.5 Otomatik devir.** Kural tabanlı: zor iş rolü, 2 başarısız deneme, bütçe dışı büyük iş → Claude'a devir (MCP üzerinden ya da 1.26 ile telefondaki Claude uygulamasına bildirimle).
 

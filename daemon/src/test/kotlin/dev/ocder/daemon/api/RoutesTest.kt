@@ -24,7 +24,7 @@ class RoutesTest {
 
     @Test fun everyEndpointRequiresToken() = testApplication {
         application { ocderModule(d) }
-        for (path in listOf("/health", "/agents", "/workspaces", "/goals", "/tasks", "/approvals", "/github/accounts", "/events", "/settings", "/keys")) {
+        for (path in listOf("/health", "/agents", "/workspaces", "/goals", "/tasks", "/approvals", "/github/accounts", "/events", "/settings", "/keys", "/mcp-info")) {
             assertEquals(HttpStatusCode.Unauthorized, client.get(path).status, path)
             assertEquals(HttpStatusCode.Unauthorized, client.get(path) { header("Authorization", "Bearer yanlis") }.status, path)
         }

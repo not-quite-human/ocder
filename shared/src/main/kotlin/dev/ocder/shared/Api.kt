@@ -311,6 +311,16 @@ data class HealthDto(
 @Serializable
 data class ErrorDto(val error: String)
 
+/** 3.1 Claude Code'u daemon'un MCP sunucusuna bağlamak için. */
+@Serializable
+data class McpInfoDto(
+    val url: String,
+    val token: String,
+    /** Termux'ta çalıştırılacak `claude mcp add …` komutu. */
+    val addCommand: String,
+    val managerAgentId: String? = null,
+)
+
 /**
  * 2.6-2.7 Yönlendirme tablosu satırı: bir rol ve sıralı ajan listesi. Görev bu role düşünce
  * listedeki ilk müsait ajan (boşta, sınırda değil, bütçesi var) kullanılır.

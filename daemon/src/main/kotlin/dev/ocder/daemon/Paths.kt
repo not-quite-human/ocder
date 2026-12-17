@@ -10,6 +10,8 @@ class OcderPaths(val root: File) {
     /** H2 dosya öneki (H2 `.mv.db` uzantısını kendisi ekler). */
     val db = File(root, "daemon")
     val token = File(root, "daemon.token")
+    /** 3.1 MCP sunucusunun kalıcı token'ı (panel token'ından ayrı). */
+    val mcpToken = File(root, "mcp.token")
     val accounts = File(root, "accounts")
     val github = File(root, "github")
     val repos = File(root, "repos")
