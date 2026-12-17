@@ -129,7 +129,13 @@ fun SetupScreen(vm: OcderViewModel, st: UiState, modifier: Modifier = Modifier, 
                         TextButton(enabled = idle, onClick = { vm.startDaemonAndPair() }) { Text("Zaten kurulu: yalnızca başlat ve bağla") }
                     }
                     Conn.OFFLINE -> {
-                        PrimaryButton("Daemon'u başlat", idle) { vm.startDaemonAndPair() }
+                        if (st.authFailed) {
+                            Text(
+                                "Daemon çalışıyor ama bu uygulamanın anahtarını kabul etmiyor (uygulama yeniden kurulmuş olabilir). Yeniden eşleştirmek daemon'u yeniden başlatır.",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            PrimaryButton("Yeniden eşleştir", idle) { vm.startDaemonAndPair() }
+                        } else PrimaryButton("Daemon'u başlat", idle) { vm.startDaemonAndPair() }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             TextButton(enabled = idle, onClick = { vm.installOrPair() }) { Text("Yeniden kur") }
                             TextButton(onClick = { vm.unpair() }) { Text("Eşleşmeyi sil") }
@@ -141,7 +147,7 @@ fun SetupScreen(vm: OcderViewModel, st: UiState, modifier: Modifier = Modifier, 
                 }
             }
         }
-        OutlinedButton(onClick = { vm.check() }, modifier = Modifier.fillMaxWidth()) { Text("Yeniden kontrol et") }
+        OutlinedButton(onClick = { vm.recheck() }, enabled = st.busy == null, modifier = Modifier.fillMaxWidth()) { Text("Yeniden kontrol et") }
 
         if (done >= 1) OcderCard {
             Text("Arka planda kapanmasın", style = MaterialTheme.typography.titleSmall)

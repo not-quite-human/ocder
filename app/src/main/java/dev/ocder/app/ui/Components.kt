@@ -94,31 +94,26 @@ fun Tone.color(): Color {
 }
 
 /**
- * Ocder logosu (uygulama simgesiyle aynı): siyah daire içinde beyaz `>`, yeşil imleç `_` ve kırmızı nokta.
- * [animated] açıkken imleç yavaşça yanıp söner; başka hareket yok.
+ * Ocder logosu (uygulama simgesiyle aynı çizim): beyaz daire içinde kalın siyah "O", ardından yeşil
+ * terminal imleci "_" ve sağ üstte kırmızı "canlı" noktası. [animated] açıkken imleç yanıp söner ve
+ * nokta yavaşça nabız atar; başka hareket yok.
  */
 @Composable
 fun BrandMark(modifier: Modifier = Modifier, size: Dp = 48.dp, animated: Boolean = false) {
-    val cursor = if (animated) {
-        val t = rememberInfiniteTransition(label = "cursor")
-        t.animateFloat(1f, 0.15f, infiniteRepeatable(tween(700, easing = LinearEasing), RepeatMode.Reverse), label = "cursor").value
-    } else 1f
-    val ring = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+    val t = if (animated) rememberInfiniteTransition(label = "brand") else null
+    val cursor = t?.animateFloat(1f, 0.15f, infiniteRepeatable(tween(650, easing = LinearEasing), RepeatMode.Reverse), label = "cursor")?.value ?: 1f
+    val pulse = t?.animateFloat(0f, 1f, infiniteRepeatable(tween(1_600), RepeatMode.Restart), label = "pulse")?.value ?: 0f
+    val ring = MaterialTheme.colorScheme.outlineVariant
     Canvas(modifier.size(size)) {
-        // 64x64'lük tasarım ızgarası (simgede 108'lik alanın ortası).
-        val s = this.size.minDimension / 64f
-        fun p(x: Float, y: Float) = Offset(x * s, y * s)
-        val r = 32f * s
-        drawCircle(Brand.Black, radius = r, center = p(32f, 32f))
-        drawCircle(ring, radius = r - 0.5f * s, center = p(32f, 32f), style = Stroke(1f * s))
-        val chevron = Path().apply {
-            val a = p(16f, 21.5f); val b = p(28f, 33.5f); val d = p(16f, 45.5f)
-            moveTo(a.x, a.y); lineTo(b.x, b.y); lineTo(d.x, d.y)
-        }
-        val w = 6.5f * s
-        drawPath(chevron, Brand.White, style = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        drawLine(Brand.Green.copy(alpha = cursor), p(34f, 45.5f), p(46f, 45.5f), strokeWidth = w, cap = StrokeCap.Round)
-        drawCircle(Brand.Red, radius = 5.5f * s, center = p(46f, 20.5f))
+        // Simgenin 108'lik tuvali; görünen alan, başlatıcının kırptığı ortadaki 72'lik daire.
+        val s = this.size.minDimension / 72f
+        fun p(x: Float, y: Float) = Offset((x - 18f) * s, (y - 18f) * s)
+        drawCircle(Color.White, radius = 36f * s, center = p(54f, 54f))
+        drawCircle(ring, radius = 36f * s - 0.5f.dp.toPx(), center = p(54f, 54f), style = Stroke(1.dp.toPx()))
+        drawCircle(Brand.Ink, radius = 16.5f * s, center = p(48.5f, 52f), style = Stroke(11f * s))
+        drawLine(Brand.LogoGreen.copy(alpha = cursor), p(66.5f, 74.5f), p(76.5f, 74.5f), strokeWidth = 6f * s, cap = StrokeCap.Round)
+        if (pulse > 0f) drawCircle(Brand.Red.copy(alpha = 0.5f * (1f - pulse)), radius = 4.5f * s * (1f + pulse), center = p(73f, 33.5f))
+        drawCircle(Brand.Red, radius = 4.5f * s, center = p(73f, 33.5f))
     }
 }
 

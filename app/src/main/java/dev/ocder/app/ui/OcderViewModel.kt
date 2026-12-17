@@ -3,6 +3,7 @@ package dev.ocder.app.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import dev.ocder.app.data.DaemonException
 import dev.ocder.app.notify.WatchService
 import dev.ocder.app.ocder
 import dev.ocder.app.termux.Installer
@@ -97,6 +98,12 @@ data class UiState(
     val guideHidden: Boolean = false,
     /** Kurulumda Termux izin komutu kopyalandı mı (tek düğmeli akışta sıradaki adımı seçmek için). */
     val allowCmdCopied: Boolean = false,
+    /** Daemon çalışıyor ama kayıtlı anahtarı kabul etmiyor (401): "ulaşılamıyor"dan ayrı gösterilir. */
+    val authFailed: Boolean = false,
+    /** Daemon'a son bağlanma denemesinin hatası (kısa); bağlantı yokken üst şeritte gösterilir. */
+    val lastError: String? = null,
+    /** Termux'ta bu uygulamadan farklı (eski) bir daemon sürümü çalışıyorsa onun sürümü. */
+    val daemonOutdated: String? = null,
 )
 
 /** Ekranların tek durum kaynağı. İş yapmaz: her şey daemon'a iletilir, sonuç olaylarla gelir. */
@@ -153,14 +160,18 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
         if (stream?.isActive == true) return
         stream = viewModelScope.launch {
             while (isActive) {
-                val ok = runCatching { api.health() }.onSuccess { h -> _state.update { it.copy(health = h, conn = Conn.ONLINE) } }.isSuccess
-                if (!ok) {
+                val res = runCatching { api.health() }
+                    .onSuccess { h -> authFails = 0; _state.update { it.copy(health = h, conn = Conn.ONLINE, authFailed = false, lastError = null) } }
+                if (res.isFailure) {
                     val c = conn()
-                    _state.update { it.copy(conn = c) }
+                    val e = res.exceptionOrNull()
+                    val unauthorized = (e as? DaemonException)?.code == 401
+                    _state.update { it.copy(conn = c, authFailed = unauthorized && c == Conn.OFFLINE, lastError = e?.let(::describe)) }
                     if (c != Conn.OFFLINE) return@launch
-                    autoStart()
+                    if (unauthorized) autoRepair() else autoStart()
                     delay(3_000); continue
                 }
+                if (checkDaemonVersion()) { delay(1_000); continue }
                 refreshAll()
                 WatchService.start(getApplication())
                 val since = ctx.prefs.getLong("lastSeq", -1).let { if (it < 0) null else (it - 300).coerceAtLeast(0) }
@@ -191,6 +202,95 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private var lastAutoStart = 0L
+    private var upgradeTried = false
+
+    /**
+     * Uygulama güncellendiğinde Termux'ta eski daemon kalmışsa kendiliğinden düzeltir: APK'daki JAR'ı Termux'a
+     * verir (veri, anahtar ve ayarlar kalır), start.sh eski süreci kapatıp yenisini açar, sonra yeniden eşleştirir.
+     * Her açılışta ve her bağlanmada bakılır; oturum başına bir kez dener. Bir şey yaptıysa true döner.
+     */
+    private suspend fun checkDaemonVersion(): Boolean {
+        val running = _state.value.health?.version
+        val older = compareDaemon(dev.ocder.app.BuildConfig.VERSION_NAME, running) == DaemonVersion.OLDER
+        _state.update { it.copy(daemonOutdated = if (older) running else null) }
+        if (!older || upgradeTried || _state.value.busy != null) return false
+        upgradeTried = true
+        _state.update { it.copy(busy = "Termux'taki eski daemon ($running) güncelleniyor…") }
+        try {
+            val u = installer.upgrade()
+            if (!u.ok) {
+                _state.update { it.copy(log = (it.log + "\nGüncelleme: " + (u.error ?: (u.stdout + "\n" + u.stderr))).trim().takeLast(8_000)) }
+                return false
+            }
+            val r = installer.start()
+            if (!r.ok) _state.update { it.copy(log = (it.log + "\n" + (r.error ?: (r.stdout + "\n" + r.stderr))).trim().takeLast(8_000)) }
+            installer.pair().onSuccess { ctx.setToken(it) }
+            say("Daemon ${dev.ocder.app.BuildConfig.VERSION_NAME} sürümüne güncellendi.")
+        } finally {
+            _state.update { it.copy(busy = null) }
+        }
+        return true
+    }
+
+    private fun describe(e: Throwable): String = when {
+        e is DaemonException && e.code == 401 -> "daemon anahtarı reddetti (401)"
+        e is DaemonException -> "daemon hata verdi: ${e.code} ${e.message.orEmpty()}".trim()
+        e is java.net.ConnectException -> "127.0.0.1:7420'de dinleyen yok"
+        e is java.net.SocketTimeoutException -> "daemon zamanında yanıt vermedi"
+        else -> (e.message ?: e.javaClass.simpleName).take(200)
+    }
+
+    /**
+     * "Yeniden kontrol et": durumu baştan değerlendirir, bağlantıyı yeniden kurar ve sonucu kısa bir mesajla söyler.
+     * Eşleşme yoksa ya da daemon anahtarı reddediyorsa eşleştirir; gerekirse daemon'u yeniden başlatır.
+     */
+    fun recheck() = run("Kontrol ediliyor…") {
+        stream?.cancel()
+        lastAutoStart = 0L; lastAutoRepair = 0L
+        when (val c = conn()) {
+            Conn.NO_TERMUX -> say("Termux kurulu değil.")
+            Conn.NO_PERMISSION -> say("Ocder'ın Termux'ta komut çalıştırma izni yok.")
+            Conn.NOT_PAIRED -> { _state.update { it.copy(busy = "Daemon başlatılıyor ve eşleştiriliyor…") }; startAndPair(restart = false) }
+            else -> {
+                var r = runCatching { api.health() }
+                if ((r.exceptionOrNull() as? DaemonException)?.code == 401) {
+                    _state.update { it.copy(busy = "Daemon yeniden eşleştiriliyor…") }
+                    installer.pair().onSuccess { ctx.setToken(it) }
+                    r = runCatching { api.health() }
+                    if ((r.exceptionOrNull() as? DaemonException)?.code == 401) { startAndPair(restart = true); r = runCatching { api.health() } }
+                }
+                r.onSuccess { h -> _state.update { it.copy(conn = Conn.ONLINE, health = h, authFailed = false, lastError = null) }; say("Bağlandı (daemon ${h.version}).") }
+                    .onFailure { e ->
+                        val m = describe(e)
+                        _state.update { it.copy(conn = c, lastError = m, log = (it.log + "\nKontrol: " + m).trim().takeLast(8_000)) }
+                        say("Daemon'a bağlanılamadı: $m")
+                    }
+            }
+        }
+        check()
+    }
+    private var lastAutoRepair = 0L
+    private var authFails = 0
+
+    /**
+     * Daemon yanıt veriyor ama anahtarı reddediyor (401): uygulama yeniden kurulmuş ya da daemon'un anahtarı
+     * değişmiş. Önce anahtar yeniden alınır; yine reddedilirse daemon, dosyadaki anahtarla açılsın diye
+     * yeniden başlatılıp tekrar eşleştirilir. Dakikada en çok bir kez.
+     */
+    private suspend fun autoRepair() {
+        val now = System.currentTimeMillis()
+        if (_state.value.busy != null || now - lastAutoRepair < 60_000) return
+        lastAutoRepair = now
+        authFails++
+        _state.update { it.copy(busy = "Daemon yeniden eşleştiriliyor…") }
+        try {
+            if (authFails > 1) { installer.stop(); installer.start() }
+            installer.pair().onSuccess { ctx.setToken(it) }
+                .onFailure { e -> _state.update { it.copy(log = (it.log + "\nEşleştirme: " + (e.message ?: e)).trim().takeLast(8_000)) } }
+        } finally {
+            _state.update { it.copy(busy = null) }
+        }
+    }
 
     /** Eşleşme var ama daemon yanıt vermiyor: kullanıcıya komut yazdırmadan Termux'ta yeniden başlat (dakikada en çok bir kez). */
     private suspend fun autoStart() {
@@ -220,7 +320,7 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
                     keys = api.keys(), roles = api.roles(), playbooks = api.playbooks(), playbookRuns = api.playbookRuns(),
                 )
             }
-        }.onFailure { _state.update { it.copy(conn = Conn.OFFLINE) }; connect() }
+        }.onFailure { e -> _state.update { it.copy(conn = Conn.OFFLINE, lastError = describe(e)) }; connect() }
     }
 
     /** Uzun işlemleri tek bir yerden çalıştırır; hatayı kullanıcıya iletir. */
@@ -240,14 +340,23 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
         val r = installer.install()
         _state.update { it.copy(log = (r.stdout + "\n" + r.stderr).trim().takeLast(8_000)) }
         if (!r.ok) throw IllegalStateException(r.error ?: "Kurulum başarısız (çıkış ${r.exitCode}).")
-        startDaemonAndPair()
+        // Eski sürüm hâlâ çalışıyor olabilir: yeni JAR'ın açılması için durdurup yeniden başlat, sonra her zaman eşleştir.
+        _state.update { it.copy(busy = "Daemon yeniden başlatılıyor ve eşleştiriliyor…") }
+        startAndPair(restart = true)
     }
 
-    fun startDaemonAndPair() = run("Daemon başlatılıyor…") {
+    fun startDaemonAndPair() = run("Daemon başlatılıyor ve eşleştiriliyor…") { startAndPair(restart = _state.value.authFailed) }
+
+    private suspend fun startAndPair(restart: Boolean) {
+        stream?.cancel()
+        if (restart) installer.stop()
         val s = installer.start()
         if (!s.ok) throw IllegalStateException(s.error ?: s.stdout.ifBlank { "Başlatılamadı." })
         val t = installer.pair().getOrThrow()
         ctx.setToken(t)
+        authFails = 0
+        upgradeTried = false
+        _state.update { it.copy(authFailed = false) }
         delay(1_500)
         check()
     }

@@ -8,3 +8,4 @@ local.properties
 *.jks
 *.jks.b64
 out/
+!app/debug.keystore

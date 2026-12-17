@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 13+ temalı simgeler için tek renkli logo. -->
+<!-- Android 13+ temalı simgeler için tek renkli logo (ic_launcher_foreground ile aynı çizim). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:strokeColor="#FFFFFF" android:strokeWidth="6.5" android:strokeLineCap="round"
-        android:strokeLineJoin="round" android:pathData="M38,43.5 L50,55.5 L38,67.5" />
-    <path android:strokeColor="#FFFFFF" android:strokeWidth="6.5" android:strokeLineCap="round"
-        android:pathData="M56,67.5 L68,67.5" />
-    <path android:fillColor="#FFFFFF"
-        android:pathData="M62.5,42.5 a5.5,5.5 0 1,0 11,0 a5.5,5.5 0 1,0 -11,0" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="11"
+        android:pathData="M32,52 a16.5,16.5 0 1,0 33,0 a16.5,16.5 0 1,0 -33,0" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="6" android:strokeLineCap="round"
+        android:pathData="M66.5,74.5 L76.5,74.5" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M68.5,33.5 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0" />
 </vector>

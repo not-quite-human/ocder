@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Android 12+ açılış ekranı: açık temada da siyah zemin üzerinde logo (simgeyle aynı). -->
+    <!-- Android 12+ açılış ekranı (açık tema): simgeyle aynı beyaz zemin üzerinde logo. -->
     <style name="Theme.Ocder" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/window_bg</item>
         <item name="android:statusBarColor">@android:color/transparent</item>

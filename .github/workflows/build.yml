@@ -37,13 +37,17 @@ jobs:
       - name: Testler
         run: ./gradlew --no-daemon :shared:test :daemon:test :app:testDebugUnitTest
 
+      - name: Termux betikleri
+        run: bash scripts/test-termux.sh
+
       - name: Daemon JAR
         run: |
           ./gradlew --no-daemon :daemon:fatJar -PocderVersion="$VERSION"
           mkdir -p out
           cp daemon/build/libs/ocder-daemon.jar out/ocder-daemon.jar
 
-      - name: İmza anahtarını aç (GitHub Secrets)
+      # Varsayılan: repodaki sabit app/debug.keystore. Secret'lar tanımlıysa onlar kullanılır (isteğe bağlı).
+      - name: İmza anahtarı (isteğe bağlı GitHub Secrets)
         env:
           KS_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
         run: |
@@ -51,7 +55,7 @@ jobs:
             printf '%s' "$KS_B64" | base64 -d > "$RUNNER_TEMP/ocder.keystore"
             echo "OCDER_KEYSTORE_PATH=$RUNNER_TEMP/ocder.keystore" >> "$GITHUB_ENV"
           else
-            echo "::warning::DEBUG_KEYSTORE_B64 yok: APK rastgele debug anahtarıyla imzalanır, sürümler arası güncelleme yapılamaz."
+            echo "::notice::APK repodaki sabit debug anahtarıyla (app/debug.keystore) imzalanıyor; her sürüm aynı imzayı taşır."
           fi
 
       # APK, aynı sürümle derlenen daemon JAR'ını assets'ine kendisi gömer (app/build.gradle.kts).
@@ -63,6 +67,14 @@ jobs:
           ./gradlew --no-daemon :app:assembleDebug \
             -PocderVersion="$VERSION" -PocderVersionCode=${{ github.run_number }}
           cp app/build/outputs/apk/debug/app-debug.apk "out/Ocder-$VERSION-debug.apk"
+
+      # Telefondaki sürümün üzerine kurulabilmesi için bu parmak izi her sürümde AYNI olmalı.
+      - name: İmza parmak izi
+        run: |
+          APKSIGNER=$(ls -1 "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          FP=$("$APKSIGNER" verify --print-certs "out/Ocder-$VERSION-debug.apk" | grep -m1 'SHA-256 digest' | awk '{print $NF}')
+          echo "İmza sertifikası SHA-256: $FP" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "$FP" > out/SIGNING-CERT-SHA256.txt
 
       - name: Kaynak ZIP ve özetler
         run: |

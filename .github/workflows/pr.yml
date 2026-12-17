@@ -22,7 +22,17 @@ jobs:
           validate-wrappers: true
       - name: Testler ve derleme
         run: ./gradlew --no-daemon :shared:test :daemon:test :daemon:fatJar :app:testDebugUnitTest :app:assembleDebug
+      - name: Termux betikleri (başlat, durdur, güncelle)
+        run: bash scripts/test-termux.sh
+      # Sabit debug anahtarı değişirse yeni APK telefondaki sürümün üzerine kurulmaz; bu adım bunu yakalar.
+      - name: APK imzası sabit debug anahtarıyla mı
+        run: |
+          WANT=15ffb2a5f81295395d5d0308b6e7b662940fe0f15d2583be34226e52c832d51a
+          APKSIGNER=$(ls -1 "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          FP=$("$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | grep -m1 'SHA-256 digest' | awk '{print $NF}')
+          echo "İmza sertifikası SHA-256: $FP" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$FP" != "$WANT" ]; then echo "::error::APK beklenen sabit debug anahtarıyla imzalanmamış"; exit 1; fi
       - name: Repoda imza anahtarı ya da sır olmasın
         run: |
-          if git ls-files | grep -Ei '\.(jks|keystore|p12|pem)$'; then echo "::error::İmza anahtarı repoya eklenmiş"; exit 1; fi
+          if git ls-files | grep -Ei '\.(jks|keystore|p12|pem)$' | grep -vx 'app/debug.keystore'; then echo "::error::İmza anahtarı repoya eklenmiş (yalnızca app/debug.keystore serbest)"; exit 1; fi
           if git grep -nE '(sk-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{35}|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{40,})' -- . ':!**/MaskTest.kt'; then echo "::error::Olası sır bulundu"; exit 1; fi

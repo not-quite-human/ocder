@@ -212,14 +212,33 @@ private fun MainStage(vm: OcderViewModel, st: UiState, snack: SnackbarHostState,
         containerColor = MaterialTheme.colorScheme.background,
     ) { p ->
         Column(Modifier.padding(p).fillMaxSize()) {
-            AnimatedVisibility(st.conn != Conn.ONLINE, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+            AnimatedVisibility(st.daemonOutdated != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                Row(
+                    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "Termux'ta eski daemon (${st.daemonOutdated}) çalışıyor; bu uygulama ${dev.ocder.app.BuildConfig.VERSION_NAME}. Yeniden kurunca güncellenir.",
+                        Modifier.weight(1f), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.labelMedium,
+                    )
+                    TextButton(enabled = st.busy == null, onClick = { vm.install() }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer)) { Text("Güncelle") }
+                }
+            }
+            AnimatedVisibility(st.conn != Conn.ONLINE && st.daemonOutdated == null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                 Row(
                     Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 16.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     PulseDot(MaterialTheme.colorScheme.error, pulsing = true, size = 8.dp)
                     Spacer(Modifier.width(10.dp))
-                    Text("Daemon'a bağlanılamıyor, yeniden deneniyor…", Modifier.weight(1f), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.labelMedium)
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            if (st.authFailed) "Daemon çalışıyor ama bu uygulamayı tanımıyor; yeniden eşleştiriliyor…"
+                            else "Daemon'a bağlanılamıyor, yeniden deneniyor…",
+                            color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.labelMedium,
+                        )
+                        st.lastError?.let { Text("Sebep: $it", color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.labelSmall, maxLines = 2) }
+                    }
                     TextButton(onClick = onOpenSetup, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer)) { Text("Kurulum") }
                 }
             }

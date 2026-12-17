@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Bildirim çubuğu simgesi (tek renk). Logonun ortası 64x64'lük alana kırpılır. -->
+<!-- Bildirim çubuğu simgesi (tek renk): logonun 108'lik tuvalinden 58x58'lik orta kısım. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
-    android:viewportWidth="64" android:viewportHeight="64">
-    <group android:translateX="-22" android:translateY="-22">
-        <path android:strokeColor="#FFFFFF" android:strokeWidth="6.5" android:strokeLineCap="round"
-            android:strokeLineJoin="round" android:pathData="M38,43.5 L50,55.5 L38,67.5" />
-        <path android:strokeColor="#FFFFFF" android:strokeWidth="6.5" android:strokeLineCap="round"
-            android:pathData="M56,67.5 L68,67.5" />
-        <path android:fillColor="#FFFFFF"
-            android:pathData="M62.5,42.5 a5.5,5.5 0 1,0 11,0 a5.5,5.5 0 1,0 -11,0" />
+    android:viewportWidth="58" android:viewportHeight="58">
+    <group android:translateX="-24" android:translateY="-24">
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="11"
+            android:pathData="M32,52 a16.5,16.5 0 1,0 33,0 a16.5,16.5 0 1,0 -33,0" />
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="6" android:strokeLineCap="round"
+            android:pathData="M66.5,74.5 L76.5,74.5" />
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M68.5,33.5 a4.5,4.5 0 1,0 9,0 a4.5,4.5 0 1,0 -9,0" />
     </group>
 </vector>

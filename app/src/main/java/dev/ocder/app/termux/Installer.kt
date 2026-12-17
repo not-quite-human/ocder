@@ -18,12 +18,20 @@ class Installer(private val ctx: Context) {
     fun permissionGranted() = ContextCompat.checkSelfPermission(ctx, Termux.PERMISSION) == PackageManager.PERMISSION_GRANTED
 
     /** Gömülü JAR'ı 127.0.0.1 üzerinden Termux'a verir; betik SHA-256'yı doğrulayıp kurar. */
-    suspend fun install(): TermuxResult = withContext(Dispatchers.IO) {
+    suspend fun install(): TermuxResult = serveJar("install.sh", "ocder-install", 30 * 60_000L)
+
+    /**
+     * Yalnızca daemon JAR'ını APK'daki sürümle değiştirir (paket kurmaz, ~/.ocder'daki veriye dokunmaz).
+     * Uygulama güncellenip Termux'ta eski daemon kaldığında kendiliğinden çalışır; ardından [start] eski süreci kapatır.
+     */
+    suspend fun upgrade(): TermuxResult = serveJar("upgrade.sh", "ocder-upgrade", 5 * 60_000L)
+
+    private suspend fun serveJar(script: String, name: String, timeoutMs: Long): TermuxResult = withContext(Dispatchers.IO) {
         val (sha, size) = runCatching { digest() }.getOrElse {
             return@withContext TermuxResult("", "", -1, "Daemon bu APK'da bulunamadı (${it.message}).")
         }
         JarServer({ ctx.assets.open(DAEMON_ASSET) }, size).use { srv ->
-            Termux.script(ctx, asset("install.sh"), "ocder-install", srv.url, sha, timeoutMs = 30 * 60_000L)
+            Termux.script(ctx, asset(script), name, srv.url, sha, timeoutMs = timeoutMs)
         }
     }
 
@@ -47,13 +55,17 @@ class Installer(private val ctx: Context) {
     /** Daemon token'ını alır (sadece Termux'un sonuç kanalıyla gelir). */
     suspend fun pair(): Result<String> {
         val r = Termux.script(ctx, asset("pair.sh"), "ocder-pair", timeoutMs = 60_000L)
-        val token = r.stdout.trim()
-        return if (r.ok && token.matches(Regex("^[A-Za-z0-9_-]{40,}$"))) Result.success(token)
+        // Java bazen çıktıya uyarı satırları ekler: anahtar biçimine uyan son satırı al.
+        val token = r.stdout.lines().map { it.trim() }.lastOrNull { it.matches(TOKEN) }
+        return if (r.ok && token != null) Result.success(token)
         else Result.failure(IllegalStateException(r.error ?: r.stderr.ifBlank { "eşleştirme başarısız" }))
     }
 
     fun openAccount(mode: String, accountId: String, opencodeCmd: String): String? =
         Termux.openSession(ctx, asset("account.sh"), "ocder-account", mode, accountId, opencodeCmd)
 
-    private companion object { const val DAEMON_ASSET = "ocder-daemon.jar" }
+    private companion object {
+        const val DAEMON_ASSET = "ocder-daemon.jar"
+        val TOKEN = Regex("^[A-Za-z0-9_-]{40,}$")
+    }
 }

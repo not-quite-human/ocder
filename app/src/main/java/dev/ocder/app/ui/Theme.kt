@@ -34,6 +34,10 @@ object Brand {
     val GreenDeep = Color(0xFF0F8F4C)
     val White = Color(0xFFF7F7F7)
     val Black = Color.Black
+    /** Logodaki "O" (beyaz zeminde). */
+    val Ink = Color(0xFF0A0A0A)
+    /** Logodaki imleç: beyaz zeminde okunan yeşil (res/values/colors.xml logo_green ile aynı). */
+    val LogoGreen = Color(0xFF14B866)
 }
 
 /** Material renk şemasında olmayan durum renkleri. Bunlar yalnızca nokta, çip ve küçük simgelerde görünür. */

@@ -25,7 +25,7 @@ Ayrıntılı plan: [YOL_HARITASI.md](YOL_HARITASI.md) · Tasarım: [docs/superpo
 - **Playbook'lar (Otomasyon sekmesi):** sıralı istemler; cron, belirli saat, "X bitince" tetikleyicileri; koşullar, hata durumunda yeniden dene/atla/dur; `{{tarih}}`, `{{çalışma_alanı}}` gibi değişkenler. Çalıştırma geçmişi ve elle başlat/durdur.
 
 ## Görünüm ve kolaylıklar
-- **Logo ve renkler:** siyah zemin üzerinde beyaz `>`, yeşil imleç `_` ve kırmızı nokta. Uygulama yalnızca siyah, beyaz, yeşil ve kırmızı kullanır;
+- **Logo ve renkler:** beyaz zemin üzerinde kalın, pürüzsüz siyah bir `O`; ardından yeşil terminal imleci `_` ve sağ üstte kırmızı "canlı" noktası. Uygulama yalnızca siyah, beyaz, yeşil ve kırmızı kullanır;
   başka renkler küçük durum işaretlerinde kalır. Uyarlanabilir simge (Android 13+ tek renkli tema simgesi dahil), açılış ekranı ve bildirim simgesi aynı çizimden.
 - **AMOLED uyumlu tema:** koyu tema saf siyah (`#000000`) zemin ve çok koyu kartlarla gelir, varsayılan budur. Ayarlar > *Görünüm*'den Sistem / Açık / Koyu seçilir;
   Android 12+ cihazlarda istersen renkler duvar kâğıdından alınır (zemin yine siyah kalır).
@@ -60,19 +60,23 @@ Ayrıntılı plan: [YOL_HARITASI.md](YOL_HARITASI.md) · Tasarım: [docs/superpo
 - Panelin ağ ayarı sadece 127.0.0.1'e düz HTTP'ye izin verir; yedekleme kapalı.
 - Her OpenCode sunucusu rastgele port + rastgele parola ile açılır; izinler varsayılan "sor", kurallar karar verir.
 - Komutlar argv ile çalışır (kabuk enjeksiyonu yok); loglar ve olaylar anahtar maskelemesinden geçer.
-- Repoda imza anahtarı yoktur. CI, anahtarı GitHub Secrets'tan açar; PR denetimi repoya anahtar/sır girmesini engeller.
+- Repoda gizli imza anahtarı yoktur. Debug APK'lar herkese açık sabit debug anahtarıyla (`app/debug.keystore`) imzalanır; PR denetimi
+  bu dosya dışında repoya anahtar/sır girmesini engeller.
 
 ## Derleme (GitHub Actions)
 `main`'e her push: testler → `ocder-daemon.jar` → daemon JAR'ı gömülü debug APK → `v1.1.<n>` "latest" release (APK, JAR, kaynak ZIP, SHA256SUMS).
 
-Sürümler arası güncelleme için sabit bir debug anahtarı gerekir. Bir kez:
-```sh
-keytool -genkeypair -v -keystore ocder.keystore -alias ocder -keyalg RSA -keysize 2048 -validity 10000 \
-  -dname "CN=Ocder Debug" -storepass <parola> -keypass <parola>
-base64 -w0 ocder.keystore   # çıktıyı kopyala
-```
-Repo > Settings > Secrets > Actions: `DEBUG_KEYSTORE_B64` (base64 çıktısı), `DEBUG_KEYSTORE_PASSWORD`, `DEBUG_KEY_ALIAS` (`ocder`).
-Anahtar dosyasını repoya ekleme.
+Yeni APK'nın telefondaki sürümün üzerine kurulabilmesi için her sürüm **aynı** anahtarla imzalanmalı. Şimdilik bunu
+repodaki sabit debug anahtarı sağlar: `app/debug.keystore` (alias `androiddebugkey`, parolalar `android`). CI'da ve yerelde
+her debug APK bununla imzalanır, kurulum gerekmez. Sertifika SHA-256'sı
+`15ffb2a5f81295395d5d0308b6e7b662940fe0f15d2583be34226e52c832d51a`; Actions özetinde ve `SIGNING-CERT-SHA256.txt`'de görünür,
+PR denetimi değişirse durur. Bu anahtar herkese açıktır: aynı imzayla başkası da APK üretebilir, bu yüzden Ocder'i yalnızca bu
+reponun Releases sayfasından kur. Bu anahtarı değiştirmek ya da silmek, telefondaki uygulamanın bir kez kaldırılıp yeniden
+kurulmasını gerektirir.
+
+İleride gizli bir anahtara geçmek için (isteğe bağlı) `scripts/imza-anahtari.sh` anahtar üretip `DEBUG_KEYSTORE_B64`,
+`DEBUG_KEYSTORE_PASSWORD`, `DEBUG_KEY_ALIAS` secret'larını yazar; secret'lar tanımlıysa CI onları kullanır. Bu da imzayı
+değiştirir, yani bir kez kaldır-kur gerekir.
 
 Yerelde: `./gradlew :shared:test :daemon:test :daemon:fatJar :app:testDebugUnitTest :app:assembleDebug` (JDK 21, Android SDK 36).
 Panelin ekran dışı kuralları (`UiLogic.kt`) birim testlidir ve PR denetiminde çalışır.
