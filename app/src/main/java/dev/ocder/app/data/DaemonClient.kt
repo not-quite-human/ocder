@@ -14,6 +14,7 @@ import dev.ocder.shared.RunDto
 import dev.ocder.shared.AgentPatch
 import dev.ocder.shared.ApprovalDecision
 import dev.ocder.shared.ApprovalDto
+import dev.ocder.shared.ChatEntryDto
 import dev.ocder.shared.ChatRequest
 import dev.ocder.shared.CloneRequest
 import dev.ocder.shared.DAEMON_PORT
@@ -114,6 +115,9 @@ class DaemonClient(private val token: () -> String?) {
     suspend fun stopAgent(id: String) = postEmpty("/agents/$id/stop")
     suspend fun chat(id: String, text: String, newSession: Boolean) = post("/agents/$id/chat", ChatRequest(text, newSession), ChatRequest.serializer(), ExecResult.serializer())!!
     suspend fun abortChat(id: String) = postEmpty("/agents/$id/abort")
+    suspend fun transcript(id: String, before: Long? = null, limit: Int = 150) =
+        get("/agents/$id/transcript?limit=$limit" + (before?.let { "&before=$it" } ?: ""), ListSerializer(ChatEntryDto.serializer()))
+    suspend fun clearTranscript(id: String) = delete("/agents/$id/transcript")
     suspend fun exec(id: String, cmd: String) = post("/agents/$id/exec", ExecRequest(cmd), ExecRequest.serializer(), ExecResult.serializer())!!
 
     // çalışma alanları

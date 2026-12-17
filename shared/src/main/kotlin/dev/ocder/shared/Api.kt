@@ -346,6 +346,25 @@ data class ApprovalDecision(val allow: Boolean)
 @Serializable
 data class ChatRequest(val text: String, val newSession: Boolean = false)
 
+/** Sohbet kaydındaki satırın türü: senin mesajın, hesabın yanıtı, araç adımı, ona verilen iş (pano, plan, yönetici) ya da durum notu. */
+@Serializable enum class ChatKind { USER, AGENT, TOOL, TASK, SYSTEM }
+
+/**
+ * Hesabın sohbet kaydındaki bir satır. Doğrudan sohbet, panodan gelen işler ve araç adımları aynı kayda yazılır;
+ * böylece her hesabın ne yaptığı tek ekranda görünür. `title` işin başlığıdır (ör. görev adı, "Plan: …").
+ */
+@Serializable
+data class ChatEntryDto(
+    val seq: Long,
+    val agentId: String,
+    val ts: Long,
+    val kind: ChatKind,
+    val text: String,
+    val title: String? = null,
+    val taskId: String? = null,
+    val error: Boolean = false,
+)
+
 @Serializable
 data class ExecRequest(val command: String)
 

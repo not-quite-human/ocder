@@ -117,6 +117,12 @@ class Db(file: File) : Closeable {
             listOf(entity("usage_daily"), entity("response_cache")),
             // Faz 2: playbook'lar ve çalıştırma geçmişi.
             listOf(entity("playbooks"), entity("playbook_runs")),
+            // Hesapların sohbet kaydı (doğrudan sohbet, panonun verdiği işler, araç adımları).
+            listOf(
+                "CREATE TABLE IF NOT EXISTS chat_log (seq BIGINT AUTO_INCREMENT PRIMARY KEY, agent_id VARCHAR(64) NOT NULL, ts BIGINT NOT NULL, " +
+                    "kind VARCHAR(20) NOT NULL, text CLOB NOT NULL, title VARCHAR(200), task_id VARCHAR(64), error BOOLEAN DEFAULT FALSE NOT NULL)",
+                "CREATE INDEX IF NOT EXISTS chat_log_agent ON chat_log(agent_id, seq)",
+            ),
         )
     }
 }

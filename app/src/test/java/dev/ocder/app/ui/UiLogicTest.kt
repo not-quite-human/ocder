@@ -2,6 +2,8 @@ package dev.ocder.app.ui
 
 import dev.ocder.shared.AgentDto
 import dev.ocder.shared.AgentState
+import dev.ocder.shared.ChatEntryDto
+import dev.ocder.shared.ChatKind
 import dev.ocder.shared.FlowMemberDto
 import dev.ocder.shared.FlowRole
 import dev.ocder.shared.GoalDto
@@ -116,5 +118,62 @@ class UiLogicTest {
         assertEquals(DaemonVersion.UNKNOWN, compareDaemon("1.1.30", "0.0.0-dev"))
         assertEquals(DaemonVersion.UNKNOWN, compareDaemon("1.1.30", null))
         assertEquals(DaemonVersion.UNKNOWN, compareDaemon("1.1.30", "garip"))
+    }
+
+    // --- Sohbet ekranı ---
+    private fun entry(seq: Long, kind: ChatKind, text: String = "x", title: String? = null, taskId: String? = null, error: Boolean = false) =
+        ChatEntryDto(seq, "a", seq, kind, text, title, taskId, error)
+
+    @Test fun mergeChatDedupesAndSorts() {
+        val m = mergeChat(listOf(entry(2, ChatKind.USER), entry(3, ChatKind.AGENT)), listOf(entry(1, ChatKind.USER), entry(3, ChatKind.AGENT)))
+        assertEquals(listOf(1L, 2L, 3L), m.map { it.seq })
+        assertEquals(listOf(9L, 10L), mergeChat((1L..10L).map { entry(it, ChatKind.USER) }, emptyList(), max = 2).map { it.seq })
+    }
+
+    @Test fun consecutiveToolStepsBecomeOneGroup() {
+        val g = groupChat(listOf(entry(1, ChatKind.USER), entry(2, ChatKind.TOOL, "bash"), entry(3, ChatKind.TOOL, "edit", error = true), entry(4, ChatKind.TOOL, "bash"), entry(5, ChatKind.AGENT)))
+        assertEquals(3, g.size)
+        val tools = g[1] as ChatItem.Tools
+        assertEquals(3, tools.steps.size)
+        assertEquals("3 adım · bash, edit · 1 hata", toolSummary(tools.steps))
+    }
+
+    @Test fun filterSeparatesDirectChatFromBoardWork() {
+        val direct = entry(1, ChatKind.USER); val reply = entry(2, ChatKind.AGENT)
+        val newSession = entry(3, ChatKind.USER, title = "Yeni oturum")
+        val task = entry(4, ChatKind.TASK, title = "Testleri yaz", taskId = "t1"); val taskReply = entry(5, ChatKind.AGENT, title = "Plan: x")
+        val tool = entry(6, ChatKind.TOOL, taskId = "t1")
+        val all = listOf(direct, reply, newSession, task, taskReply, tool)
+        assertEquals(listOf(1L, 2L, 3L), all.filter { ChatFilter.CHAT.accepts(it) }.map { it.seq })
+        assertEquals(listOf(4L, 5L, 6L), all.filter { ChatFilter.WORK.accepts(it) }.map { it.seq })
+        assertEquals(6, all.count { ChatFilter.ALL.accepts(it) })
+    }
+
+    @Test fun markdownBlocks() {
+        val b = parseMarkdown("# Başlık\nilk satır\nikinci\n\n- madde\n2. sıralı\n> alıntı\n```kotlin\nval x = 1\n```\nson")
+        assertEquals(
+            listOf(
+                MdBlock.Heading("Başlık"), MdBlock.Para("ilk satır\nikinci"), MdBlock.Bullet("madde", "•"), MdBlock.Bullet("sıralı", "2."),
+                MdBlock.Quote("alıntı"), MdBlock.Code("val x = 1", "kotlin"), MdBlock.Para("son"),
+            ),
+            b,
+        )
+        assertEquals(listOf(MdBlock.Code("a\nb", "")), parseMarkdown("```\na\nb"))
+        assertEquals(listOf(MdBlock.Para("#etiket")), parseMarkdown("#etiket"))
+    }
+
+    @Test fun inlineSpansFindCodeAndBold() {
+        assertEquals(
+            listOf(Span("çalıştır "), Span("gradle test", code = true), Span(" sonra "), Span("dikkat", bold = true)),
+            inlineSpans("çalıştır `gradle test` sonra **dikkat**"),
+        )
+        assertEquals(listOf(Span("düz")), inlineSpans("düz"))
+    }
+
+    @Test fun activityLabelsAreReadable() {
+        assertEquals("bash çalışıyor", activityLabel("bash", "running"))
+        assertEquals("araç hata verdi", activityLabel(null, "error"))
+        assertTrue(isLongReply("x".repeat(1_600)))
+        assertFalse(isLongReply("kısa"))
     }
 }

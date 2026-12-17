@@ -34,7 +34,7 @@ Kısaltmalar: `app/…` = `app/src/main/java/dev/ocder/app/`, `daemon/…` = `da
 | `app/…/ui/SetupScreen.kt`, `WelcomeScreen.kt` | İlk kurulum ve tanıtım |
 | `app/…/ui/HomeScreen.kt` | Özet sekmesi |
 | `app/…/ui/BoardScreen.kt` | Pano: plan, görevler, onay |
-| `app/…/ui/AgentScreen.kt` | Seçili hesap: başlat/durdur, giriş, sohbet |
+| `app/…/ui/AgentScreen.kt` | Seçili hesap: başlat/durdur, giriş, sohbet ekranı (kayıt, araç adımları, Markdown) |
 | `app/…/ui/ReposScreen.kt`, `PullsUi.kt` | GitHub hesapları, depolar, çalışma alanları, PR'lar |
 | `app/…/ui/PlaybooksScreen.kt` | Otomasyon (playbook) |
 | `app/…/ui/SettingsScreen.kt`, `ProvidersSection.kt` | Ayarlar, API anahtarları |
@@ -62,6 +62,7 @@ Kısaltmalar: `app/…` = `app/src/main/java/dev/ocder/app/`, `daemon/…` = `da
 | `daemon/…/github/`, `workspace/` | GitHub hesapları ve PR'lar; git ve çalışma alanları |
 | `daemon/…/mcp/` | Baş yöneticinin bağlandığı MCP sunucusu ve araçları |
 | `daemon/…/handoff/Handoff.kt` | Claude uygulamasına devir paketi |
+| `daemon/…/chat/Transcript.kt` | Hesapların sohbet kaydı: sohbet, pano işleri, araç adımları (`GET /agents/{id}/transcript`) |
 | `daemon/src/test/…` | Testler; aynı paket adıyla (ör. `board/BoardTest.kt`) |
 
 ## Ortak: `shared/`
