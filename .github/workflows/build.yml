@@ -1,6 +1,6 @@
 name: Build & Release
 
-# main'e her push: testler → daemon JAR → JAR özetini gömerek APK → "latest" release.
+# main'e her push: testler → daemon JAR → daemon gömülü APK → "latest" release.
 on:
   push:
     branches: [main]
@@ -42,7 +42,6 @@ jobs:
           ./gradlew --no-daemon :daemon:fatJar -PocderVersion="$VERSION"
           mkdir -p out
           cp daemon/build/libs/ocder-daemon.jar out/ocder-daemon.jar
-          echo "DAEMON_SHA=$(sha256sum out/ocder-daemon.jar | cut -d' ' -f1)" >> "$GITHUB_ENV"
 
       - name: İmza anahtarını aç (GitHub Secrets)
         env:
@@ -55,14 +54,14 @@ jobs:
             echo "::warning::DEBUG_KEYSTORE_B64 yok: APK rastgele debug anahtarıyla imzalanır, sürümler arası güncelleme yapılamaz."
           fi
 
+      # APK, aynı sürümle derlenen daemon JAR'ını assets'ine kendisi gömer (app/build.gradle.kts).
       - name: Debug APK
         env:
           OCDER_KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
           OCDER_KEY_ALIAS: ${{ secrets.DEBUG_KEY_ALIAS }}
         run: |
           ./gradlew --no-daemon :app:assembleDebug \
-            -PocderVersion="$VERSION" -PocderVersionCode=${{ github.run_number }} \
-            -PocderDaemonSha256="$DAEMON_SHA" -PocderRepo="${{ github.repository }}"
+            -PocderVersion="$VERSION" -PocderVersionCode=${{ github.run_number }}
           cp app/build/outputs/apk/debug/app-debug.apk "out/Ocder-$VERSION-debug.apk"
 
       - name: Kaynak ZIP ve özetler

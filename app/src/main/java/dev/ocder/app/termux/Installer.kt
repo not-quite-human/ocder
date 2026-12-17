@@ -3,19 +3,42 @@ package dev.ocder.app.termux
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
-import dev.ocder.app.BuildConfig
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.security.MessageDigest
 
-/** Termux tarafı kurulum, başlatma ve eşleştirme. Betikler APK'nın assets klasöründedir. */
+/**
+ * Termux tarafı kurulum, başlatma ve eşleştirme. Betikler ve daemon JAR'ı APK'nın assets klasöründedir;
+ * kurulum için hiçbir şey GitHub'dan indirilmez.
+ */
 class Installer(private val ctx: Context) {
     private fun asset(name: String) = ctx.assets.open(name).bufferedReader().use { it.readText() }
 
     fun termuxInstalled() = Termux.installed(ctx)
     fun permissionGranted() = ContextCompat.checkSelfPermission(ctx, Termux.PERMISSION) == PackageManager.PERMISSION_GRANTED
-    val canInstallFromRelease get() = BuildConfig.DAEMON_SHA256.length == 64
 
-    suspend fun install(): TermuxResult {
-        if (!canInstallFromRelease) return TermuxResult("", "", -1, "Bu derlemede daemon özeti yok (yerel derleme). Release APK'sını kullan.")
-        return Termux.script(ctx, asset("install.sh"), "ocder-install", BuildConfig.DAEMON_URL, BuildConfig.DAEMON_SHA256, timeoutMs = 30 * 60_000L)
+    /** Gömülü JAR'ı 127.0.0.1 üzerinden Termux'a verir; betik SHA-256'yı doğrulayıp kurar. */
+    suspend fun install(): TermuxResult = withContext(Dispatchers.IO) {
+        val (sha, size) = runCatching { digest() }.getOrElse {
+            return@withContext TermuxResult("", "", -1, "Daemon bu APK'da bulunamadı (${it.message}).")
+        }
+        JarServer({ ctx.assets.open(DAEMON_ASSET) }, size).use { srv ->
+            Termux.script(ctx, asset("install.sh"), "ocder-install", srv.url, sha, timeoutMs = 30 * 60_000L)
+        }
+    }
+
+    private fun digest(): Pair<String, Long> {
+        val md = MessageDigest.getInstance("SHA-256")
+        var n = 0L
+        ctx.assets.open(DAEMON_ASSET).use { inp ->
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                val r = inp.read(buf)
+                if (r < 0) break
+                md.update(buf, 0, r); n += r
+            }
+        }
+        return md.digest().joinToString("") { "%02x".format(it) } to n
     }
 
     suspend fun start() = Termux.script(ctx, asset("start.sh"), "ocder-start", timeoutMs = 60_000L)
@@ -31,4 +54,6 @@ class Installer(private val ctx: Context) {
 
     fun openAccount(mode: String, accountId: String, opencodeCmd: String): String? =
         Termux.openSession(ctx, asset("account.sh"), "ocder-account", mode, accountId, opencodeCmd)
+
+    private companion object { const val DAEMON_ASSET = "ocder-daemon.jar" }
 }

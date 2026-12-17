@@ -67,3 +67,9 @@ val fatJar by tasks.registering(Jar::class) {
         exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA", "META-INF/*.EC", "META-INF/INDEX.LIST", "module-info.class")
     }
 }
+
+// Panel APK'sı bu JAR'ı assets'ine gömer (app/build.gradle.kts → bundleDaemon).
+configurations.consumable("daemonJarElements") {
+    attributes { attribute(Usage.USAGE_ATTRIBUTE, objects.named("ocder-daemon-jar")) }
+    outgoing.artifact(fatJar)
+}

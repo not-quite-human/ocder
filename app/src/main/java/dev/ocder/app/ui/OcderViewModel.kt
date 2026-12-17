@@ -252,8 +252,8 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
         check()
     }
 
-    /** Tek düğmeli kurulum: release derlemesinde her şeyi kurar, değilse (yerel derleme) sadece başlatıp eşleştirir. */
-    fun installOrPair() { if (installer.canInstallFromRelease) install() else startDaemonAndPair() }
+    /** Tek düğmeli kurulum: daemon APK'nın içinden kurulur, sonra başlatılıp eşleştirilir. */
+    fun installOrPair() { install() }
 
     fun stopDaemon() = run("Daemon durduruluyor…") { installer.stop(); WatchService.stop(getApplication()); check() }
 
