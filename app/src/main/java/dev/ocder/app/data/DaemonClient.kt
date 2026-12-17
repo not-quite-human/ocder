@@ -38,6 +38,13 @@ import dev.ocder.shared.TaskDto
 import dev.ocder.shared.TaskPatch
 import dev.ocder.shared.WorkflowRunDto
 import dev.ocder.shared.WorkspaceDto
+import dev.ocder.shared.WorkspacePatch
+import dev.ocder.shared.CommentRequest
+import dev.ocder.shared.McpInfoDto
+import dev.ocder.shared.MergeMethod
+import dev.ocder.shared.MergeRequest
+import dev.ocder.shared.PrDetailDto
+import dev.ocder.shared.PullRequestDto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -113,6 +120,7 @@ class DaemonClient(private val token: () -> String?) {
     suspend fun workspaces() = get("/workspaces", ListSerializer(WorkspaceDto.serializer()))
     suspend fun createWorkspace(w: NewWorkspace) = post("/workspaces", w, NewWorkspace.serializer(), WorkspaceDto.serializer())!!
     suspend fun deleteWorkspace(id: String) = delete("/workspaces/$id")
+    suspend fun patchWorkspace(id: String, p: WorkspacePatch) = patchJson("/workspaces/$id", p, WorkspacePatch.serializer(), WorkspaceDto.serializer())
 
     // GitHub
     suspend fun githubAccounts() = get("/github/accounts", ListSerializer(GithubAccountDto.serializer()))
@@ -123,6 +131,21 @@ class DaemonClient(private val token: () -> String?) {
     suspend fun clone(r: CloneRequest) = post("/github/repos/clone", r, CloneRequest.serializer(), WorkspaceDto.serializer())!!
     suspend fun runs(account: String, repo: String) = get("/github/repos/$repo/runs?account=${enc(account)}", ListSerializer(WorkflowRunDto.serializer()))
     suspend fun runLog(account: String, repo: String, run: Long) = get("/github/repos/$repo/runs/$run/log?account=${enc(account)}", ExecResult.serializer())
+    // 3.10 PR'lar
+    private fun pullsPath(account: String, repo: String, rest: String = "") = "/github/repos/$repo/pulls$rest?account=${enc(account)}"
+    suspend fun pulls(account: String, repo: String, state: String = "open") =
+        get(pullsPath(account, repo) + "&state=${enc(state)}", ListSerializer(PullRequestDto.serializer()))
+    suspend fun pull(account: String, repo: String, n: Int) = get(pullsPath(account, repo, "/$n"), PrDetailDto.serializer())
+    suspend fun mergePull(account: String, repo: String, n: Int, method: MergeMethod) {
+        post<MergeRequest, Unit>(pullsPath(account, repo, "/$n/merge"), MergeRequest(method), MergeRequest.serializer(), null)
+    }
+    suspend fun closePull(account: String, repo: String, n: Int) = postEmpty(pullsPath(account, repo, "/$n/close"))
+    suspend fun commentPull(account: String, repo: String, n: Int, body: String) {
+        post<CommentRequest, Unit>(pullsPath(account, repo, "/$n/comments"), CommentRequest(body), CommentRequest.serializer(), null)
+    }
+    suspend fun pullFailedLog(account: String, repo: String, n: Int) = get(pullsPath(account, repo, "/$n/failed-log"), ExecResult.serializer())
+    suspend fun mcpInfo() = get("/mcp-info", McpInfoDto.serializer())
+
     suspend fun releases(account: String, repo: String) = get("/github/repos/$repo/releases?account=${enc(account)}", ListSerializer(ReleaseDto.serializer()))
 
     // pano

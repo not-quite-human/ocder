@@ -121,6 +121,14 @@ private fun TaskRow(vm: OcderViewModel, st: UiState, t: TaskDto, onHandoff: (Str
     Column(Modifier.padding(top = 6.dp)) {
         Text("• ${t.title}  [${taskLabel[t.state]}]" + (t.agentId?.let { " · ${agentName(st.agents, it)}" } ?: ""), style = MaterialTheme.typography.bodyMedium)
         t.agentId?.let { st.activity[it] }?.takeIf { t.state == TaskState.RUNNING }?.let { Text("  $it", style = MaterialTheme.typography.labelSmall) }
+        t.prNumber?.let { n ->
+            val ctx = LocalContext.current
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("  PR #$n · ", style = MaterialTheme.typography.labelSmall)
+                Text(checksLabel(t.checks) + if (t.autoMerge) " · auto-merge" else "", color = checksColor(t.checks), style = MaterialTheme.typography.labelSmall)
+                TextButton(onClick = { openGithub(ctx, t.prUrl) }) { Text("Aç") }
+            }
+        }
         t.lastStatus?.takeIf { t.state in setOf(TaskState.BLOCKED, TaskState.QUESTION, TaskState.FAILED) }?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }

@@ -67,6 +67,7 @@ fun AgentScreen(vm: OcderViewModel, st: UiState, onNew: () -> Unit) {
         }
         Row {
             if (a.kind == dev.ocder.shared.AgentKind.OPENCODE) TextButton(onClick = { vm.loginInTermux(a.id) }) { Text("Termux'ta giriş yap") }
+            if (a.kind == dev.ocder.shared.AgentKind.CLAUDE_CODE) TextButton(onClick = { vm.claudeLoginInTermux(a.id) }) { Text("Termux'ta giriş yap") }
             TextButton(onClick = { edit = true }) { Text("Düzenle") }
             TextButton(onClick = { confirmDelete = true }) { Text("Sil") }
         }

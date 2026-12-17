@@ -33,6 +33,11 @@ import dev.ocder.shared.TaskDto
 import dev.ocder.shared.TaskPatch
 import dev.ocder.shared.WorkflowRunDto
 import dev.ocder.shared.WorkspaceDto
+import dev.ocder.shared.WorkspacePatch
+import dev.ocder.shared.McpInfoDto
+import dev.ocder.shared.MergeMethod
+import dev.ocder.shared.PrDetailDto
+import dev.ocder.shared.PullRequestDto
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
@@ -76,6 +81,11 @@ data class UiState(
     val usage: BudgetStatusDto? = null,
     val playbooks: List<PlaybookDto> = emptyList(),
     val playbookRuns: List<RunDto> = emptyList(),
+    /** 3.10 Depo adına göre açık PR'lar ve açık olan PR ayrıntısı. */
+    val pulls: Map<String, List<PullRequestDto>> = emptyMap(),
+    val pullDetail: PrDetailDto? = null,
+    val pullLog: String? = null,
+    val mcp: McpInfoDto? = null,
 )
 
 /** Ekranların tek durum kaynağı. İş yapmaz: her şey daemon'a iletilir, sonuç olaylarla gelir. */
@@ -247,6 +257,11 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
         val cmd = runCatching { api.settings()["opencodeCmd"] }.getOrNull() ?: "opencode"
         installer.openAccount("login", id, cmd)?.let(::say)
     }
+    /** Claude Code hesabının girişi: Termux'ta hesabın kendi CLAUDE_CONFIG_DIR'ında `claude` açılır, /login ile girilir. */
+    fun claudeLoginInTermux(id: String) = run(null) {
+        val cmd = runCatching { api.settings()["claudeCmd"] }.getOrNull()?.ifBlank { null } ?: "claude"
+        installer.openAccount("claude-login", id, cmd)?.let(::say)
+    }
     fun shellInTermux(id: String) = run(null) {
         val cmd = runCatching { api.settings()["opencodeCmd"] }.getOrNull() ?: "opencode"
         installer.openAccount("shell", id, cmd)?.let(::say)
@@ -273,6 +288,38 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
     fun createRepo(r: NewRepo) = run("Depo oluşturuluyor…") { api.createRepo(r); loadRepos(true) }
     fun clone(account: String, fullName: String) = run("Klonlanıyor…") { api.clone(CloneRequest(account, fullName)); refreshAll(); say("$fullName çalışma alanı olarak eklendi.") }
     fun loadRuns(account: String, repo: String) = run("Derlemeler alınıyor…") { val r = api.runs(account, repo); _state.update { it.copy(runs = r) } }
+
+    fun patchWorkspace(id: String, p: WorkspacePatch) = run(null) { api.patchWorkspace(id, p); refreshAll() }
+
+    // --- 3.10 PR'lar ---
+    fun loadPulls(account: String, repo: String) = run("PR'lar alınıyor…") {
+        val l = api.pulls(account, repo); _state.update { it.copy(pulls = it.pulls + (repo to l)) }
+    }
+    fun openPull(account: String, repo: String, n: Int) = run("PR alınıyor…") {
+        val d = api.pull(account, repo, n); _state.update { it.copy(pullDetail = d, pullLog = null) }
+    }
+    fun closePullDetail() { _state.update { it.copy(pullDetail = null, pullLog = null) } }
+    fun mergePull(account: String, repo: String, n: Int, method: MergeMethod) = run("Birleştiriliyor…") {
+        api.mergePull(account, repo, n, method)
+        _state.update { it.copy(pullDetail = null, pullLog = null) }
+        say("PR #$n birleştirildi."); loadPullsNow(account, repo); refreshAll()
+    }
+    fun closePull(account: String, repo: String, n: Int) = run(null) {
+        api.closePull(account, repo, n)
+        _state.update { it.copy(pullDetail = null, pullLog = null) }
+        say("PR #$n kapatıldı."); loadPullsNow(account, repo); refreshAll()
+    }
+    fun commentPull(account: String, repo: String, n: Int, body: String) = run(null) {
+        api.commentPull(account, repo, n, body)
+        val d = api.pull(account, repo, n); _state.update { it.copy(pullDetail = d) }
+    }
+    fun loadPullLog(account: String, repo: String, n: Int) = run("Hata özeti alınıyor…") {
+        val r = api.pullFailedLog(account, repo, n)
+        _state.update { it.copy(pullLog = r.output.ifBlank { "Başarısız kontrol yok." }) }
+    }
+    private suspend fun loadPullsNow(account: String, repo: String) {
+        runCatching { api.pulls(account, repo) }.onSuccess { l -> _state.update { it.copy(pulls = it.pulls + (repo to l)) } }
+    }
 
     // --- Pano ---
     fun createGoal(g: NewGoal) = run("Hedef oluşturuluyor…") { val created = api.createGoal(g); api.plan(created.id); refreshAll(); say("Lider hesap planı hazırlıyor…") }
@@ -311,6 +358,9 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
     fun stopRun(id: String) = run(null) { api.stopRun(id); refreshAll() }
 
     // --- Ayarlar ---
-    fun loadSettings() = run(null) { val s = api.settings(); _state.update { it.copy(settings = s) } }
+    fun loadSettings() = run(null) {
+        val s = api.settings(); _state.update { it.copy(settings = s) }
+        runCatching { api.mcpInfo() }.onSuccess { m -> _state.update { it.copy(mcp = m) } }
+    }
     fun saveSettings(s: Map<String, String>) = run(null) { api.putSettings(s); loadSettings(); say("Kaydedildi.") }
 }

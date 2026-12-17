@@ -88,7 +88,7 @@ class Workspaces(
     fun patch(id: String, p: WorkspacePatch): WorkspaceDto {
         val n = table.update(id) { w ->
             w.copy(
-                testCommand = p.testCommand?.let { it.trim().ifBlank { null } } ?: w.testCommand,
+                testCommand = p.testCommand.let { tc -> if (tc != null) tc.trim().ifBlank { null } else w.testCommand },
                 pullRequests = p.pullRequests ?: w.pullRequests,
                 mergeMethod = p.mergeMethod ?: w.mergeMethod,
             )

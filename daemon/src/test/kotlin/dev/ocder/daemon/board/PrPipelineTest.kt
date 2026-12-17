@@ -17,6 +17,7 @@ import dev.ocder.shared.MergeMethod
 import dev.ocder.shared.Mergeable
 import dev.ocder.shared.NewGoal
 import dev.ocder.shared.NewWorkspace
+import dev.ocder.shared.WorkspacePatch
 import dev.ocder.shared.PlanDto
 import dev.ocder.shared.PrDetailDto
 import dev.ocder.shared.PrState
@@ -199,5 +200,15 @@ class PrPipelineTest {
         assertEquals(30_000, c.interval(0))
         assertEquals(60_000, c.interval(1))
         assertEquals(600_000, c.interval(99))
+    }
+
+    @Test fun workspacePatchTogglesPrModeAndClearsTestCommand() = runBlocking {
+        val w = ws.create(NewWorkspace("uzak2", WorkspaceType.GITHUB, repo = "sahip/depo", githubAccountId = "acc", testCommand = "true"))
+        assertTrue(ws.usesPullRequests(w))
+        val off = ws.patch(w.id, WorkspacePatch(pullRequests = false, mergeMethod = MergeMethod.REBASE))
+        assertEquals(false, ws.usesPullRequests(off))
+        assertEquals(MergeMethod.REBASE, off.mergeMethod)
+        assertEquals("true", off.testCommand)
+        assertNull(ws.patch(w.id, WorkspacePatch(testCommand = "  ")).testCommand)
     }
 }
