@@ -51,6 +51,13 @@ class InstallGuidesTest {
         assertTrue(g.steps.mapNotNull { it.command }.contains("curl -fsSL https://chatgpt.com/codex/install.sh | sh"))
     }
 
+    @Test fun openCodeGuideCoversLoginAndWorkspace() {
+        // OpenCode'u Ocder kurar; rehber hesabı bağlamayı ve projeyi çalışma alanı yapmayı anlatmalı.
+        val texts = guidesFor(AgentKind.OPENCODE).first().steps.joinToString(" ") { it.text }
+        assertTrue(texts.contains("Termux'ta giriş yap"))
+        assertTrue(texts.contains("Çalışma alanı yap"))
+    }
+
     @Test fun apiAccountsSayNothingToInstall() {
         listOf(AgentKind.GEMINI, AgentKind.OPENAI, AgentKind.ANTHROPIC).forEach { assertNotNull(guideIntro(it)) }
         assertNull(guideIntro(AgentKind.OPENCODE))

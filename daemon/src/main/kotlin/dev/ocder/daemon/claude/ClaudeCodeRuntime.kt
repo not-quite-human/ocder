@@ -1,5 +1,6 @@
 package dev.ocder.daemon.claude
 
+import dev.ocder.daemon.ChatSession
 import dev.ocder.daemon.Db
 import dev.ocder.daemon.EventBus
 import dev.ocder.daemon.OcderPaths
@@ -82,9 +83,10 @@ class ClaudeCodeRuntime(
         val a = agents.get(agentId) ?: throw NoSuchElementException("ajan yok")
         val root = workspaceRoot(a.workspaceId)?.takeIf { it.isDirectory } ?: File(System.getProperty("user.home"))
         val key = "cc.chat.$agentId"
-        val resume = db.setting(key)?.takeIf { !newSession && it.isNotBlank() }
+        // Claude Code oturumları klasöre bağlıdır: çalışma alanı değiştiyse --resume yerine yeni oturum açılır.
+        val resume = ChatSession.forDir(db.setting(key), root.path)?.takeIf { !newSession }
         val (r, sid) = exec(agentId, root, text, null, 30 * 60_000L, readOnly = false, resume = resume, key = "chat.$agentId")
-        sid?.let { db.setSetting(key, it) }
+        sid?.let { db.setSetting(key, ChatSession.encode(it, root.path)) }
         return r
     }
 
