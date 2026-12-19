@@ -51,6 +51,7 @@ fun SettingsScreen(vm: OcderViewModel, st: UiState) {
 
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         AppearanceSection(vm, st)
+        ExpandableSection("Otonom mod", autonomySummary(st.autonomy)) { AutonomySection(vm, st) }
 
         ExpandableSection("Komutlar", "OpenCode ve GitHub CLI") {
             FormField(oc, { oc = it.take(200) }, "OpenCode komutu", infoTitle = "OpenCode komutu",
@@ -90,6 +91,40 @@ fun SettingsScreen(vm: OcderViewModel, st: UiState) {
         confirmButton = { TextButton(onClick = { confirmUnpair = false; vm.unpair() }) { Text("Sil") } },
         dismissButton = { TextButton(onClick = { confirmUnpair = false }) { Text("Vazgeç") } },
     )
+}
+
+/** Otonom mod: açıkken soru yok, ajanlar yalnızca seçilen depolarda çalışır. */
+@Composable
+private fun AutonomySection(vm: OcderViewModel, st: UiState) {
+    val a = st.autonomy ?: dev.ocder.shared.AutonomyDto()
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .toggleable(a.enabled, enabled = a.enabled || canEnableAutonomy(a), role = Role.Switch) { vm.saveAutonomy(a.copy(enabled = it)) },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Otonom mod", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f, fill = false))
+        InfoButton(
+            "Otonom mod",
+            "Açıkken Ocder sana izin, plan onayı ya da soru sormaz. Planlar kendiliğinden onaylanır; takılan görevi önce yönetici ya da " +
+                "koordinatör yanıtlar, o da yanıtlayamazsa görevli kendi kararını verir. Ajanlar bilgi için web'e (ör. Wikipedia) bakabilir.\n\n" +
+                "Sınır: yalnızca aşağıda seçtiğin depolarda çalışır. Başka her depoda ve klasörde her işlem reddedilir. Depo dışına yazma, " +
+                "push, curl/wget, paket kurma, sudo ve benzeri komutlar otonom modda hiç çalışmaz.",
+        )
+        Spacer(Modifier.weight(1f))
+        Switch(checked = a.enabled, onCheckedChange = null, enabled = a.enabled || canEnableAutonomy(a))
+    }
+    Text("İzin verilen depolar", style = MaterialTheme.typography.titleSmall)
+    if (st.workspaces.isEmpty()) Text("Önce Depolar'dan bir çalışma alanı ekle.", style = MaterialTheme.typography.bodySmall)
+    st.workspaces.forEach { w ->
+        val on = w.id in a.workspaceIds
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(on, role = Role.Checkbox) { vm.saveAutonomy(toggleAutonomyRepo(a, w.id)) },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(w.repo ?: w.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            androidx.compose.material3.Checkbox(checked = on, onCheckedChange = null)
+        }
+    }
 }
 
 /** Tema, dinamik renk ve ekran görüntüsü engeli: hepsi panelde saklanır, daemon'a gitmez. */

@@ -93,6 +93,7 @@ data class UiState(
     val activity: Map<String, String> = emptyMap(),
     val draft: PlanDto? = null,
     val settings: Map<String, String> = emptyMap(),
+    val autonomy: dev.ocder.shared.AutonomyDto? = null,
     val log: String = "",
     val keys: List<ApiKeyDto> = emptyList(),
     val roles: List<RoleDto> = emptyList(),
@@ -577,6 +578,10 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
     fun loadSettings() = run(null) {
         val s = api.settings(); _state.update { it.copy(settings = s) }
         runCatching { api.mcpInfo() }.onSuccess { m -> _state.update { it.copy(mcp = m) } }
+        runCatching { api.autonomy() }.onSuccess { a -> _state.update { it.copy(autonomy = a) } }
+    }
+    fun saveAutonomy(a: dev.ocder.shared.AutonomyDto) = run(null) {
+        val n = api.putAutonomy(a); _state.update { it.copy(autonomy = n) }
     }
     fun saveSettings(s: Map<String, String>) = run(null) { api.putSettings(s); loadSettings(); say("Kaydedildi.") }
 }

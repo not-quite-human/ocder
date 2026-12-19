@@ -1,6 +1,7 @@
 package dev.ocder.app.ui
 
 import dev.ocder.shared.AgentState
+import dev.ocder.shared.AutonomyDto
 import dev.ocder.shared.ChatEntryDto
 import dev.ocder.shared.ChatKind
 import dev.ocder.shared.FlowMemberDto
@@ -319,3 +320,18 @@ fun filterModels(models: List<String>, query: String): List<String> {
 fun groupModels(models: List<String>): List<Pair<String, List<String>>> =
     models.groupBy { if ('/' in it) it.substringBefore('/') else "" }.toList()
 
+
+/** Otonom modda depo izni aç/kapa. Son depo da çıkarılırsa mod kapanır (izinli depo olmadan otonom mod olmaz). */
+fun toggleAutonomyRepo(a: AutonomyDto, workspaceId: String): AutonomyDto {
+    val ids = if (workspaceId in a.workspaceIds) a.workspaceIds - workspaceId else a.workspaceIds + workspaceId
+    return a.copy(workspaceIds = ids, enabled = a.enabled && ids.isNotEmpty())
+}
+
+/** Otonom mod açılabilir mi: en az bir depo seçilmiş olmalı. */
+fun canEnableAutonomy(a: AutonomyDto): Boolean = a.workspaceIds.isNotEmpty()
+
+/** Otonom modun tek satırlık özeti. */
+fun autonomySummary(a: AutonomyDto?): String = when {
+    a == null || !a.enabled -> "Kapalı: riskli işlemler sana sorulur"
+    else -> "Açık: ${a.workspaceIds.size} depoda soru sormadan çalışır"
+}

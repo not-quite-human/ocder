@@ -3,6 +3,7 @@ package dev.ocder.app.data
 import dev.ocder.shared.AgentDto
 import dev.ocder.shared.ApiKeyDto
 import dev.ocder.shared.ApiKeyPatch
+import dev.ocder.shared.AutonomyDto
 import dev.ocder.shared.BudgetStatusDto
 import dev.ocder.shared.NewApiKey
 import dev.ocder.shared.NewPlaybook
@@ -214,6 +215,9 @@ class DaemonClient(private val token: () -> String?) {
     suspend fun runPlaybook(id: String) = post<Unit, RunDto>("/playbooks/$id/run", null, null, RunDto.serializer())!!
     suspend fun playbookRuns() = get("/runs", ListSerializer(RunDto.serializer()))
     suspend fun stopRun(id: String) = postEmpty("/runs/$id/stop")
+
+    suspend fun autonomy() = get("/autonomy", AutonomyDto.serializer())
+    suspend fun putAutonomy(a: AutonomyDto) = putJson("/autonomy", a, AutonomyDto.serializer(), AutonomyDto.serializer())
 
     suspend fun settings() = get("/settings", MapSerializer(String.serializer(), String.serializer()))
     suspend fun putSettings(s: Map<String, String>) {

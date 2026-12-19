@@ -20,8 +20,23 @@ data class PermissionRequest(
 class PermissionPolicy(
     val allow: List<String> = DEFAULT_ALLOW,
     val alwaysAsk: List<String> = DEFAULT_ASK,
+    /** Otonom mod: dizinin yeri. null dizin, bağlamı bilinmeyen oturumdur. */
+    private val autonomy: (File?) -> AutonomyScope = { AutonomyScope.OFF },
 ) {
-    fun decide(req: PermissionRequest, root: File): Decision = when (req.permission) {
+    /**
+     * Otonom mod kapalıyken kurallar (ASK kullanıcıya gider). İzinli depoda ASK yerine [decideAutonomous]
+     * karar verir; izinsiz yerde her şey DENY'dır.
+     */
+    fun decide(req: PermissionRequest, root: File): Decision = when (autonomy(root)) {
+        AutonomyScope.OFF -> decideRules(req, root)
+        AutonomyScope.FORBIDDEN -> Decision.DENY
+        AutonomyScope.ALLOWED -> decideRules(req, root).let { if (it == Decision.ASK) decideAutonomous(req, root) else it }
+    }
+
+    /** Oturumu bilinmeyen istek (ör. panel dışından açılan OpenCode oturumu): otonom modda sorulmaz, reddedilir. */
+    fun decideNoContext(): Decision = if (autonomy(null) == AutonomyScope.OFF) Decision.ASK else Decision.DENY
+
+    private fun decideRules(req: PermissionRequest, root: File): Decision = when (req.permission) {
         "bash" -> {
             val cmds = (listOfNotNull(req.command) + req.patterns).distinct().ifEmpty { return Decision.ASK }
             cmds.map { decideCommand(it, root) }.worst()
@@ -38,7 +53,14 @@ class PermissionPolicy(
     private fun resolve(root: File, p: String): File = File(p).let { if (it.isAbsolute) it else File(root, p) }
 
     /** Salt okunur oturumlar (planlama): düzenleme yok, sadece okuma komutları. */
-    fun decideReadOnly(req: PermissionRequest, root: File): Decision = when (req.permission) {
+    fun decideReadOnly(req: PermissionRequest, root: File): Decision = when (autonomy(root)) {
+        AutonomyScope.FORBIDDEN -> Decision.DENY
+        // Otonom modda soru soran ajan (ör. yönetici) web'den bilgi çekebilir.
+        AutonomyScope.ALLOWED -> if (req.permission in WEB) Decision.ALLOW else decideReadOnlyRules(req, root)
+        AutonomyScope.OFF -> decideReadOnlyRules(req, root)
+    }
+
+    private fun decideReadOnlyRules(req: PermissionRequest, root: File): Decision = when (req.permission) {
         "bash" -> {
             val cmds = (listOfNotNull(req.command) + req.patterns).distinct()
             val ok = cmds.isNotEmpty() && cmds.all { c ->
@@ -49,6 +71,62 @@ class PermissionPolicy(
         }
         "read", "list", "glob", "grep", "codesearch", "lsp", "todowrite", "todoread" -> decide(req, root)
         else -> Decision.DENY
+    }
+
+    /**
+     * Otonom modda kuralların "sor" dediği istek: kullanıcı yok, karar burada verilir. Web'den bilgi okuma serbest;
+     * komut yalnızca çalışma dizininde kalıyorsa ve yasak listesinde değilse çalışır; geri kalan her şey DENY'dır.
+     */
+    fun decideAutonomous(req: PermissionRequest, root: File): Decision = when (req.permission) {
+        in WEB -> Decision.ALLOW
+        "bash" -> (listOfNotNull(req.command) + req.patterns).distinct().ifEmpty { return Decision.DENY }
+            .map { autonomousCommand(it, root) }.let { if (it.all { d -> d == Decision.ALLOW }) Decision.ALLOW else Decision.DENY }
+        else -> Decision.DENY // doom_loop, external_directory ve bilinmeyenler
+    }
+
+    /** Otonom komut kararı: ALLOW ya da DENY (hiç ASK değil). */
+    fun autonomousCommand(command: String, root: File): Decision {
+        val cmd = command.trim()
+        if (cmd.isEmpty() || cmd.contains("$(") || cmd.contains('`') || cmd.contains("<(") || cmd.contains(">(")) return Decision.DENY
+        // Yönlendirme yalnızca çalışma dizinine (ya da /dev/null'a) yazabilir; doğrulanınca komuttan çıkarılır.
+        val plain = stripQuoted(cmd)
+        for (m in REDIRECT.findAll(plain)) {
+            val target = m.groupValues[2]
+            if (target.startsWith("&") || target == "/dev/null") continue
+            if (!pathInside(root, target)) return Decision.DENY
+        }
+        val segments = splitChain(cmd.replace(REDIRECT, " ")) ?: return Decision.DENY
+        for (seg in segments) {
+            var words = tokenize(seg) ?: return Decision.DENY
+            // Başta ortam değişkeni ataması (FOO=1 cmd): değişkenler atlanır, değerleri yol olarak denetlenir.
+            while (words.isNotEmpty() && ASSIGN.containsMatchIn(words[0])) {
+                if (!argInside(root, words[0].substringAfter('='))) return Decision.DENY
+                words = words.drop(1)
+            }
+            if (words.isEmpty()) continue
+            val name = words[0].substringAfterLast('/')
+            if (name in AUTONOMY_DENY || name.startsWith("termux-")) return Decision.DENY
+            if (name in SHELLS && (words.size == 1 || words.drop(1).any { it == "-c" || (it.startsWith("-") && it.contains('c')) })) return Decision.DENY
+            if (name == "git" && words.drop(1).firstOrNull { !it.startsWith("-") } in GIT_DENY) return Decision.DENY
+            if (name == "git" && words.any { it == "--global" || it == "--system" }) return Decision.DENY
+            if (name in setOf("npm", "pnpm", "yarn") && "publish" in words) return Decision.DENY
+            if (name == "find" && words.any { it in FIND_DANGEROUS }) return Decision.DENY
+            if (words[0].contains('/') && !argInside(root, words[0])) return Decision.DENY
+            if (words.drop(1).any { !argInside(root, it.substringAfter('=', it)) }) return Decision.DENY
+        }
+        return Decision.ALLOW
+    }
+
+    /** Yol gibi görünen argüman (mutlak, `~` ya da `..` içeren) çalışma dizininde mi; diğerleri serbest. */
+    private fun argInside(root: File, arg: String): Boolean {
+        if (arg.startsWith("-") && !arg.contains('=')) return true
+        if (!(arg.contains("..") || arg.startsWith("/") || arg.startsWith("~"))) return true
+        return pathInside(root, arg)
+    }
+
+    private fun pathInside(root: File, p: String): Boolean {
+        val f = File(p.replaceFirst(Regex("^~"), System.getProperty("user.home")))
+        return isInside(root, if (f.isAbsolute) f else File(root, p))
     }
 
     fun decideCommand(command: String, root: File): Decision {
@@ -106,6 +184,19 @@ class PermissionPolicy(
             "git status *", "git diff *", "git log *", "git show *", "git rev-parse *", "git branch",
             "ls *", "cat *", "head *", "tail *", "grep *", "rg *", "find *", "wc *", "pwd", "tree *", "sed -n *",
         )
+        /** Web'den bilgi okuma (ör. Wikipedia): yalnızca otonom modda kendiliğinden izinli. */
+        val WEB = setOf("webfetch", "websearch")
+        /** Otonom modda hiç çalışmayan komutlar: yetki, ağ, sistem, paket ve süreç yönetimi. */
+        val AUTONOMY_DENY = setOf(
+            "sudo", "su", "doas", "ssh", "scp", "sftp", "rsync", "nc", "ncat", "netcat", "telnet", "curl", "wget", "aria2c",
+            "dd", "mount", "umount", "chown", "chroot", "pkg", "apt", "apt-get", "dpkg", "pip", "pip3", "pipx", "gem", "cargo-install",
+            "kill", "pkill", "killall", "reboot", "shutdown", "proot-distro", "proot", "crontab", "eval", "exec", "xargs", "env",
+            "nohup", "setsid", "gh", "am", "pm", "settings", "svc", "ocder",
+        )
+        private val SHELLS = setOf("sh", "bash", "zsh", "dash", "ash", "fish")
+        private val GIT_DENY = setOf("push", "remote", "config", "credential", "submodule", "filter-branch", "daemon", "send-email")
+        private val REDIRECT = Regex("(\\d*>>?|\\d*>\\||<)\\s*(&?[^\\s;&|<>'\"]+)")
+        private val ASSIGN = Regex("^[A-Za-z_][A-Za-z0-9_]*=")
         private val FIND_DANGEROUS = setOf("-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint", "-fprintf", "-fls")
         val DEFAULT_ASK = listOf(
             "rm *", "rmdir *", "git push *", "git reset *", "git clean *", "git rebase *", "git remote *", "git config *",
