@@ -174,6 +174,12 @@ fun Application.ocderModule(d: Daemon) {
                 call.respond(HttpStatusCode.NoContent)
             }
         }
+        route("/develop") {
+            get { call.respond(d.develop.get()) }
+            put { call.respond(d.develop.set(call.receive<dev.ocder.shared.DevelopDto>())) }
+            // Ayarı kaydeder, açar ve hemen bir çalıştırma başlatır.
+            post("/run") { call.respond(HttpStatusCode.Created, d.develop.runNow(call.receive<dev.ocder.shared.DevelopDto>())) }
+        }
         route("/autonomy") {
             get { call.respond(d.autonomy.get()) }
             put {

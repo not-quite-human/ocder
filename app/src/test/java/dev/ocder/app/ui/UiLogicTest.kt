@@ -221,4 +221,32 @@ class UiLogicTest {
         assertEquals("5 dk", cooldownLabel(4 * 60_000 + 1))
         assertEquals("6 sa", cooldownLabel(6 * 3_600_000L))
     }
+
+    @Test fun developPowerAndReadiness() {
+        assertEquals(3, tapPower(0, 3))
+        assertEquals(0, tapPower(3, 3))
+        assertEquals(5, tapPower(2, 9))
+        val d0 = dev.ocder.shared.DevelopDto()
+        val d1 = setPower(d0, dev.ocder.shared.DevFocus.ANIMATION, 5)
+        assertEquals(mapOf(dev.ocder.shared.DevFocus.ANIMATION to 5), d1.focus)
+        assertTrue(setPower(d1, dev.ocder.shared.DevFocus.ANIMATION, 0).focus.isEmpty())
+
+        val a = listOf(AgentDto(id = "a", name = "A"))
+        val w = listOf(WorkspaceDto(id = "w", name = "W", type = WorkspaceType.LOCAL, path = "~/x"))
+        assertEquals("Önce bir hesap bağla.", developMissing(d1, emptyList(), w))
+        val filled = developDefaults(d1, a, w)
+        assertEquals("a", filled.agentId); assertEquals("w", filled.workspaceId)
+        assertEquals(null, developMissing(filled, a, w))
+        assertEquals("En az bir alan seç.", developMissing(filled.copy(focus = emptyMap()), a, w))
+        // İki hesap varsa kendiliğinden seçilmez.
+        assertEquals(null, developDefaults(d1, a + AgentDto(id = "b", name = "B"), w).agentId)
+    }
+
+    @Test fun developStatusLine() {
+        val d = dev.ocder.shared.DevelopDto(enabled = true, schedule = dev.ocder.shared.DevSchedule.DAILY, hour = 3)
+        assertEquals("Her gün 03.00'te kendiliğinden geliştirir.", developStatus(d, false))
+        assertEquals("Şu an geliştiriyor.", developStatus(d, true))
+        assertEquals("Yalnızca sen deyince geliştirir.", developStatus(d.copy(enabled = false), false))
+        assertEquals("Her gün 03.00 ve 15.00'te geliştirir.", developStatus(d.copy(schedule = dev.ocder.shared.DevSchedule.TWICE_DAILY), false))
+    }
 }

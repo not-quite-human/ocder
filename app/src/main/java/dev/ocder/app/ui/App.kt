@@ -79,6 +79,8 @@ import dev.ocder.shared.CLAUDE_CODE_MODELS
 import dev.ocder.shared.WorkspaceDto
 
 enum class Tab(val label: String, val icon: ImageVector, val inBar: Boolean = true) {
+    /** Ana ekran: tek düğmeli Geliştir. Alt çubuktaki sekmeler "Akışı gör" ile açılan ayrıntıdır. */
+    DEVELOP("Geliştir", OcderIcons.Play, inBar = false),
     HOME("Özet", OcderIcons.Summary),
     BOARD("Pano", OcderIcons.Board),
     AGENT("Hesap", OcderIcons.Account),
@@ -143,21 +145,21 @@ private fun SetupStage(vm: OcderViewModel, st: UiState, snack: SnackbarHostState
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MainStage(vm: OcderViewModel, st: UiState, snack: SnackbarHostState, onOpenSetup: () -> Unit) {
-    var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+    var tab by rememberSaveable { mutableStateOf(Tab.DEVELOP) }
     var intent by remember { mutableStateOf<QuickIntent?>(null) }
     var newAccount by remember { mutableStateOf(false) }
     var warn by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
 
     fun askNewAccount() { if (st.agents.isNotEmpty() && vm.warnSecondAccount) warn = true else newAccount = true }
-    BackHandler(enabled = tab != Tab.HOME) { tab = Tab.HOME }
+    BackHandler(enabled = tab != Tab.DEVELOP) { tab = Tab.DEVELOP }
     val attention = st.approvals.size + needsAttention(st.tasks).size
 
     Scaffold(
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    if (!tab.inBar) IconButton(onClick = { tab = Tab.HOME }) { Icon(OcderIcons.Back, "Geri") }
+                    if (tab != Tab.DEVELOP) IconButton(onClick = { tab = Tab.DEVELOP }) { Icon(OcderIcons.Back, "Geri") }
                     else BrandMark(Modifier.padding(start = 16.dp, end = 4.dp), size = 22.dp)
                 },
                 title = {
@@ -169,6 +171,7 @@ private fun MainStage(vm: OcderViewModel, st: UiState, snack: SnackbarHostState,
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(OcderIcons.More, "Diğer") }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(text = { Text("Akışı gör") }, leadingIcon = { Icon(OcderIcons.Board, null) }, onClick = { menu = false; tab = Tab.BOARD })
                             DropdownMenuItem(text = { Text("Terminal") }, leadingIcon = { Icon(OcderIcons.Terminal, null) }, onClick = { menu = false; tab = Tab.TERMINAL })
                             DropdownMenuItem(text = { Text("Yardım ve sistem kontrolü") }, leadingIcon = { Icon(OcderIcons.Info, null) }, onClick = { menu = false; tab = Tab.HELP })
                             DropdownMenuItem(text = { Text("Yenile") }, leadingIcon = { Icon(OcderIcons.Refresh, null) }, onClick = { menu = false; vm.refresh() })
@@ -178,7 +181,7 @@ private fun MainStage(vm: OcderViewModel, st: UiState, snack: SnackbarHostState,
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
-        bottomBar = { LaneBar(tab, attention) { tab = it } },
+        bottomBar = { if (tab.inBar) LaneBar(tab, attention) { tab = it } },
         snackbarHost = { SnackbarHost(snack) },
         containerColor = MaterialTheme.colorScheme.background,
     ) { p ->
@@ -226,6 +229,10 @@ private fun MainStage(vm: OcderViewModel, st: UiState, snack: SnackbarHostState,
                 modifier = Modifier.weight(1f),
             ) { t ->
                 when (t) {
+                    Tab.DEVELOP -> DevelopScreen(
+                        vm, st, onNewAccount = ::askNewAccount,
+                        onAddRepo = { intent = QuickIntent.ADD_FOLDER; tab = Tab.REPOS }, onShowFlow = { tab = Tab.BOARD },
+                    )
                     Tab.HOME -> HomeScreen(
                         vm, st, onNavigate = { tab = it }, onNewAccount = ::askNewAccount,
                         onIntent = { i -> intent = i; tab = if (i == QuickIntent.NEW_GOAL) Tab.BOARD else Tab.REPOS },

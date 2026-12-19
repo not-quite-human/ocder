@@ -39,6 +39,11 @@ Günlükte yalnızca son 10 satır tutulur.
   `{{son_istekler}}` = `Transcript.recentUser(20)` (`Playbooks.extraVars`). Panel: Otonom mod > "Her gece kendini geliştirsin".
 - Model listesi: `Daemon.agentModels` (`GET /agents/{id}/models`) ve `Daemon.keyModels` (`GET /keys/{id}/models`); `LlmClient.listModels`.
 
+- Tek düğmeli "Geliştir": ana ekran `ui/DevelopScreen.kt` (alanlar 0-5 güç, `DevLevel` seviye, `DevSchedule` sıklık). Daemon
+  `playbook/Develop.kt` ayarı (`develop`, `GET/PUT /develop`, `POST /develop/run`) tek adımlı, plan beklemeden onaylı "Geliştir" playbook'una
+  çevirir ve açıkken depo için otonom modu açar. Ayrıntılı sekmeler "Akışı gör" ile açılır (`Tab.DEVELOP` kök).
+- Plan ayrıştırma sağlamlaştı: `Planner.decodePlan` `"tasks"` içeren blokları sondan dener, `repairEscapes` geçersiz kaçışları onarır.
+
 ## Sıradaki adımlar
 - [x] 1. İnceleme ve araştırma (skill'ler, Ubuntu yolu, PR akışı)
 - [x] 2. Temizlik, CLAUDE.md, HARITA.md, ILERLEME.md, skill'ler, oturum başı hook'u
@@ -71,6 +76,7 @@ Big Pickle, Tidepool, Iceman, Flint, Jev ve SubQ için puan yok. Liste sık değ
 - Gemini CLI ve Antigravity rehberi Termux'ta kaldı (Gemini CLI saf Node.js, Termux'ta genelde kurulur). Daemon bu araçları çalıştırmıyor.
 
 ## Günlük (en yeni üstte)
+- 2026-12-19: Uygulama tek "Geliştir" akışına sadeleşti (alan + güç + seviye + sıklık); plan JSON'u hatası düzeltildi.
 - 2026-12-19: "Ortamı geliştir" playbook'u: her gece son isteklere göre depoyu geliştirir (`{{son_istekler}}`).
 - 2026-12-19: OpenCode hesapları Ocder MCP'ye bağlandı: OpenCode'daki yapay zekâ plan ve playbook yükleyebiliyor.
 - 2026-12-19: Model sırası: OpenCode hesabında yedek modeller, kotaya takılan model dinlenir, iş sıradakiyle sürer; koordinatör `set_model_order` ile sıralar.
@@ -81,4 +87,3 @@ Big Pickle, Tidepool, Iceman, Flint, Jev ve SubQ için puan yok. Liste sık değ
 - 2026-12-17: Görev ve hedef iptali; platforma özel model seçme ekranı (OpenCode, Claude Code, Gemini, OpenAI, Anthropic).
 - 2026-12-17: Gemini AI Studio anahtarı: hesap açarken ekleme, anahtarı deneme ve modelleri listeleme; OpenCode'a Gemini anahtarı bağlama.
 - 2026-12-17: Ortak kurallar: bütün yapay zekâlara ve projelere, haritalı (her zaman / anahtar kelime / yalnızca harita); Ayarlar'da düzenlenir.
-- 2026-12-17: Sohbet ekranı geliştirildi: kalıcı kayıt, pano işleri ve araç adımları, Markdown, süzgeç, hesaplar arası geçiş.

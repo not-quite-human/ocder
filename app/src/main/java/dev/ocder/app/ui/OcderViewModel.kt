@@ -96,6 +96,8 @@ data class UiState(
     val draft: PlanDto? = null,
     val settings: Map<String, String> = emptyMap(),
     val autonomy: dev.ocder.shared.AutonomyDto? = null,
+    /** Ana ekrandaki tek düğmeli "Geliştir" ayarı (daemon eskiyse null). */
+    val develop: dev.ocder.shared.DevelopDto? = null,
     val log: String = "",
     val keys: List<ApiKeyDto> = emptyList(),
     val roles: List<RoleDto> = emptyList(),
@@ -345,6 +347,8 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
                     rules = api.rules(),
                 )
             }
+            // Eski daemon bu ucu bilmez; ana ekran o zaman güncelleme ister.
+            runCatching { api.develop() }.onSuccess { d -> _state.update { it.copy(develop = d) } }
         }.onFailure { e -> _state.update { it.copy(conn = Conn.OFFLINE, lastError = describe(e)) }; connect() }
     }
 
@@ -588,10 +592,14 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
         runCatching { api.mcpInfo() }.onSuccess { m -> _state.update { it.copy(mcp = m) } }
         runCatching { api.autonomy() }.onSuccess { a -> _state.update { it.copy(autonomy = a) } }
     }
-    /** İzinli her depo için "Ortamı geliştir" playbook'unu kurar (varsa dokunmaz). */
-    fun addSelfImprove(workspaceIds: List<String>) = run("Kuruluyor…") {
-        workspaceIds.forEach { api.addSelfImprove(dev.ocder.shared.SelfImproveRequest(it)) }
-        refreshAll(); say("Her gece 03.00'te son isteklerine göre ortamı geliştirecek.")
+    /** Geliştir ayarını hemen kaydeder (ekranda görünen değer anında değişir). */
+    fun saveDevelop(d: dev.ocder.shared.DevelopDto) {
+        _state.update { it.copy(develop = d) }
+        run(null) { val n = api.putDevelop(d); _state.update { it.copy(develop = n) } }
+    }
+    /** "Geliştir" düğmesi: ayarı açar ve hemen bir çalıştırma başlatır. */
+    fun runDevelop(d: dev.ocder.shared.DevelopDto) = run("Geliştirme başlıyor…") {
+        api.runDevelop(d); say("Geliştirme başladı. Ayrıntı için Akış'a bakabilirsin.")
     }
     fun saveAutonomy(a: dev.ocder.shared.AutonomyDto) = run(null) {
         val n = api.putAutonomy(a); _state.update { it.copy(autonomy = n) }

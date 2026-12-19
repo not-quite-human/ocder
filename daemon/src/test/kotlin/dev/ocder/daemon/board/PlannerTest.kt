@@ -22,6 +22,19 @@ class PlannerTest {
         assertEquals("X {süslü}", r.getOrThrow().single().title)
     }
 
+    /** Telefonda görülen hata: önce yankılanan sohbet kaydı JSON'u, sonra Markdown kaçışlı (`\*`) plan. */
+    @Test fun skipsEchoedJsonAndRepairsMarkdownEscapes() {
+        val text = "Kayıt: {\"id\":\"x\",\"at\":5947525,\"kind\":\"TASK\",\"text\":\"Sen bu akışın KOORDİNATÖRÜSÜN; \\*önemli\\*\"}\n" +
+            "Plan:\n{\"tasks\":[{\"id\":\"t1\",\"title\":\"\\*Animasyon\\* ekle\",\"body\":\"satır\\_bir\"}]}"
+        val t = p.parse(text).getOrThrow().single()
+        assertEquals("*Animasyon* ekle", t.title)
+        assertEquals("satır_bir", t.body)
+    }
+
+    @Test fun repairEscapesKeepsValidOnes() {
+        assertEquals("""{"a":"x\n\"y\" \\ *"}""", Planner.repairEscapes("""{"a":"x\n\"y\" \\ \*"}"""))
+    }
+
     @Test fun rejectsCycle() {
         val r = p.parse("""{"tasks":[{"id":"a","title":"A","body":"","deps":["b"]},{"id":"b","title":"B","body":"","deps":["a"]}]}""")
         assertTrue(r.exceptionOrNull()!!.message!!.contains("döngü"))

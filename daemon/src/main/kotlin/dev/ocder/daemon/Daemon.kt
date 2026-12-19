@@ -153,6 +153,13 @@ class Daemon(val paths: OcderPaths, val version: String) : Closeable {
         extraVars = { mapOf(dev.ocder.daemon.playbook.SelfImprove.VAR to dev.ocder.daemon.playbook.SelfImprove.render(transcript.recentUser(20))) },
     )
 
+    /** Tek düğmeli "Geliştir" akışı: ayarı yönetilen playbook'a çevirir (ana ekran). */
+    val develop = dev.ocder.daemon.playbook.Develop(
+        db, events, playbooks, autonomy,
+        agentExists = { opencode.agents.get(it) != null },
+        workspaceExists = { workspaces.get(it) != null },
+    )
+
     /**
      * Depo için "Ortamı geliştir" playbook'unu kurar (varsa olanı döndürür). Koordinatör: verilen hesap, yoksa baş yönetici,
      * o da yoksa ilk OpenCode hesabı.

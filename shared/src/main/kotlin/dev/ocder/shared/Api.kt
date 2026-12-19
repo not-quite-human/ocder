@@ -344,6 +344,63 @@ data class TaskPatch(val title: String? = null, val body: String? = null, val an
 @Serializable
 data class AutonomyDto(val enabled: Boolean = false, val workspaceIds: List<String> = emptyList())
 
+/** "Geliştir" akışında emeğin gidebileceği alanlar. */
+@Serializable
+enum class DevFocus(val label: String) {
+    ANIMATION("Animasyon"),
+    THEME("Tema"),
+    LOGO("Logo"),
+    VISUALS("Görseller"),
+    TESTS("Testler"),
+    DEBUGGING("Hata ayıklama"),
+    PERFORMANCE("Performans"),
+    FEATURES("Yeni özellik"),
+    DOCS("Belgeler"),
+}
+
+/** Tek çalıştırmada harcanacak emek: görev sayısı ve derinlik. */
+@Serializable
+enum class DevLevel(val label: String, val maxTasks: Int) {
+    LOW("Low", 1),
+    MID("Mid", 2),
+    HIGH("High", 3),
+    XHIGH("XHigh", 5),
+    MAX("Max", 8),
+    INSANE("Insane", 12),
+    EXTREME("Extreme", 20),
+}
+
+/** Geliştirmenin kendiliğinden ne sıklıkla çalışacağı. */
+@Serializable
+enum class DevSchedule(val label: String) {
+    MANUAL("Yalnızca ben deyince"),
+    DAILY("Her gece"),
+    TWICE_DAILY("Günde iki kez"),
+    EVERY_6H("6 saatte bir"),
+    HOURLY("Saatte bir"),
+}
+
+/** Gücün üst sınırı: 5x o alana bütün emek gider, 0 kapalı demektir. */
+const val DEV_MAX_POWER = 5
+
+/**
+ * Tek ekranlı "Geliştir" ayarı: hangi hesap hangi depoyu, hangi alanlara ne güçte (0-5), hangi seviyede ve ne sıklıkla
+ * geliştirsin. Daemon bunu yönetilen bir playbook'a çevirir; kullanıcı ayrıntıyı görmek zorunda değildir.
+ */
+@Serializable
+data class DevelopDto(
+    val enabled: Boolean = false,
+    val agentId: String? = null,
+    val workspaceId: String? = null,
+    val focus: Map<DevFocus, Int> = emptyMap(),
+    val level: DevLevel = DevLevel.MID,
+    val schedule: DevSchedule = DevSchedule.DAILY,
+    /** DAILY ve TWICE_DAILY için başlangıç saati (0-23). */
+    val hour: Int = 3,
+    /** Daemon'un yönettiği playbook (yalnızca okunur). */
+    val playbookId: String? = null,
+)
+
 @Serializable
 data class ApprovalDto(
     val id: String,

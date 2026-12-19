@@ -83,8 +83,7 @@ class Planner(private val runtime: AgentRuntime, private val maxTasks: Int = 30)
 
     /** Görevleri ve (varsa) akışı ayrıştırır ve doğrular. [known] boşsa ajan kimlikleri denetlenmez. */
     fun parseFlow(text: String, coordinatorId: String?, known: Set<String>): Result<FlowPlan> = runCatching {
-        val json = extractJson(text) ?: error("JSON bulunamadı")
-        val plan = OcderJson.decodeFromString(PlanJson.serializer(), json)
+        val plan = decodePlan(text)
         validate(plan.tasks)
         val flow = if (coordinatorId != null && known.isNotEmpty()) normalizeFlow(plan.flow, coordinatorId) { it in known } else plan.flow
         if (flow.isNotEmpty() && known.isNotEmpty()) {
@@ -136,9 +135,63 @@ class Planner(private val runtime: AgentRuntime, private val maxTasks: Int = 30)
     }
 
     companion object {
+        /**
+         * Yanıttaki plan JSON'unu bulur. Model bazen önce başka JSON (araç çıktısı, sohbet kaydı) yazar ya da metne
+         * Markdown kaçışı (`\*`, `\_`) koyar: `"tasks"` içeren her dengeli blok sondan başa denenir, geçersiz kaçışlar onarılır.
+         */
+        private fun decodePlan(text: String): PlanJson {
+            val blocks = jsonBlocks(text)
+            if (blocks.isEmpty()) error("JSON bulunamadı")
+            val candidates = blocks.filter { it.contains("\"tasks\"") }.reversed().ifEmpty { listOf(blocks.first()) }
+            var first: Throwable? = null
+            for (c in candidates) {
+                for (j in listOf(c, repairEscapes(c)).distinct()) {
+                    runCatching { OcderJson.decodeFromString(PlanJson.serializer(), j) }
+                        .onSuccess { return it }.onFailure { if (first == null) first = it }
+                }
+            }
+            throw IllegalArgumentException("plan JSON'u okunamadı: ${first?.message?.lineSequence()?.firstOrNull()?.take(200)}")
+        }
+
+        /** Metindeki bütün dengeli `{...}` blokları (iç içe olanlar dahil), başlangıç sırasıyla; en çok 300 tane. */
+        fun jsonBlocks(text: String): List<String> {
+            val out = ArrayList<String>()
+            var from = 0
+            while (out.size < 300) {
+                val i = text.indexOf('{', from).takeIf { it >= 0 } ?: break
+                extractJson(text, i)?.let { out += it }
+                from = i + 1
+            }
+            return out
+        }
+
+        /** JSON dizgelerindeki geçersiz ters bölü kaçışlarını (ör. `\*`) kaldırır; geçerli olanlara dokunmaz. */
+        fun repairEscapes(json: String): String = buildString(json.length) {
+            var inStr = false; var i = 0
+            while (i < json.length) {
+                val c = json[i]
+                if (!inStr) { if (c == '"') inStr = true; append(c); i++; continue }
+                when (c) {
+                    '"' -> { inStr = false; append(c); i++ }
+                    '\\' -> {
+                        val n = json.getOrNull(i + 1)
+                        when {
+                            n == null -> i++
+                            n in "\"\\/bfnrtu" -> { append(c).append(n); i += 2 }
+                            else -> { append(n); i += 2 }
+                        }
+                    }
+                    '\n' -> { append("\\n"); i++ }
+                    '\t' -> { append("\\t"); i++ }
+                    '\r' -> i++
+                    else -> { append(c); i++ }
+                }
+            }
+        }
+
         /** Metindeki ilk dengeli `{...}` bloğunu (kod bloğu içinde olsa da) çıkarır. */
-        fun extractJson(text: String): String? {
-            val start = text.indexOf('{').takeIf { it >= 0 } ?: return null
+        fun extractJson(text: String, from: Int = 0): String? {
+            val start = text.indexOf('{', from).takeIf { it >= 0 } ?: return null
             var depth = 0; var inStr = false; var esc = false
             for (i in start until text.length) {
                 val c = text[i]
