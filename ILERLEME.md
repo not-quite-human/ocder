@@ -30,6 +30,9 @@ Günlükte yalnızca son 10 satır tutulur.
 - Otonom mod: `policy/Autonomy.kt` (`autonomy` ayarı, `GET/PUT /autonomy`). İzinli depoda `PermissionPolicy.decideAutonomous` ASK'ı
   ALLOW/DENY'a çevirir, izinsiz yerde her şey DENY. `Board`: plan kendiliğinden onaylanır, soru önce yönetici/koordinatöre, sonra
   `AUTONOMY_ANSWER` ile görevliye döner; izinsiz depoda hedef açılmaz. Panel: Ayarlar > Otonom mod.
+- Model sırası: `AgentDto.fallbackModels`, `opencode/ModelChain.kt` (kota/hız sınırı hatasını tanır, modeli dinlendirir).
+  `OpenCodeManager.withModelChain` sıradaki modele geçer, hepsi dinlenirken `AllKeysLimitedException` (pano başka hesaba verir).
+  `GET /agents/{id}/model-chain`, MCP `set_model_order`, panelde hesap menüsü > Model sırası.
 - Model listesi: `Daemon.agentModels` (`GET /agents/{id}/models`) ve `Daemon.keyModels` (`GET /keys/{id}/models`); `LlmClient.listModels`.
 
 ## Sıradaki adımlar
@@ -41,7 +44,7 @@ Günlükte yalnızca son 10 satır tutulur.
 - [ ] 6. Yapay zekâ rolleri ve akış (koordinatör/görevli, akışı kullanıcının seçtiği yapay zekâ kurar): ayrı iş.
 
 ## Yapılacaklar: ücretsiz OpenCode modelleriyle koordinasyon (onay bekliyor)
-Araştırma bitti, kod yazılmadı. Plan belgesi: https://claude.ai/artifact/QUr1J63q34aRYj35RihjWb
+Not (2026-12-19): kullanıcının otonom mod isteğiyle model sırası (yedek modeller, kota dinlenmesi) eklendi; aşağıdaki PR 2-4 hâlâ açık. Plan belgesi: https://claude.ai/artifact/QUr1J63q34aRYj35RihjWb
 Hedef: OpenCode'un ücretsiz modellerinin tamamı güçlüden zayıfa sıralanır. Koordinatör bunları aynı anda görevlendirip çalıştırır, görevler playbook ile de yürütülebilir. Gemini erişimi tamamen kalkar.
 Başlamadan önce kullanıcıdan onay al. Her madde ayrı PR'dır, sıra şöyledir:
 - [ ] PR 1, Gemini'yi kaldır: `AgentKind.GEMINI`, `GeminiClient`, OpenCode'a Gemini anahtarı bağlama (`withGeminiKey`, `gemini.key`), panelde `GeminiKeyPicker` ve Gemini seçenekleri, Gemini CLI ve Antigravity rehberleri, testler ve belgeler.
@@ -64,6 +67,7 @@ Big Pickle, Tidepool, Iceman, Flint, Jev ve SubQ için puan yok. Liste sık değ
 - Gemini CLI ve Antigravity rehberi Termux'ta kaldı (Gemini CLI saf Node.js, Termux'ta genelde kurulur). Daemon bu araçları çalıştırmıyor.
 
 ## Günlük (en yeni üstte)
+- 2026-12-19: Model sırası: OpenCode hesabında yedek modeller, kotaya takılan model dinlenir, iş sıradakiyle sürer; koordinatör `set_model_order` ile sıralar.
 - 2026-12-19: Otonom mod: soru yok, yalnızca izinli depolar, web'den bilgi okuma. Sıradaki: sağlayıcıları kota bitene kadar sırayla kullanma,
   OpenCode'un plan yükleyebilmesi (MCP), promptlardan öğrenip ortamı geliştiren döngü (kullanıcı istedi, ayrı PR'lar).
 - 2026-12-17: Ücretsiz OpenCode modelleriyle koordinasyon araştırıldı; plan "Yapılacaklar" bölümünde, kod yazılmadı.
@@ -75,4 +79,3 @@ Big Pickle, Tidepool, Iceman, Flint, Jev ve SubQ için puan yok. Liste sık değ
 - 2026-12-17: OpenCode klonlanan depoyu görmüyordu: hesapta çalışma alanı yoktu ve sohbet eski klasördeki oturumu sürdürüyordu.
   Yeni çalışma alanı boştaki hesaplara veriliyor, sohbet oturumu klasöre bağlı (`ChatSession`). OpenCode rehberi genişletildi.
 - 2026-12-17: Yapay zekâ akışları: koordinatör akışı kurar, roller (yönetici, görevli, inceleyici) atar; panelde koordinatör seçimi ve rol görünümü.
-- 2026-12-17: Kullanıcı telefonda Ubuntu kurulumunun çalıştığını doğruladı. Codex de kurulumla Ubuntu'ya kuruluyor (`~/.ocder/bin/codex`).

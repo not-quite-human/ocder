@@ -54,7 +54,10 @@ class Planner(private val runtime: AgentRuntime, private val maxTasks: Int = 30)
             appendLine("""{"tasks":[{"id":"t1","title":"kısa başlık","body":"ne yapılacağı, kabul ölçütleri","type":"code|test|docs|refactor","deps":["önce bitmesi gereken görev id'leri"],"files":["dokunulacak tahmini dosyalar"]}]}""")
         } else {
             appendLine("AJANLAR (id · ad · tür · model):")
-            roster.forEach { a -> appendLine("- ${a.id} · ${a.name} · ${a.kind}${a.model.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""}${if (a.id == leadAgentId) " (sen)" else ""}") }
+            roster.forEach { a ->
+                val models = (listOf(a.model) + a.fallbackModels).filter { it.isNotBlank() }.joinToString(" > ")
+                appendLine("- ${a.id} · ${a.name} · ${a.kind}${models.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""}${if (a.id == leadAgentId) " (sen)" else ""}")
+            }
             appendLine()
             appendLine("ROLLER:")
             appendLine("- COORDINATOR: sensin ($leadAgentId). Başka ajana bu rolü verme.")

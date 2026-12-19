@@ -225,6 +225,7 @@ private fun Route.agents(d: Daemon) = route("/agents") {
         call.respond(d.transcript.list(call.id(), before, limit))
     }
     get("/{id}/models") { call.respond(d.agentModels(call.id())) }
+    get("/{id}/model-chain") { call.respond(d.opencode.modelChain(call.id())) }
     delete("/{id}/transcript") { d.transcript.clear(call.id()); call.respond(HttpStatusCode.NoContent) }
     post("/{id}/start") { d.opencode.start(call.id()); call.respond(HttpStatusCode.NoContent) }
     post("/{id}/stop") { val id = call.id(); d.claude.abortChat(id); d.opencode.stop(id); call.respond(HttpStatusCode.NoContent) }

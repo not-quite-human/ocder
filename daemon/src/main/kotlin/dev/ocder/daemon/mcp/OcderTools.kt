@@ -55,10 +55,23 @@ object OcderTools {
             val ag = d.opencode.list()
             val names = ag.associate { it.id to it.name }
             buildString {
-                ag.forEach { appendLine("${it.id} · ${it.name} · ${it.kind} ${it.model.ifBlank { "" }} · ${it.state}") }
+                ag.forEach { a ->
+                    val chain = d.opencode.models.models(a).joinToString(" > ") { it.ifBlank { "varsayılan" } }
+                    val lim = d.opencode.models.limited(a).keys.joinToString(", ") { it.ifBlank { "varsayılan" } }
+                    appendLine("${a.id} · ${a.name} · ${a.kind} · $chain · ${a.state}${if (lim.isNotEmpty()) " · kotada: $lim" else ""}")
+                }
                 appendLine("Roller:")
                 d.router.list().forEach { r -> appendLine("${r.id} (${r.name}): ${r.agentIds.joinToString(" > ") { names[it] ?: it }.ifEmpty { "hedefin üyeleri" }}") }
             }.trimEnd()
+        },
+
+        McpTool("set_model_order", "OpenCode hesabının model sırasını kurar: ilk model ana model, gerisi kotaya takılınca sırayla denenen yedekler. " +
+            "Modeller `sağlayıcı/model` biçimindedir (list_agents ve hesabın `opencode models` listesi). Güçlüden zayıfa ya da ucuzdan pahalıya sırala.",
+            schema("agentId" to str("OpenCode hesabı"), "models" to strList("Sıralı modeller, en az bir"), required = listOf("agentId", "models"))) { a, _ ->
+            val list = dev.ocder.daemon.opencode.OpenCodeManager.cleanModels(a.strList("models"))
+            require(list.isNotEmpty()) { "en az bir model gerekli" }
+            val n = d.opencode.update(a.need("agentId"), dev.ocder.shared.AgentPatch(model = list.first(), fallbackModels = list.drop(1)))
+            "Sıra: ${d.opencode.models.models(n).joinToString(" > ")}"
         },
 
         McpTool("list_workspaces", "Çalışma alanları (klasör ya da GitHub deposu).", schema()) { _, _ ->

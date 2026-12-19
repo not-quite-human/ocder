@@ -211,4 +211,14 @@ class UiLogicTest {
         assertFalse(canEnableAutonomy(off))
         assertTrue(autonomySummary(off).startsWith("Kapalı"))
     }
+
+    @Test fun modelOrderAndMoves() {
+        assertEquals(listOf("a/x", "b/y"), modelOrder(" a/x", listOf("b/y", "a/x", "")))
+        assertEquals(listOf("b/y"), modelOrder("", listOf("b/y")))
+        assertEquals(listOf(2, 1, 3), moveItem(listOf(1, 2, 3), 1, -1))
+        assertEquals(listOf(1, 2, 3), moveItem(listOf(1, 2, 3), 0, -1))
+        assertEquals(listOf(1, 3, 2), moveItem(listOf(1, 2, 3), 1, 1))
+        assertEquals("5 dk", cooldownLabel(4 * 60_000 + 1))
+        assertEquals("6 sa", cooldownLabel(6 * 3_600_000L))
+    }
 }
