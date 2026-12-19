@@ -56,6 +56,9 @@ private data class SessionCtx(val agentId: String, val root: File, val taskId: S
  * OpenCode hesapları: her biri ayrı XDG dizinleri, ayrı `opencode serve` süreci
  * (127.0.0.1, boş port, rastgele parola ile Basic auth).
  */
+/** OpenCode hesabının Ocder MCP'ye bağlanma bilgisi. */
+data class McpAccess(val url: String, val token: String)
+
 class OpenCodeManager(
     private val paths: OcderPaths,
     private val db: Db,
@@ -70,6 +73,8 @@ class OpenCodeManager(
     private val checkKeys: (AgentKind, List<String>) -> Unit = { k, ids -> require(k == AgentKind.OPENCODE && ids.isEmpty()) { "API sağlayıcıları desteklenmiyor" } },
     /** Hesaba bağlı Gemini (Google AI Studio) anahtarının değeri; OpenCode'un `google` sağlayıcısına verilir. */
     private val geminiKey: (AgentDto) -> String? = { null },
+    /** Ocder MCP'ye bağlanma: adres ve hesaba özel token. null: hesap Ocder araçlarını görmez. */
+    private val mcpAccess: (agentId: String) -> McpAccess? = { null },
 ) : AgentRuntime {
     val agents = db.table("agents", AgentDto.serializer()) { it.id }
     /** Model sırası ve kotaya takılan modellerin dinlenmesi. */
@@ -173,9 +178,32 @@ class OpenCodeManager(
             put("external_directory", "deny"); put("doom_loop", "ask")
         }
         val merged = JsonObject(
-            withGeminiKey(id, existing) + ("permission" to permission) + ("autoupdate" to kotlinx.serialization.json.JsonPrimitive(false)),
+            withOcderMcp(id, withGeminiKey(id, existing)) + ("permission" to permission) + ("autoupdate" to kotlinx.serialization.json.JsonPrimitive(false)),
         )
         f.writeText(OcderJson.encodeToString(JsonObject.serializer(), merged))
+    }
+
+    /**
+     * Ocder araçları (MCP): OpenCode'daki yapay zekâ plan yükleyebilir (create_goal, split_goal), playbook yazabilir,
+     * model sırasını kurabilir. Token hesabın klasöründe 600 izinli dosyada durur, opencode.json `{file:…}` ile okur.
+     */
+    private fun withOcderMcp(id: String, cfg: JsonObject): JsonObject {
+        val file = File(paths.account(id), "ocder-mcp.token")
+        val servers = cfg["mcp"] as? JsonObject ?: JsonObject(emptyMap())
+        val access = mcpAccess(id)
+        if (access == null) {
+            file.delete()
+            val n = JsonObject(servers - MCP_NAME)
+            return JsonObject(if (n.isEmpty()) cfg - "mcp" else cfg + ("mcp" to n))
+        }
+        writeSecret(file, access.token)
+        val ocder = buildJsonObject {
+            put("type", "remote")
+            put("url", access.url)
+            put("enabled", true)
+            put("headers", buildJsonObject { put("Authorization", "Bearer {file:${file.path}}") })
+        }
+        return JsonObject(cfg + ("mcp" to JsonObject(servers + (MCP_NAME to ocder))))
     }
 
     /**
@@ -433,6 +461,8 @@ class OpenCodeManager(
     }
 
     companion object {
+        const val MCP_NAME = "ocder"
+
         /** Yedek model listesi: `sağlayıcı/model` biçiminde, tekrarsız, en fazla 20. */
         fun cleanModels(l: List<String>): List<String> {
             val out = l.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
