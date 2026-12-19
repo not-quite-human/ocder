@@ -592,6 +592,15 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
         runCatching { api.mcpInfo() }.onSuccess { m -> _state.update { it.copy(mcp = m) } }
         runCatching { api.autonomy() }.onSuccess { a -> _state.update { it.copy(autonomy = a) } }
     }
+    /** Geliştir ayarını hemen kaydeder (ekranda görünen değer anında değişir). */
+    fun saveDevelop(d: dev.ocder.shared.DevelopDto) {
+        _state.update { it.copy(develop = d) }
+        run(null) { val n = api.putDevelop(d); _state.update { it.copy(develop = n) } }
+    }
+    /** "Geliştir" düğmesi: ayarı açar ve hemen bir çalıştırma başlatır. */
+    fun runDevelop(d: dev.ocder.shared.DevelopDto) = run("Geliştirme başlıyor…") {
+        api.runDevelop(d); say("Geliştirme başladı. Ayrıntı için Akış'a bakabilirsin.")
+    }
     fun saveAutonomy(a: dev.ocder.shared.AutonomyDto) = run(null) {
         val n = api.putAutonomy(a); _state.update { it.copy(autonomy = n) }
     }
