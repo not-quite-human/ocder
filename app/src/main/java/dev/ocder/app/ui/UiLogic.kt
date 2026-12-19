@@ -1,5 +1,6 @@
 package dev.ocder.app.ui
 
+import dev.ocder.shared.AgentDto
 import dev.ocder.shared.AgentState
 import dev.ocder.shared.AutonomyDto
 import dev.ocder.shared.ChatEntryDto
