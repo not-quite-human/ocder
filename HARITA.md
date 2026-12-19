@@ -53,7 +53,7 @@ Kısaltmalar: `app/…` = `app/src/main/java/dev/ocder/app/`, `daemon/…` = `da
 | `daemon/…/ChatSession.kt` | Doğrudan sohbet oturumunu açıldığı klasöre bağlar |
 | `daemon/…/Proc.kt` | Süreç çalıştırma (argv) |
 | `daemon/…/Doctor.kt` | Sistem kontrolü (`GET /doctor`, `ocder doctor`) |
-| `daemon/…/opencode/` | OpenCode sunucularını yönetme ve istemcisi |
+| `daemon/…/opencode/` | OpenCode sunucularını yönetme ve istemcisi; `ModelChain.kt` model sırası ve kota dinlenmesi |
 | `daemon/…/claude/` | Claude Code çalıştırma, baş yönetici, izin aracı |
 | `daemon/…/provider/` | API sağlayıcıları (Gemini, OpenAI, Anthropic), anahtarlar, hız sınırı |
 | `daemon/…/board/` | Pano: planlama, görev kuyruğu, PR hattı |

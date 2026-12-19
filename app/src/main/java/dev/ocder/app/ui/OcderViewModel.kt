@@ -87,6 +87,8 @@ data class UiState(
     val keyModels: Map<String, List<String>> = emptyMap(),
     /** Hesap kimliğine göre platformun modelleri (model seçme ekranı) ve yüklenmekte olan hesap. */
     val agentModels: Map<String, List<String>> = emptyMap(),
+    /** Hesabın şu an kotaya takılıp dinlenen modelleri (kalan süre, ms). */
+    val limitedModels: Map<String, Map<String, Long>> = emptyMap(),
     val modelsLoading: String? = null,
     val rulesMap: RulesMapDto? = null,
     val terminal: Map<String, List<TermLine>> = emptyMap(),
@@ -512,6 +514,12 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
     // --- Faz 2: anahtarlar, yönlendirme, bütçe ---
     fun addKey(k: NewApiKey) = run("Anahtar kaydediliyor…") { api.addKey(k); refreshAll(); say("Anahtar şifreli olarak kaydedildi.") }
     fun deleteKey(id: String) = run(null) { api.deleteKey(id); refreshAll() }
+    fun loadModelChain(id: String) = run(null) {
+        val c = api.modelChain(id); _state.update { it.copy(limitedModels = it.limitedModels + (id to c.limited)) }
+    }
+    /** Model sırasını kaydeder: ilk model ana model, gerisi yedek. */
+    fun saveModelOrder(id: String, order: List<String>) =
+        updateAgent(id, AgentPatch(model = order.firstOrNull() ?: "", fallbackModels = order.drop(1)))
     /** Hesabın platformuna göre seçilebilecek modeller. */
     fun loadAgentModels(id: String) = run(null) {
         _state.update { it.copy(modelsLoading = id) }

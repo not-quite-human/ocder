@@ -191,6 +191,7 @@ class DaemonClient(private val token: () -> String?) {
     suspend fun updateKey(id: String, p: ApiKeyPatch) = patchJson("/keys/$id", p, ApiKeyPatch.serializer(), ApiKeyDto.serializer())
     suspend fun deleteKey(id: String) = delete("/keys/$id")
 
+    suspend fun modelChain(id: String) = get("/agents/$id/model-chain", dev.ocder.shared.ModelChainDto.serializer())
     suspend fun agentModels(id: String) = get("/agents/$id/models", ListSerializer(String.serializer()))
     suspend fun keyModels(id: String) = get("/keys/$id/models", ListSerializer(String.serializer()))
     suspend fun rules() = get("/rules", ListSerializer(RuleDto.serializer()))

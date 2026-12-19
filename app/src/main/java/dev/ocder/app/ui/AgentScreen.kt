@@ -95,6 +95,7 @@ fun AgentScreen(vm: OcderViewModel, st: UiState, onNew: () -> Unit) {
     var confirmClear by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var pickModel by remember { mutableStateOf(false) }
+    var orderOpen by remember { mutableStateOf(false) }
     var filter by rememberSaveable { mutableStateOf(ChatFilter.ALL) }
     LaunchedEffect(a.id, st.conn) { if (st.conn == Conn.ONLINE) vm.loadChat(a.id) }
     val all = st.chats[a.id].orEmpty()
@@ -116,7 +117,7 @@ fun AgentScreen(vm: OcderViewModel, st: UiState, onNew: () -> Unit) {
                 Column(Modifier.weight(1f)) {
                     Text(a.name, style = MaterialTheme.typography.headlineSmall)
                     Text(
-                        "${kindLabel(a.kind)} · ${a.model.ifBlank { "varsayılan model" }} · ${st.workspaces.firstOrNull { it.id == a.workspaceId }?.name ?: "çalışma alanı yok"}",
+                        "${kindLabel(a.kind)} · ${a.model.ifBlank { "varsayılan model" }}${if (a.fallbackModels.isNotEmpty()) " +${a.fallbackModels.size} yedek" else ""} · ${st.workspaces.firstOrNull { it.id == a.workspaceId }?.name ?: "çalışma alanı yok"}",
                         style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -124,6 +125,9 @@ fun AgentScreen(vm: OcderViewModel, st: UiState, onNew: () -> Unit) {
                     IconButton(onClick = { menu = true }) { Icon(OcderIcons.More, "Hesap işlemleri") }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         if (a.kind == AgentKind.OPENCODE) DropdownMenuItem(text = { Text("Termux'ta giriş yap") }, onClick = { menu = false; vm.loginInTermux(a.id) })
+                        if (a.kind == AgentKind.OPENCODE) DropdownMenuItem(text = { Text("Model sırası") }, onClick = {
+                            menu = false; orderOpen = true; vm.loadModelChain(a.id); if (st.agentModels[a.id] == null) vm.loadAgentModels(a.id)
+                        })
                         if (a.kind == AgentKind.CLAUDE_CODE) DropdownMenuItem(text = { Text("Termux'ta giriş yap") }, onClick = { menu = false; vm.claudeLoginInTermux(a.id) })
                         DropdownMenuItem(text = { Text("Düzenle") }, leadingIcon = { Icon(OcderIcons.Edit, null) }, onClick = { menu = false; edit = true })
                         DropdownMenuItem(text = { Text("Sohbeti temizle") }, leadingIcon = { Icon(OcderIcons.Close, null) }, onClick = { menu = false; confirmClear = true })
@@ -231,6 +235,13 @@ fun AgentScreen(vm: OcderViewModel, st: UiState, onNew: () -> Unit) {
         text = { Text("Hesabın Ocder kaydı ve OpenCode ortamı (giriş bilgileri dahil) silinir. Geri alınamaz.") },
         confirmButton = { TextButton(onClick = { vm.deleteAgent(a.id); confirmDelete = false }) { Text("Sil") } },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Vazgeç") } },
+    )
+    if (orderOpen) ModelOrderDialog(
+        a.name, modelOrder(a.model, a.fallbackModels), st.limitedModels[a.id].orEmpty(),
+        models = st.agentModels[a.id], loading = st.modelsLoading == a.id,
+        onRefresh = { vm.loadAgentModels(a.id) },
+        onSave = { vm.saveModelOrder(a.id, it); orderOpen = false },
+        onDismiss = { orderOpen = false },
     )
     if (pickModel) ModelPickerDialog(
         a.kind, a.model, st.agentModels[a.id], loading = st.modelsLoading == a.id,

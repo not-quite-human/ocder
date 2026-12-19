@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -100,4 +101,61 @@ private fun ModelRow(name: String, sub: String?, selected: Boolean, onClick: () 
         }
         if (selected) Icon(OcderIcons.Check, "Seçili", tint = MaterialTheme.colorScheme.primary)
     }
+}
+
+/**
+ * OpenCode model sırası: ilk model ana model, gerisi kotaya ya da hız sınırına takılınca sırayla denenen yedekler.
+ * [limited] şu an dinlenen modeller ve kalan süreleri.
+ */
+@Composable
+fun ModelOrderDialog(
+    agentName: String,
+    initial: List<String>,
+    limited: Map<String, Long>,
+    models: List<String>?,
+    loading: Boolean,
+    onRefresh: () -> Unit,
+    onSave: (List<String>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var order by remember(initial) { mutableStateOf(initial) }
+    var adding by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            TitleWithInfo(
+                "Model sırası", "Model sırası",
+                "$agentName önce ilk modeli kullanır. Model kotaya ya da hız sınırına takılınca bir süre dinlenir ve iş sıradaki modelle " +
+                    "sürer; böylece her sağlayıcı kotası bitene kadar kullanılır. Hepsi dinlenirken görev başka hesaba geçer. " +
+                    "Koordinatör de bu sırayı Ocder araçlarıyla (set_model_order) değiştirebilir.",
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (order.isEmpty()) Text("Sıra boş: OpenCode'un varsayılan modeli kullanılır.", style = MaterialTheme.typography.bodySmall)
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
+                    items(order.size, key = { order[it] }) { i ->
+                        val m = order[i]
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("${i + 1}. $m", style = MaterialTheme.typography.bodyMedium.copy(fontFamily = OcderMono))
+                                limited[m]?.let { Text("kotada, ${cooldownLabel(it)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                            }
+                            IconButton(enabled = i > 0, onClick = { order = moveItem(order, i, -1) }) { Icon(OcderIcons.ChevronUp, "Yukarı") }
+                            IconButton(enabled = i < order.lastIndex, onClick = { order = moveItem(order, i, 1) }) { Icon(OcderIcons.ChevronDown, "Aşağı") }
+                            IconButton(onClick = { order = order - m }) { Icon(OcderIcons.Close, "Çıkar") }
+                        }
+                    }
+                }
+                TextButton(onClick = { adding = true }) { Icon(OcderIcons.Add, null); Text("Model ekle") }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(order) }) { Text("Kaydet") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } },
+    )
+    if (adding) ModelPickerDialog(
+        AgentKind.OPENCODE, "", models, loading, onRefresh,
+        onPick = { m -> if (m.isNotBlank()) order = modelOrder("", order + m); adding = false },
+        onDismiss = { adding = false },
+    )
 }

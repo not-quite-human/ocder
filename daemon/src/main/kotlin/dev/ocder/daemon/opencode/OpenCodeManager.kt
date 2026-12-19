@@ -18,6 +18,8 @@ import dev.ocder.shared.AgentDto
 import dev.ocder.shared.AgentKind
 import dev.ocder.shared.AgentPatch
 import dev.ocder.shared.AgentState
+import dev.ocder.shared.ModelChainDto
+import dev.ocder.daemon.provider.AllKeysLimitedException
 import dev.ocder.shared.NewAgent
 import dev.ocder.shared.OcderJson
 import io.ktor.client.HttpClient
@@ -70,6 +72,8 @@ class OpenCodeManager(
     private val geminiKey: (AgentDto) -> String? = { null },
 ) : AgentRuntime {
     val agents = db.table("agents", AgentDto.serializer()) { it.id }
+    /** Model sırası ve kotaya takılan modellerin dinlenmesi. */
+    val models = ModelChain()
     private val running = ConcurrentHashMap<String, Running>()
     private val locks = ConcurrentHashMap<String, Mutex>()
     private val sessions = ConcurrentHashMap<String, SessionCtx>()
@@ -107,12 +111,14 @@ class OpenCodeManager(
         patch.name?.let { n -> require(agents.all().none { it.id != id && it.name.equals(n.trim(), true) }) { "bu ad kullanılıyor" } }
         val cur = agents.get(id) ?: throw NoSuchElementException("ajan yok")
         patch.keyIds?.let { checkKeys(cur.kind, it) }
+        if (!patch.fallbackModels.isNullOrEmpty()) require(cur.kind == AgentKind.OPENCODE) { "yedek modeller yalnızca OpenCode hesaplarında" }
         if (cur.kind != AgentKind.OPENCODE && cur.kind != AgentKind.CLAUDE_CODE) patch.model?.let { require(it.isNotBlank()) { "model gerekli" } }
         val a = agents.update(id) {
             val n = it.copy(
                 name = patch.name?.trim() ?: it.name, model = patch.model?.trim() ?: it.model, workspaceId = patch.workspaceId ?: it.workspaceId, keyIds = patch.keyIds ?: it.keyIds,
                 inputPricePerM = patch.inputPricePerM ?: it.inputPricePerM, outputPricePerM = patch.outputPricePerM ?: it.outputPricePerM,
                 dailyTokenLimit = patch.dailyTokenLimit ?: it.dailyTokenLimit, dailyCostLimit = patch.dailyCostLimit ?: it.dailyCostLimit,
+                fallbackModels = patch.fallbackModels?.let { l -> cleanModels(l) } ?: it.fallbackModels,
             )
             checkPrices(n.inputPricePerM, n.outputPricePerM, n.dailyTokenLimit, n.dailyCostLimit)
             n
@@ -289,12 +295,16 @@ class OpenCodeManager(
     override suspend fun run(agentId: String, root: File, title: String, prompt: String, taskId: String?, timeoutMs: Long, readOnly: Boolean): PromptResult {
         val agent = agents.get(agentId) ?: throw NoSuchElementException("ajan yok")
         val client = ensureStarted(agentId)
-        val sessionId = client.createSession(root.path, title.take(80))
-        sessions[sessionId] = SessionCtx(agentId, root, taskId, readOnly)
-        taskId?.let { taskSessions[it] = agentId to sessionId }
         setState(agentId, AgentState.BUSY)
         return try {
-            client.prompt(sessionId, root.path, prompt, agent.model.ifBlank { null }, timeoutMs)
+            // Model sırası: kotaya takılan model dinlenir, iş yeni oturumda sıradaki modelle sürer.
+            withModelChain(agent) { model, carried ->
+                val sessionId = client.createSession(root.path, title.take(80))
+                sessions[sessionId] = SessionCtx(agentId, root, taskId, readOnly)
+                taskId?.let { taskSessions[it] = agentId to sessionId }
+                val text = if (carried == null) prompt else "$prompt\n\n(Önceki model kotaya takıldı: $carried. Çalışma dizinindeki değişiklikler duruyor; kaldığın yerden sürdür.)"
+                client.prompt(sessionId, root.path, text, model.ifBlank { null }, timeoutMs)
+            }
         } finally {
             taskId?.let { taskSessions.remove(it) }
             if (running.containsKey(agentId)) setState(agentId, AgentState.IDLE)
@@ -313,17 +323,50 @@ class OpenCodeManager(
         sessions[sid] = SessionCtx(agentId, root, null)
         setState(agentId, AgentState.BUSY)
         return try {
-            runCatching { client.prompt(sid, root.path, text, agent.model.ifBlank { null }, 30 * 60_000L) }.getOrElse { e ->
-                // Oturum OpenCode yeniden başladığı için kaybolmuş olabilir: bir kez yenisiyle dene.
-                if (e is OpenCodeException && e.message?.contains("404") == true) {
-                    val n = client.createSession(root.path, "Ocder sohbet").also { db.setSetting(key, ChatSession.encode(it, root.path)) }
-                    sessions[n] = SessionCtx(agentId, root, null)
-                    client.prompt(n, root.path, text, agent.model.ifBlank { null }, 30 * 60_000L)
-                } else throw e
-            }
+            try { withModelChain(agent) { model, _ ->
+                runCatching { client.prompt(sid, root.path, text, model.ifBlank { null }, 30 * 60_000L) }.getOrElse { e ->
+                    // Oturum OpenCode yeniden başladığı için kaybolmuş olabilir: bir kez yenisiyle dene.
+                    if (e is OpenCodeException && e.message?.contains("404") == true) {
+                        val n = client.createSession(root.path, "Ocder sohbet").also { db.setSetting(key, ChatSession.encode(it, root.path)) }
+                        sessions[n] = SessionCtx(agentId, root, null)
+                        client.prompt(n, root.path, text, model.ifBlank { null }, 30 * 60_000L)
+                    } else throw e
+                }
+            } } catch (e: AllKeysLimitedException) { PromptResult("", e.message) }
         } finally {
             if (running.containsKey(agentId)) setState(agentId, AgentState.IDLE)
         }
+    }
+
+    /**
+     * Hesabın model sırasını dener: kota ya da hız sınırı hatasında model dinlenir ve sıradakine geçilir.
+     * Hepsi dinlenmedeyse [AllKeysLimitedException]: pano görevi başka hesaba verir.
+     */
+    internal suspend fun withModelChain(agent: AgentDto, attempt: suspend (model: String, carriedError: String?) -> PromptResult): PromptResult {
+        val chain = models.available(agent)
+        if (chain.isEmpty()) throw AllKeysLimitedException(models.waitMs(agent), "${agent.name}: bütün modeller kotada")
+        var carried: String? = null
+        for ((i, m) in chain.withIndex()) {
+            val r = try { attempt(m, carried) } catch (e: OpenCodeException) {
+                if (ModelChain.cooldownMs(e.message) == null) throw e
+                PromptResult("", e.message)
+            }
+            val cd = if (r.error != null) ModelChain.cooldownMs(r.error) else null
+            if (cd == null) return r
+            models.markLimited(agent.id, m, cd)
+            val next = chain.getOrNull(i + 1)
+            events.emit("model.limited", "id" to agent.id, "model" to m.ifBlank { "varsayılan" }, "ms" to cd.toString(), "next" to next)
+            events.emit("notify", "level" to "info", "text" to "${agent.name}: ${m.ifBlank { "varsayılan model" }} kotaya takıldı" +
+                (next?.let { ", ${it.ifBlank { "varsayılan model" }} ile sürüyor" } ?: ""))
+            carried = r.error?.take(200)
+        }
+        throw AllKeysLimitedException(models.waitMs(agent), "${agent.name}: bütün modeller kotada (${carried ?: "-"})")
+    }
+
+    /** Hesabın model sırası ve dinlenen modeller. */
+    fun modelChain(agentId: String): ModelChainDto {
+        val a = agents.get(agentId) ?: throw NoSuchElementException("ajan yok")
+        return ModelChainDto(models.models(a), models.limited(a))
     }
 
     suspend fun abortChat(agentId: String) {
@@ -390,6 +433,15 @@ class OpenCodeManager(
     }
 
     companion object {
+        /** Yedek model listesi: `sağlayıcı/model` biçiminde, tekrarsız, en fazla 20. */
+        fun cleanModels(l: List<String>): List<String> {
+            val out = l.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            require(out.size <= 20) { "en fazla 20 yedek model" }
+            require(out.all { MODEL_RX.matches(it) }) { "model adı sağlayıcı/model biçiminde olmalı" }
+            return out
+        }
+        private val MODEL_RX = Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.:@\\[\\]/-]+$")
+
         private fun checkPrices(inP: Double, outP: Double, tok: Long, cost: Double) {
             require(listOf(inP, outP, cost).all { it >= 0.0 && it.isFinite() } && tok >= 0) { "fiyat ve sınırlar negatif olamaz" }
         }

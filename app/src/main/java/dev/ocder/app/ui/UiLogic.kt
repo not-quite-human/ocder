@@ -335,3 +335,20 @@ fun autonomySummary(a: AutonomyDto?): String = when {
     a == null || !a.enabled -> "Kapalı: riskli işlemler sana sorulur"
     else -> "Açık: ${a.workspaceIds.size} depoda soru sormadan çalışır"
 }
+
+/** Hesabın model sırası: ana model (boşsa yok sayılır) ve yedekler, tekrarsız. */
+fun modelOrder(model: String, fallbacks: List<String>): List<String> =
+    (listOf(model) + fallbacks).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+
+/** Listede bir öğeyi bir basamak yukarı (-1) ya da aşağı (+1) taşır; sınırda değişmez. */
+fun <T> moveItem(list: List<T>, index: Int, delta: Int): List<T> {
+    val to = index + delta
+    if (index !in list.indices || to !in list.indices) return list
+    return list.toMutableList().apply { add(to, removeAt(index)) }
+}
+
+/** Dinlenme süresi kısa metin: "12 dk", "3 sa". */
+fun cooldownLabel(ms: Long): String = when {
+    ms >= 3_600_000 -> "${(ms + 1_800_000) / 3_600_000} sa"
+    else -> "${((ms + 59_999) / 60_000).coerceAtLeast(1)} dk"
+}

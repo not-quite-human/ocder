@@ -36,6 +36,8 @@ data class AgentDto(
     val dailyCostLimit: Double = 0.0,
     /** 3.4 Claude Code ajanlarının son çıktısı (en fazla 2000 karakter). */
     val lastOutput: String? = null,
+    /** OpenCode: ana model kotaya ya da hız sınırına takılınca sırayla denenen yedek modeller (`sağlayıcı/model`). */
+    val fallbackModels: List<String> = emptyList(),
 )
 
 @Serializable
@@ -61,7 +63,12 @@ data class AgentPatch(
     val outputPricePerM: Double? = null,
     val dailyTokenLimit: Long? = null,
     val dailyCostLimit: Double? = null,
+    val fallbackModels: List<String>? = null,
 )
+
+/** Model sırası ve şu an kotaya takılıp dinlenen modeller (kalan süre, ms). */
+@Serializable
+data class ModelChainDto(val models: List<String>, val limited: Map<String, Long> = emptyMap())
 
 /** 2.5 Sağlayıcı API anahtarı: değer daemon'da şifreli durur, panele yalnızca ipucu (son 4 hane) gelir. */
 @Serializable

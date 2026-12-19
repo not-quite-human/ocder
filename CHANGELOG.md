@@ -2,6 +2,11 @@
 
 ## Yayınlanmamış
 
+### Model sırası: sağlayıcılar kota bitene kadar
+- OpenCode hesabında (menü > Model sırası) birden çok model sıralanabiliyor: ilk model ana model, gerisi yedek. Model kotaya ya da hız
+  sınırına takılınca bir süre dinleniyor ve iş sıradaki modelle sürüyor; hepsi dinlenirken görev başka hesaba geçiyor.
+- Koordinatör ve baş yönetici sırayı Ocder araçlarıyla (`set_model_order`) değiştirebiliyor; planlayıcı her hesabın model sırasını görüyor.
+
 ### Otonom mod
 - Ayarlar > Otonom mod: açıkken Ocder sana izin, plan onayı ya da soru sormuyor. Planlar kendiliğinden onaylanıyor; takılan görevi önce
   yönetici ya da koordinatör yanıtlıyor, o da yanıtlayamazsa görevli en makul seçeneği seçip devam ediyor.
