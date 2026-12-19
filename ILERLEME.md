@@ -35,6 +35,8 @@ Günlükte yalnızca son 10 satır tutulur.
   `GET /agents/{id}/model-chain`, MCP `set_model_order`, panelde hesap menüsü > Model sırası.
 - OpenCode hesapları Ocder MCP'ye bağlı: `OpenCodeManager.withOcderMcp` opencode.json'a `mcp.ocder` (remote) yazar, token
   `<hesap>/ocder-mcp.token` dosyasında (`{file:…}`), `Daemon.opencodeMcpToken` hesap başına LEAD kapsamlı oturum token'ı.
+- Kendini geliştirme: `playbook/SelfImprove.kt` (her gece GOAL adımı, `autoApprove`), `POST /playbooks/self-improve`, `Daemon.addSelfImprove`.
+  `{{son_istekler}}` = `Transcript.recentUser(20)` (`Playbooks.extraVars`). Panel: Otonom mod > "Her gece kendini geliştirsin".
 - Model listesi: `Daemon.agentModels` (`GET /agents/{id}/models`) ve `Daemon.keyModels` (`GET /keys/{id}/models`); `LlmClient.listModels`.
 
 ## Sıradaki adımlar
@@ -69,6 +71,7 @@ Big Pickle, Tidepool, Iceman, Flint, Jev ve SubQ için puan yok. Liste sık değ
 - Gemini CLI ve Antigravity rehberi Termux'ta kaldı (Gemini CLI saf Node.js, Termux'ta genelde kurulur). Daemon bu araçları çalıştırmıyor.
 
 ## Günlük (en yeni üstte)
+- 2026-12-19: "Ortamı geliştir" playbook'u: her gece son isteklere göre depoyu geliştirir (`{{son_istekler}}`).
 - 2026-12-19: OpenCode hesapları Ocder MCP'ye bağlandı: OpenCode'daki yapay zekâ plan ve playbook yükleyebiliyor.
 - 2026-12-19: Model sırası: OpenCode hesabında yedek modeller, kotaya takılan model dinlenir, iş sıradakiyle sürer; koordinatör `set_model_order` ile sıralar.
 - 2026-12-19: Otonom mod: soru yok, yalnızca izinli depolar, web'den bilgi okuma. Sıradaki: sağlayıcıları kota bitene kadar sırayla kullanma,
@@ -79,5 +82,3 @@ Big Pickle, Tidepool, Iceman, Flint, Jev ve SubQ için puan yok. Liste sık değ
 - 2026-12-17: Gemini AI Studio anahtarı: hesap açarken ekleme, anahtarı deneme ve modelleri listeleme; OpenCode'a Gemini anahtarı bağlama.
 - 2026-12-17: Ortak kurallar: bütün yapay zekâlara ve projelere, haritalı (her zaman / anahtar kelime / yalnızca harita); Ayarlar'da düzenlenir.
 - 2026-12-17: Sohbet ekranı geliştirildi: kalıcı kayıt, pano işleri ve araç adımları, Markdown, süzgeç, hesaplar arası geçiş.
-- 2026-12-17: OpenCode klonlanan depoyu görmüyordu: hesapta çalışma alanı yoktu ve sohbet eski klasördeki oturumu sürdürüyordu.
-  Yeni çalışma alanı boştaki hesaplara veriliyor, sohbet oturumu klasöre bağlı (`ChatSession`). OpenCode rehberi genişletildi.

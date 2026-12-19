@@ -2,6 +2,11 @@
 
 ## Yayınlanmamış
 
+### Ortam kendini geliştiriyor
+- Ayarlar > Otonom mod > "Her gece kendini geliştirsin": izinli her depo için "Ortamı geliştir" otomasyonu kuruluyor. Her gece 03.00'te
+  koordinatör son mesajlarına bakıyor, depoda yapılacak en faydalı 1-3 geliştirmeyi planlıyor ve görevliler yapıyor; plan beklemeden onaylanıyor.
+- Playbook istemlerinde yeni değişken: `{{son_istekler}}` (bütün hesaplarda yazdığın son 20 mesaj).
+
 ### OpenCode'daki yapay zekâ plan yükleyebiliyor
 - Her OpenCode hesabı Ocder araçlarına (MCP) kendiliğinden bağlanıyor. OpenCode'daki yapay zekâ hedef açıp planını yükleyebiliyor
   (`create_goal`, `split_goal`), playbook yazabiliyor ve model sırasını kurabiliyor. Otonom modda yüklenen plan hemen çalışıyor.

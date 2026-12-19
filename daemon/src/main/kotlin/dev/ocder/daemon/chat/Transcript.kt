@@ -59,6 +59,18 @@ class Transcript(private val db: Db, private val events: EventBus, private val k
         }
     }
 
+    /** Bütün hesaplarda kullanıcının yazdığı son [limit] mesaj, yeniden eskiye. */
+    fun recentUser(limit: Int = 20): List<ChatEntryDto> = synchronized(db) {
+        db.connection().prepareStatement(
+            "SELECT seq,agent_id,ts,text FROM chat_log WHERE kind=? ORDER BY seq DESC LIMIT ?",
+        ).use { ps ->
+            ps.setString(1, ChatKind.USER.name); ps.setInt(2, limit.coerceIn(1, 200))
+            ps.executeQuery().use { rs ->
+                buildList { while (rs.next()) add(ChatEntryDto(rs.getLong(1), rs.getString(2), rs.getLong(3), ChatKind.USER, rs.getString(4))) }
+            }
+        }
+    }
+
     fun clear(agentId: String) = db.tx { c ->
         c.prepareStatement("DELETE FROM chat_log WHERE agent_id=?").use { it.setString(1, agentId); it.executeUpdate() }
     }

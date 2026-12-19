@@ -125,6 +125,17 @@ private fun AutonomySection(vm: OcderViewModel, st: UiState) {
             androidx.compose.material3.Checkbox(checked = on, onCheckedChange = null)
         }
     }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        OutlinedButton(shape = MaterialTheme.shapes.small, enabled = a.workspaceIds.isNotEmpty(), onClick = { vm.addSelfImprove(a.workspaceIds) }) {
+            Text("Her gece kendini geliştirsin")
+        }
+        InfoButton(
+            "Ortamı geliştir",
+            "Seçili her depo için \"Ortamı geliştir\" otomasyonu kurulur. Her gece 03.00'te koordinatör senin son mesajlarına bakar, " +
+                "bu depoda yapılacak en faydalı 1-3 geliştirmeyi planlar ve görevliler yapar. Plan beklemeden onaylanır. " +
+                "Saati ve istemi Otomasyon ekranından değiştirebilir, kapatabilirsin.",
+        )
+    }
 }
 
 /** Tema, dinamik renk ve ekran görüntüsü engeli: hepsi panelde saklanır, daemon'a gitmez. */

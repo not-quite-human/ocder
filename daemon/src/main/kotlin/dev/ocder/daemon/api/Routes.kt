@@ -127,6 +127,10 @@ fun Application.ocderModule(d: Daemon) {
             get { call.respond(d.playbooks.list()) }
             post { call.respond(HttpStatusCode.Created, d.playbooks.create(call.receive<NewPlaybook>())) }
             // Yapay zekâ anlatılanı playbook'a çevirir; doğrulanır ama kaydedilmez (panel gösterir, kullanıcı kaydeder).
+            post("/self-improve") {
+                val r = call.receive<dev.ocder.shared.SelfImproveRequest>()
+                call.respond(d.addSelfImprove(r.workspaceId, r.agentId))
+            }
             post("/draft") {
                 val req = call.receive<dev.ocder.shared.PlaybookDraftRequest>()
                 val agent = d.opencode.agents.get(req.agentId) ?: throw NoSuchElementException("ajan yok")
