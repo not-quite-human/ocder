@@ -217,7 +217,7 @@ private fun Route.agents(d: Daemon) = route("/agents") {
     get { call.respond(d.opencode.list()) }
     post { call.respond(HttpStatusCode.Created, d.opencode.create(call.receive<NewAgent>())) }
     patch("/{id}") { call.respond(d.opencode.update(call.id(), call.receive<AgentPatch>())) }
-    delete("/{id}") { val id = call.id(); d.opencode.delete(id); d.router.forgetAgent(id); d.transcript.clear(id); call.respond(HttpStatusCode.NoContent) }
+    delete("/{id}") { val id = call.id(); d.opencode.delete(id); d.forgetOpencodeMcp(id); d.router.forgetAgent(id); d.transcript.clear(id); call.respond(HttpStatusCode.NoContent) }
     // Sohbet kaydı: eskiden yeniye; `before` ile daha eskisi istenir.
     get("/{id}/transcript") {
         val before = call.request.queryParameters["before"]?.toLongOrNull()

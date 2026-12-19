@@ -33,6 +33,8 @@ Günlükte yalnızca son 10 satır tutulur.
 - Model sırası: `AgentDto.fallbackModels`, `opencode/ModelChain.kt` (kota/hız sınırı hatasını tanır, modeli dinlendirir).
   `OpenCodeManager.withModelChain` sıradaki modele geçer, hepsi dinlenirken `AllKeysLimitedException` (pano başka hesaba verir).
   `GET /agents/{id}/model-chain`, MCP `set_model_order`, panelde hesap menüsü > Model sırası.
+- OpenCode hesapları Ocder MCP'ye bağlı: `OpenCodeManager.withOcderMcp` opencode.json'a `mcp.ocder` (remote) yazar, token
+  `<hesap>/ocder-mcp.token` dosyasında (`{file:…}`), `Daemon.opencodeMcpToken` hesap başına LEAD kapsamlı oturum token'ı.
 - Model listesi: `Daemon.agentModels` (`GET /agents/{id}/models`) ve `Daemon.keyModels` (`GET /keys/{id}/models`); `LlmClient.listModels`.
 
 ## Sıradaki adımlar
@@ -67,6 +69,7 @@ Big Pickle, Tidepool, Iceman, Flint, Jev ve SubQ için puan yok. Liste sık değ
 - Gemini CLI ve Antigravity rehberi Termux'ta kaldı (Gemini CLI saf Node.js, Termux'ta genelde kurulur). Daemon bu araçları çalıştırmıyor.
 
 ## Günlük (en yeni üstte)
+- 2026-12-19: OpenCode hesapları Ocder MCP'ye bağlandı: OpenCode'daki yapay zekâ plan ve playbook yükleyebiliyor.
 - 2026-12-19: Model sırası: OpenCode hesabında yedek modeller, kotaya takılan model dinlenir, iş sıradakiyle sürer; koordinatör `set_model_order` ile sıralar.
 - 2026-12-19: Otonom mod: soru yok, yalnızca izinli depolar, web'den bilgi okuma. Sıradaki: sağlayıcıları kota bitene kadar sırayla kullanma,
   OpenCode'un plan yükleyebilmesi (MCP), promptlardan öğrenip ortamı geliştiren döngü (kullanıcı istedi, ayrı PR'lar).
@@ -78,4 +81,3 @@ Big Pickle, Tidepool, Iceman, Flint, Jev ve SubQ için puan yok. Liste sık değ
 - 2026-12-17: Sohbet ekranı geliştirildi: kalıcı kayıt, pano işleri ve araç adımları, Markdown, süzgeç, hesaplar arası geçiş.
 - 2026-12-17: OpenCode klonlanan depoyu görmüyordu: hesapta çalışma alanı yoktu ve sohbet eski klasördeki oturumu sürdürüyordu.
   Yeni çalışma alanı boştaki hesaplara veriliyor, sohbet oturumu klasöre bağlı (`ChatSession`). OpenCode rehberi genişletildi.
-- 2026-12-17: Yapay zekâ akışları: koordinatör akışı kurar, roller (yönetici, görevli, inceleyici) atar; panelde koordinatör seçimi ve rol görünümü.

@@ -2,6 +2,10 @@
 
 ## Yayınlanmamış
 
+### OpenCode'daki yapay zekâ plan yükleyebiliyor
+- Her OpenCode hesabı Ocder araçlarına (MCP) kendiliğinden bağlanıyor. OpenCode'daki yapay zekâ hedef açıp planını yükleyebiliyor
+  (`create_goal`, `split_goal`), playbook yazabiliyor ve model sırasını kurabiliyor. Otonom modda yüklenen plan hemen çalışıyor.
+
 ### Model sırası: sağlayıcılar kota bitene kadar
 - OpenCode hesabında (menü > Model sırası) birden çok model sıralanabiliyor: ilk model ana model, gerisi yedek. Model kotaya ya da hız
   sınırına takılınca bir süre dinleniyor ve iş sıradaki modelle sürüyor; hepsi dinlenirken görev başka hesaba geçiyor.

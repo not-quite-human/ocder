@@ -70,7 +70,15 @@ class Daemon(val paths: OcderPaths, val version: String) : Closeable {
         workspaceRoot = { workspaces.root(it) },
         checkKeys = { k, ids -> keys.validate(k, ids) },
         geminiKey = { a -> a.keyIds.firstOrNull()?.let { keys.value(it) } },
+        mcpAccess = { id -> dev.ocder.daemon.opencode.McpAccess(mcpUrl(port), opencodeMcpToken(id)) },
     )
+    /** OpenCode hesaplarının Ocder MCP token'ları: daemon açık kaldıkça aynı kalır (çalışan OpenCode eskisini kullanır). */
+    private val opencodeMcpTokens = java.util.concurrent.ConcurrentHashMap<String, String>()
+    /** Hesap silinince MCP token'ı da geçersiz olur. */
+    fun forgetOpencodeMcp(agentId: String) { opencodeMcpTokens.remove(agentId)?.let { mcp.revoke(it) } }
+    private fun opencodeMcpToken(agentId: String): String = opencodeMcpTokens.getOrPut(agentId) {
+        mcp.issue(dev.ocder.daemon.mcp.McpCaller(dev.ocder.daemon.mcp.McpScope.LEAD, agentId))
+    }
     /** API sağlayıcı istemcileri (Gemini / Google AI Studio, OpenAI, Anthropic); model listesi için de kullanılır. */
     val llm: Map<AgentKind, dev.ocder.daemon.provider.LlmClient> =
         mapOf(AgentKind.GEMINI to GeminiClient(http), AgentKind.OPENAI to OpenAiClient(http), AgentKind.ANTHROPIC to AnthropicClient(http))
