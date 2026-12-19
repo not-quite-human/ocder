@@ -612,6 +612,10 @@ data class NewPlaybook(
     val catchUp: Boolean = true,
 )
 
+/** Depo için "Ortamı geliştir" playbook'u; [agentId] boşsa daemon koordinatörü kendisi seçer. */
+@Serializable
+data class SelfImproveRequest(val workspaceId: String, val agentId: String? = null)
+
 /** Yapay zekâya playbook yazdırma isteği: ne istendiği, yazacak hesap ve (düzenleme için) var olan playbook. */
 @Serializable
 data class PlaybookDraftRequest(

@@ -150,7 +150,21 @@ class Daemon(val paths: OcderPaths, val version: String) : Closeable {
         roleAgents = { router.roles.get(it)?.agentIds },
         workspaceExists = { workspaces.get(it) != null },
         testCommandOf = { workspaces.get(it)?.testCommand?.takeIf { c -> c.isNotBlank() } },
+        extraVars = { mapOf(dev.ocder.daemon.playbook.SelfImprove.VAR to dev.ocder.daemon.playbook.SelfImprove.render(transcript.recentUser(20))) },
     )
+
+    /**
+     * Depo için "Ortamı geliştir" playbook'unu kurar (varsa olanı döndürür). Koordinatör: verilen hesap, yoksa baş yönetici,
+     * o da yoksa ilk OpenCode hesabı.
+     */
+    fun addSelfImprove(workspaceId: String, agentId: String?): dev.ocder.shared.PlaybookDto {
+        require(workspaces.get(workspaceId) != null) { "çalışma alanı yok" }
+        playbooks.list().firstOrNull { it.name == dev.ocder.daemon.playbook.SelfImprove.NAME && it.workspaceId == workspaceId }?.let { return it }
+        val lead = agentId?.takeIf { opencode.agents.get(it) != null } ?: managerAgentId()
+            ?: opencode.list().firstOrNull { it.kind == AgentKind.OPENCODE }?.id
+            ?: throw IllegalArgumentException("önce bir OpenCode hesabı ekle")
+        return playbooks.create(dev.ocder.daemon.playbook.SelfImprove.playbook(workspaceId, lead))
+    }
 
     /** Yapay zekâya playbook yazdırma (panelde "Yapay zekâya yazdır"). */
     val playbookWriter = dev.ocder.daemon.playbook.PlaybookWriter(

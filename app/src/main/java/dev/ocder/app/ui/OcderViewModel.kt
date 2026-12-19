@@ -588,6 +588,11 @@ class OcderViewModel(app: Application) : AndroidViewModel(app) {
         runCatching { api.mcpInfo() }.onSuccess { m -> _state.update { it.copy(mcp = m) } }
         runCatching { api.autonomy() }.onSuccess { a -> _state.update { it.copy(autonomy = a) } }
     }
+    /** İzinli her depo için "Ortamı geliştir" playbook'unu kurar (varsa dokunmaz). */
+    fun addSelfImprove(workspaceIds: List<String>) = run("Kuruluyor…") {
+        workspaceIds.forEach { api.addSelfImprove(dev.ocder.shared.SelfImproveRequest(it)) }
+        refreshAll(); say("Her gece 03.00'te son isteklerine göre ortamı geliştirecek.")
+    }
     fun saveAutonomy(a: dev.ocder.shared.AutonomyDto) = run(null) {
         val n = api.putAutonomy(a); _state.update { it.copy(autonomy = n) }
     }

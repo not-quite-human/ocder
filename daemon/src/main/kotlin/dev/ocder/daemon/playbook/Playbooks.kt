@@ -58,6 +58,8 @@ class Playbooks(
     private val cfg: PlaybookConfig = PlaybookConfig(),
     private val zone: () -> ZoneId = { ZoneId.systemDefault() },
     private val nowMillis: () -> Long = System::currentTimeMillis,
+    /** Daemon'un verdiği ek değişkenler (ör. `{{son_istekler}}`); adım çalışırken hesaplanır. */
+    private val extraVars: () -> Map<String, String> = { emptyMap() },
 ) {
     val playbooks = db.table("playbooks", PlaybookDto.serializer()) { it.id }
     val runs = db.table("playbook_runs", RunDto.serializer()) { it.id }
@@ -283,7 +285,7 @@ class Playbooks(
             "çalışma_alanı" to (ws ?: ""),
             "görev.dal" to (cur.steps.take(i).lastOrNull { it.branch != null }?.branch ?: ""),
             "playbook" to p.name,
-        ))
+        ) + runCatching { extraVars() }.getOrDefault(emptyMap()))
         val prompt = Template.render(step.prompt, vars)
         val title = Template.render(step.title ?: "${p.name} · adım ${i + 1}", vars).take(200)
         if (sr.taskId == null && sr.goalId == null) {

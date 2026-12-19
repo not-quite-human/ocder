@@ -213,6 +213,8 @@ class DaemonClient(private val token: () -> String?) {
     suspend fun deletePlaybook(id: String) = delete("/playbooks/$id")
     /** Yapay zekâya playbook yazdırır; birkaç dakika sürebilir, sonuç kaydedilmez. */
     suspend fun draftPlaybook(r: PlaybookDraftRequest) = post("/playbooks/draft", r, PlaybookDraftRequest.serializer(), PlaybookDraftDto.serializer())!!
+    suspend fun addSelfImprove(r: dev.ocder.shared.SelfImproveRequest) =
+        post("/playbooks/self-improve", r, dev.ocder.shared.SelfImproveRequest.serializer(), PlaybookDto.serializer())!!
     suspend fun runPlaybook(id: String) = post<Unit, RunDto>("/playbooks/$id/run", null, null, RunDto.serializer())!!
     suspend fun playbookRuns() = get("/runs", ListSerializer(RunDto.serializer()))
     suspend fun stopRun(id: String) = postEmpty("/runs/$id/stop")
