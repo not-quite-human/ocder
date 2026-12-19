@@ -2,6 +2,12 @@
 
 ## Yayınlanmamış
 
+### Otonom mod
+- Ayarlar > Otonom mod: açıkken Ocder sana izin, plan onayı ya da soru sormuyor. Planlar kendiliğinden onaylanıyor; takılan görevi önce
+  yönetici ya da koordinatör yanıtlıyor, o da yanıtlayamazsa görevli en makul seçeneği seçip devam ediyor.
+- Yalnızca seçtiğin depolarda çalışıyor. Başka depoda hedef açılmıyor, başka her klasörde her işlem reddediliyor.
+- Ajanlar bilgi için web'e (ör. Wikipedia) bakabiliyor. Push, curl/wget, paket kurma, sudo ve depo dışına yazma otonom modda hiç çalışmıyor.
+
 ### Yapay zekâya playbook yazdırma
 - Otomasyon ekranında "Yazdır": ne istediğini yazıp bir hesap seçiyorsun, yapay zekâ adımları ve tetikleri kuruyor. Taslak
   düzenleyicide açılıyor; bakıp kaydediyorsun. Geçersiz taslağı yapay zekâ bir kez kendisi düzeltiyor. Dosyalara dokunmuyor.

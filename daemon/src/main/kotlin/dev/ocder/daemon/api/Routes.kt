@@ -170,6 +170,15 @@ fun Application.ocderModule(d: Daemon) {
                 call.respond(HttpStatusCode.NoContent)
             }
         }
+        route("/autonomy") {
+            get { call.respond(d.autonomy.get()) }
+            put {
+                val a = call.receive<dev.ocder.shared.AutonomyDto>()
+                require(a.workspaceIds.all { d.workspaces.get(it) != null }) { "bilinmeyen çalışma alanı" }
+                require(!a.enabled || a.workspaceIds.isNotEmpty()) { "otonom mod için en az bir depo seç" }
+                call.respond(d.autonomy.set(a))
+            }
+        }
         get("/handoff/{id}") { call.respond(d.handoff.forTask(call.id())) }
         route("/settings") {
             get { call.respond(mapOf("opencodeCmd" to d.opencodeCommand(), "ghCmd" to (d.db.setting("ghCmd") ?: "gh"), "claudeCmd" to d.claudeCommand(), "managerAgentId" to (d.managerAgentId() ?: ""))) }

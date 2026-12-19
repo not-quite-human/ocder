@@ -330,6 +330,13 @@ data class PlanDto(val goalId: String, val tasks: List<TaskDraft>, val flow: Lis
 @Serializable
 data class TaskPatch(val title: String? = null, val body: String? = null, val answer: String? = null)
 
+/**
+ * Otonom mod: açıkken kullanıcıya izin, plan onayı ya da soru gitmez. Ajanlar yalnızca [workspaceIds]
+ * çalışma alanlarında çalışır; başka her yerde her işlem reddedilir.
+ */
+@Serializable
+data class AutonomyDto(val enabled: Boolean = false, val workspaceIds: List<String> = emptyList())
+
 @Serializable
 data class ApprovalDto(
     val id: String,

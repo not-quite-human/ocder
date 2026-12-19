@@ -5,6 +5,7 @@ import dev.ocder.daemon.EventBus
 import dev.ocder.daemon.Log
 import dev.ocder.daemon.newId
 import dev.ocder.daemon.opencode.AgentRuntime
+import dev.ocder.daemon.policy.AutonomyScope
 import dev.ocder.daemon.provider.AllKeysLimitedException
 import dev.ocder.daemon.routing.Router
 import dev.ocder.daemon.workspace.MergeResult
@@ -44,6 +45,8 @@ data class BoardConfig(
     val handoffAfter: Int = 2,
     /** 3.5 Görev başına yöneticiye en fazla kaç soru danışılır. */
     val maxEscalations: Int = 2,
+    /** Otonom modda yönetici yanıtlayamayınca görevliye "kendin karar ver" yanıtı en fazla bu kadar daha verilir. */
+    val autoAnswers: Int = 3,
 )
 
 /**
@@ -72,6 +75,8 @@ class Board(
     private val clock: () -> Long = System::currentTimeMillis,
     /** Akış: koordinatöre gösterilecek ajanlar (id, ad, tür, model). Boşsa plan akışsız (eski düzen) yapılır. */
     private val roster: () -> List<AgentDto> = { emptyList() },
+    /** Otonom mod: çalışma alanının yeri (izinli depoda soru ve plan onayı yok, izinsiz depoda iş yok). */
+    private val autonomy: (String) -> AutonomyScope = { AutonomyScope.OFF },
 ) {
     val goals = db.table("goals", GoalDto.serializer()) { it.id }
     val tasks = db.table("tasks", TaskDto.serializer()) { it.id }
@@ -108,6 +113,7 @@ class Board(
     fun createGoal(req: NewGoal): GoalDto {
         require(req.title.isNotBlank() && req.text.isNotBlank()) { "başlık ve hedef metni gerekli" }
         require(workspaces.get(req.workspaceId) != null) { "çalışma alanı yok" }
+        requireAllowed(req.workspaceId)
         val members = (listOf(req.leadAgentId) + req.memberIds).distinct()
         require(members.all(agentExists)) { "bilinmeyen ajan" }
         val g = goals.put(GoalDto(newId(), req.title.trim(), req.text.trim(), req.workspaceId, req.leadAgentId, members, GoalState.DRAFT))
@@ -121,6 +127,7 @@ class Board(
      */
     fun createStepGoal(title: String, text: String, workspaceId: String, members: List<String>, role: String?, preferAgentId: String?): Pair<GoalDto, TaskDto> {
         require(workspaces.get(workspaceId) != null) { "çalışma alanı yok" }
+        requireAllowed(workspaceId)
         require(members.all(agentExists)) { "bilinmeyen ajan" }
         val lead = preferAgentId ?: members.firstOrNull() ?: ""
         val g = goals.put(GoalDto(newId(), title.take(200), text, workspaceId, lead, members, GoalState.RUNNING))
@@ -130,7 +137,21 @@ class Board(
         return g to t
     }
 
-    /** Lider ajana hedefi böldürür; sonuç onay bekler. */
+    private fun requireAllowed(workspaceId: String) =
+        require(autonomy(workspaceId) != AutonomyScope.FORBIDDEN) { "Otonom mod açık ve bu depoya izin verilmedi" }
+
+    private fun autonomous(goalId: String): Boolean = goals.get(goalId)?.let { autonomy(it.workspaceId) == AutonomyScope.ALLOWED } ?: false
+
+    /** Otonom modda plan kullanıcı onayı beklemeden kuyruğa girer; onaylanamazsa onay bekler ve nedeni nota yazılır. */
+    private fun autoApprove(goalId: String): GoalDto? {
+        if (!autonomous(goalId)) return null
+        return runCatching { approve(draft(goalId)) }.getOrElse { e ->
+            goals.update(goalId) { it.copy(note = "Otonom onay olmadı: ${e.message?.take(500)}") }
+            null
+        }
+    }
+
+    /** Lider ajana hedefi böldürür; sonuç onay bekler (otonom modda hemen onaylanır). */
     fun plan(goalId: String) {
         val g = goals.get(goalId) ?: throw NoSuchElementException("hedef yok")
         require(g.state == GoalState.DRAFT || g.state == GoalState.AWAITING_APPROVAL || g.state == GoalState.FAILED) { "hedef şu an planlanamaz" }
@@ -148,6 +169,7 @@ class Board(
                 drafts[g.id] = p
                 goals.update(g.id) { it.copy(state = GoalState.AWAITING_APPROVAL, note = null) }
                 events.emit("goal.planned", "id" to g.id, "count" to p.tasks.size.toString())
+                autoApprove(g.id)
             }.onFailure { e ->
                 goals.update(g.id) { it.copy(state = GoalState.DRAFT, note = "Plan üretilemedi: ${e.message?.take(2000)}") }
                 events.emit("goal.state", "id" to g.id, "state" to "DRAFT", "error" to e.message?.take(300))
@@ -167,7 +189,7 @@ class Board(
         drafts[g.id] = FlowPlan(list, planner.normalizeFlow(flow, g.leadAgentId, agentExists))
         val n = goals.put(g.copy(state = GoalState.AWAITING_APPROVAL, note = null))
         events.emit("goal.planned", "id" to g.id, "count" to list.size.toString())
-        return n
+        return autoApprove(g.id) ?: n
     }
 
     fun draft(goalId: String): PlanDto = drafts[goalId].let { PlanDto(goalId, it?.tasks ?: emptyList(), it?.flow ?: emptyList()) }
@@ -374,32 +396,42 @@ class Board(
 
     private fun attention(t: TaskDto, state: TaskState, text: String) {
         val esc = escalation
-        val manager = managerFor(t.goalId)
+        val auto = autonomous(t.goalId)
+        // Otonom modda yönetici yoksa koordinatör (hedefin lideri) yanıtlar.
+        val manager = managerFor(t.goalId) ?: goals.get(t.goalId)?.leadAgentId?.takeIf { auto && it.isNotBlank() && agentExists(it) }
         // 3.5: yönetici varsa (ve soran kendisi değilse) önce ona danışılır; kullanıcıya ancak o da karar veremezse gider.
         val consult = esc != null && manager != null && t.agentId != manager && t.escalations < cfg.maxEscalations
-        val n = tasks.put(t.copy(state = state, lastStatus = text.take(2000), updatedAt = now(), escalations = t.escalations + if (consult) 1 else 0))
+        // Otonom mod: danışılacak kimse yoksa görevli kendi kararını verir.
+        val self = !consult && auto && t.escalations < cfg.maxEscalations + cfg.autoAnswers
+        val n = tasks.put(t.copy(state = state, lastStatus = text.take(2000), updatedAt = now(), escalations = t.escalations + if (consult || self) 1 else 0))
         events.emit("task.state", "id" to t.id, "state" to state.name, "text" to text.take(500))
-        if (!consult) {
-            if (esc != null) esc.handoff(n, text)
-            else events.emit("notify", "level" to "attention", "taskId" to t.id, "text" to "${if (state == TaskState.BLOCKED) "Takıldı" else "Soru"}: ${t.title}")
-            return
-        }
+        if (self) { answer(n, AUTONOMY_ANSWER, "Otonom mod"); kick(); return }
+        if (!consult) { toUser(n, state, text); return }
         scope.launch {
             val g = goals.get(n.goalId) ?: return@launch
             val ws = workspaces.get(g.workspaceId) ?: return@launch
             val root = workspaces.worktreeDir(n.id).takeIf { File(it, ".git").exists() } ?: File(ws.path)
-            val answer = runCatching { esc!!.consult(n, g, text, root, manager) }.onFailure { Log.error("yönetici danışması", it) }.getOrNull()
+            val q = if (auto) "$text\n\n$AUTONOMY_MANAGER_NOTE" else text
+            val answer = runCatching { esc!!.consult(n, g, q, root, manager) }.onFailure { Log.error("yönetici danışması", it) }.getOrNull()
             val cur = tasks.get(n.id) ?: return@launch
             if (cur.state != state) return@launch // yönetici MCP ile zaten yanıtladı ya da kullanıcı müdahale etti
             if (answer != null) {
                 answer(cur, answer, "Baş yöneticinin yanıtı")
                 events.emit("notify", "level" to "info", "taskId" to cur.id, "text" to "Baş yönetici yanıtladı: ${cur.title}")
+            } else if (auto && cur.escalations < cfg.maxEscalations + cfg.autoAnswers) {
+                answer(tasks.put(cur.copy(escalations = cur.escalations + 1)), AUTONOMY_ANSWER, "Otonom mod")
             } else {
                 events.emit("notify", "level" to "attention", "taskId" to cur.id, "text" to "${if (state == TaskState.BLOCKED) "Takıldı" else "Soru"} (yönetici karar veremedi): ${cur.title}")
                 esc!!.handoff(cur, text)
             }
             kick()
         }
+    }
+
+    private fun toUser(n: TaskDto, state: TaskState, text: String) {
+        val esc = escalation
+        if (esc != null) esc.handoff(n, text)
+        else events.emit("notify", "level" to "attention", "taskId" to n.id, "text" to "${if (state == TaskState.BLOCKED) "Takıldı" else "Soru"}: ${n.title}")
     }
 
     private fun answer(t: TaskDto, text: String, who: String): TaskDto {
@@ -517,6 +549,7 @@ class Board(
         if (t.attempts > 0 && t.lastStatus != null) { appendLine(); appendLine("ÖNCEKİ DENEMEDEN NOT: ${t.lastStatus}") }
         appendLine()
         appendLine("Çalışma dizinin, '${ws.branch}' dalından açılmış '${workspaces.branchFor(t.id)}' dalıdır. Başka dala geçme, push yapma.")
+        if (autonomy(ws.id) == AutonomyScope.ALLOWED) appendLine(AUTONOMY_WORKER_NOTE)
         append(STATUS_INSTRUCTION)
     }
 
@@ -537,6 +570,17 @@ class Board(
 
     private fun now() = System.currentTimeMillis()
 }
+
+/** Otonom modda görevliye: kullanıcı yok, karar onda. */
+const val AUTONOMY_WORKER_NOTE = "OTONOM MOD: Kullanıcı yok, soru sorma. Belirsiz noktada en makul seçeneği seç, kararını kısaca yaz ve devam et. " +
+    "Bilgi gerekirse webfetch ile güvenilir kaynaklara (ör. Wikipedia, resmî belgeler) bak. Yalnızca bu çalışma dizininde çalışabilirsin."
+
+/** Otonom modda yöneticiye: kullanıcıya soru gitmez. */
+const val AUTONOMY_MANAGER_NOTE = "(Otonom mod: kullanıcıya soru gitmez. QUESTION yazma; gerekirse webfetch ile güvenilir kaynaklara bak ve kararı sen ver.)"
+
+/** Otonom modda kimse yanıtlayamayınca görevliye giden yanıt. */
+const val AUTONOMY_ANSWER = "Kullanıcı yok ve yanıt gelmeyecek. En makul seçeneği kendin seç, gerekirse webfetch ile güvenilir kaynaklara " +
+    "(ör. Wikipedia, resmî belgeler) bak, kararını yanıtında belirt ve görevi bitir. Gerçekten imkânsızsa nedenini yazıp BLOCKED bildir."
 
 fun flowRoleName(r: FlowRole): String = when (r) {
     FlowRole.COORDINATOR -> "Koordinatör"

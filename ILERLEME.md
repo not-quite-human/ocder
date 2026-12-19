@@ -27,6 +27,9 @@ Günlükte yalnızca son 10 satır tutulur.
 - İptal: `Board.cancel` (birleşmiş hariç her görev) ve `Board.cancelGoal` (`GoalState.CANCELLED`); iptal edilen görevi `fail`/`retryOrFail` ezmez.
 - Playbook yazdırma: `playbook/PlaybookWriter.kt` (`POST /playbooks/draft`, salt okunur çalıştırır, `Playbooks.check` ile doğrular, bir kez düzelttirir).
   MCP: `get_playbook`, `create_playbook` (kapalı başlar), `update_playbook`.
+- Otonom mod: `policy/Autonomy.kt` (`autonomy` ayarı, `GET/PUT /autonomy`). İzinli depoda `PermissionPolicy.decideAutonomous` ASK'ı
+  ALLOW/DENY'a çevirir, izinsiz yerde her şey DENY. `Board`: plan kendiliğinden onaylanır, soru önce yönetici/koordinatöre, sonra
+  `AUTONOMY_ANSWER` ile görevliye döner; izinsiz depoda hedef açılmaz. Panel: Ayarlar > Otonom mod.
 - Model listesi: `Daemon.agentModels` (`GET /agents/{id}/models`) ve `Daemon.keyModels` (`GET /keys/{id}/models`); `LlmClient.listModels`.
 
 ## Sıradaki adımlar
@@ -61,6 +64,8 @@ Big Pickle, Tidepool, Iceman, Flint, Jev ve SubQ için puan yok. Liste sık değ
 - Gemini CLI ve Antigravity rehberi Termux'ta kaldı (Gemini CLI saf Node.js, Termux'ta genelde kurulur). Daemon bu araçları çalıştırmıyor.
 
 ## Günlük (en yeni üstte)
+- 2026-12-19: Otonom mod: soru yok, yalnızca izinli depolar, web'den bilgi okuma. Sıradaki: sağlayıcıları kota bitene kadar sırayla kullanma,
+  OpenCode'un plan yükleyebilmesi (MCP), promptlardan öğrenip ortamı geliştiren döngü (kullanıcı istedi, ayrı PR'lar).
 - 2026-12-17: Ücretsiz OpenCode modelleriyle koordinasyon araştırıldı; plan "Yapılacaklar" bölümünde, kod yazılmadı.
 - 2026-12-17: Yapay zekâya playbook yazdırma (Otomasyon > Yazdır / Değiştir) ve MCP ile playbook oluşturma/güncelleme.
 - 2026-12-17: Görev ve hedef iptali; platforma özel model seçme ekranı (OpenCode, Claude Code, Gemini, OpenAI, Anthropic).
@@ -71,4 +76,3 @@ Big Pickle, Tidepool, Iceman, Flint, Jev ve SubQ için puan yok. Liste sık değ
   Yeni çalışma alanı boştaki hesaplara veriliyor, sohbet oturumu klasöre bağlı (`ChatSession`). OpenCode rehberi genişletildi.
 - 2026-12-17: Yapay zekâ akışları: koordinatör akışı kurar, roller (yönetici, görevli, inceleyici) atar; panelde koordinatör seçimi ve rol görünümü.
 - 2026-12-17: Kullanıcı telefonda Ubuntu kurulumunun çalıştığını doğruladı. Codex de kurulumla Ubuntu'ya kuruluyor (`~/.ocder/bin/codex`).
-- 2026-12-17: OpenCode ve Claude Code Ubuntu'ya (proot-distro) taşındı; glibc-runner kalktı. Termux betik testi başlatıcıları da denetliyor.

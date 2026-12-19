@@ -2,6 +2,7 @@ package dev.ocder.app.ui
 
 import dev.ocder.shared.AgentDto
 import dev.ocder.shared.AgentState
+import dev.ocder.shared.AutonomyDto
 import dev.ocder.shared.ChatEntryDto
 import dev.ocder.shared.ChatKind
 import dev.ocder.shared.FlowMemberDto
@@ -197,5 +198,17 @@ class UiLogicTest {
         assertEquals(ms, filterModels(ms, ""))
         assertEquals(listOf("google", "opencode", ""), groupModels(ms).map { it.first })
         assertEquals(2, groupModels(ms).first().second.size)
+    }
+
+    @Test fun autonomyRepoToggleAndSummary() {
+        val a = toggleAutonomyRepo(AutonomyDto(), "w1")
+        assertEquals(listOf("w1"), a.workspaceIds)
+        assertTrue(canEnableAutonomy(a))
+        val on = a.copy(enabled = true)
+        assertTrue(autonomySummary(on).startsWith("Açık: 1"))
+        val off = toggleAutonomyRepo(on, "w1")
+        assertFalse(off.enabled)
+        assertFalse(canEnableAutonomy(off))
+        assertTrue(autonomySummary(off).startsWith("Kapalı"))
     }
 }

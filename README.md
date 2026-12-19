@@ -12,6 +12,8 @@ Ayrıntılı plan: [YOL_HARITASI.md](YOL_HARITASI.md) · Tasarım: [docs/tasarim
   Sonrasını uygulama yürütür: boştaki hesaplara dağıtma, her göreve ayrı git dalı/worktree, test, birleştirme, yeniden deneme.
   Yapay zekâlar birbirine serbestçe mesaj atmaz; tüm koordinasyon uygulamanın kurallarıyla yapılır (token israfı yok).
 - **Onaylar:** riskli komutlar (silme, push, ağ, Ocder dışı klasör) bildirime "İzin ver / Reddet" olarak düşer.
+- **Otonom mod (Ayarlar):** açıkken hiçbir şey sorulmaz; planlar kendiliğinden onaylanır, takılan görevi yönetici ya da görevli kendisi çözer.
+  Ajanlar yalnızca seçtiğin depolarda çalışır; başka her yerde her işlem reddedilir.
 - **Claude'a devir:** takılan görev, telefondaki Claude uygulamasına hazır metinle gönderilir.
 - **GitHub:** birden çok hesap, tüm depolar tek listede, klonlama, derleme durumları. Siteye sadece giriş kodunu girmek için gidilir.
 - **Terminal:** hesabın çalışma alanında komut çalıştırma; etkileşimli iş için Termux oturumu.
@@ -60,6 +62,9 @@ Ayrıntılı plan: [YOL_HARITASI.md](YOL_HARITASI.md) · Tasarım: [docs/tasarim
 - Daemon sadece `127.0.0.1:7420`'i dinler; her istek Bearer token ister (sabit zamanlı karşılaştırma).
 - Panelin ağ ayarı sadece 127.0.0.1'e düz HTTP'ye izin verir; yedekleme kapalı.
 - Her OpenCode sunucusu rastgele port + rastgele parola ile açılır; izinler varsayılan "sor", kurallar karar verir.
+- Otonom modda kural "sor" dediğinde kullanıcıya gitmez: komut yalnızca izinli deponun çalışma dizininde kalıyorsa çalışır.
+  Push, ağ komutları (curl, wget, ssh), paket kurma, sudo, `bash -c`, komut ikamesi ve depo dışına yazma reddedilir; web'den bilgi okuma (webfetch) serbesttir.
+  Not: depoda çalıştırılan bir betik (ör. `python x.py`) yine her şeyi yapabilir; otonom modu yalnızca güvendiğin depolarda aç.
 - Komutlar argv ile çalışır (kabuk enjeksiyonu yok); loglar ve olaylar anahtar maskelemesinden geçer.
 - Repoda gizli imza anahtarı yoktur. Debug APK'lar herkese açık sabit debug anahtarıyla (`app/debug.keystore`) imzalanır; PR denetimi
   bu dosya dışında repoya anahtar/sır girmesini engeller.

@@ -372,7 +372,7 @@ class OpenCodeManager(
             path = (meta?.get("filepath") ?: meta?.get("filePath") ?: meta?.get("path"))?.jsonPrimitive?.contentOrNull,
         )
         val decision = when {
-            ctx == null -> Decision.ASK
+            ctx == null -> policy().decideNoContext()
             ctx.readOnly -> policy().decideReadOnly(req, ctx.root)
             else -> policy().decide(req, ctx.root)
         }

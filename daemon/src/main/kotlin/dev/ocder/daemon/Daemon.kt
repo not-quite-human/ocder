@@ -49,7 +49,9 @@ class Daemon(val paths: OcderPaths, val version: String) : Closeable {
     }
     /** HTTP portu (MCP adresi için; `serve` ayarlar). */
     @Volatile var port: Int = dev.ocder.shared.DAEMON_PORT
-    var policy = PermissionPolicy()
+    /** Otonom mod: soru yok, ajanlar yalnızca izin verilen depolarda çalışır. */
+    val autonomy = dev.ocder.daemon.policy.Autonomy(db, events)
+    var policy = PermissionPolicy(autonomy = { autonomyScope(it) })
     val approvals = Approvals(db, events, scope)
     val github = GithubAccounts(paths, db, events, scope, ghCmd = { db.setting("ghCmd") ?: "gh" })
     /** 3.6-3.10 PR işlemleri (gh REST). */
@@ -105,7 +107,26 @@ class Daemon(val paths: OcderPaths, val version: String) : Closeable {
         escalation = manager,
         prs = dev.ocder.daemon.board.PrPipeline(prApi, workspaces, events),
         roster = { opencode.list() },
+        autonomy = { autonomy.scope(it) },
     )
+
+    /** Dizinin otonom moddaki yeri: çalışma alanının kendisi ya da bir görevin worktree'si izinli depoya ait olmalı. */
+    fun autonomyScope(root: java.io.File?): dev.ocder.daemon.policy.AutonomyScope {
+        if (!autonomy.get().enabled) return dev.ocder.daemon.policy.AutonomyScope.OFF
+        return autonomy.scope(root?.let { workspaceOf(it) })
+    }
+
+    /** Dizinin ait olduğu çalışma alanı (worktree ise görevin hedefinden); bulunamazsa null. */
+    fun workspaceOf(root: java.io.File): String? {
+        workspaces.list().firstOrNull { isInside(java.io.File(it.path), root) }?.let { return it.id }
+        val wts = paths.worktrees.absoluteFile.normalize()
+        var f: java.io.File? = root.absoluteFile.normalize()
+        while (f?.parentFile != null) {
+            if (f.parentFile == wts) return board.tasks.get(f.name)?.let { t -> board.goals.get(t.goalId)?.workspaceId }
+            f = f.parentFile
+        }
+        return null
+    }
 
     /** API ajanı: bağlı anahtarlarından biri kısa süre içinde kullanılabilir mi. OpenCode hesapları her zaman evet. */
     private fun apiAgentReady(agentId: String): Boolean {
