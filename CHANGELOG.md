@@ -2,6 +2,15 @@
 
 ## Yayınlanmamış
 
+### Tek düğme: Geliştir
+- Uygulama artık "Geliştir" ekranıyla açılıyor. Neyin geliştirileceğini seçiyorsun (Animasyon, Tema, Logo, Görseller, Testler,
+  Hata ayıklama, Performans, Yeni özellik, Belgeler) ve her birine 1x-5x güç veriyorsun: 5x emeğin çoğu oraya gider, 1x az da olsa bakılır.
+- Seviye: Low, Mid, High, XHigh, Max, Insane, Extreme (bir çalıştırmada 1'den 20'ye kadar görev).
+- Hesap ve depoyu seç, "Geliştir"e bas. "Kendiliğinden geliştirsin" açıksa her gece, günde iki kez, 6 saatte bir ya da saatte bir kendisi geliştirir;
+  soru sormaz, yalnızca o depoda çalışır.
+- Pano, hesaplar, depolar ve otomasyon "Akışı gör" ile açılan ayrıntı ekranlarında. Ayarlar'daki "Her gece kendini geliştirsin" düğmesi kalktı.
+- Düzeltme: yapay zekâ planı Markdown kaçışıyla (`\*`) ya da önüne başka JSON yazınca "Plan üretilemedi" hatası veriyordu; artık plan bulunup onarılıyor.
+
 ### Ortam kendini geliştiriyor
 - Ayarlar > Otonom mod > "Her gece kendini geliştirsin": izinli her depo için "Ortamı geliştir" otomasyonu kuruluyor. Her gece 03.00'te
   koordinatör son mesajlarına bakıyor, depoda yapılacak en faydalı 1-3 geliştirmeyi planlıyor ve görevliler yapıyor; plan beklemeden onaylanıyor.

@@ -352,3 +352,37 @@ fun cooldownLabel(ms: Long): String = when {
     ms >= 3_600_000 -> "${(ms + 1_800_000) / 3_600_000} sa"
     else -> "${((ms + 59_999) / 60_000).coerceAtLeast(1)} dk"
 }
+
+// --- Geliştir (ana ekran) ---
+
+/** Güç çubuğuna dokunma: aynı güce yeniden dokunmak alanı kapatır (0), başka güç onu seçer. */
+fun tapPower(current: Int, tapped: Int): Int = if (current == tapped) 0 else tapped.coerceIn(0, dev.ocder.shared.DEV_MAX_POWER)
+
+fun setPower(d: dev.ocder.shared.DevelopDto, f: dev.ocder.shared.DevFocus, power: Int): dev.ocder.shared.DevelopDto =
+    d.copy(focus = (d.focus + (f to power)).filterValues { it > 0 })
+
+/** Geliştir düğmesine basmadan önce eksik olan ilk şey; hazırsa null. */
+fun developMissing(d: dev.ocder.shared.DevelopDto, agents: List<AgentDto>, workspaces: List<dev.ocder.shared.WorkspaceDto>): String? = when {
+    agents.isEmpty() -> "Önce bir hesap bağla."
+    d.agentId == null || agents.none { it.id == d.agentId } -> "Geliştirecek hesabı seç."
+    workspaces.isEmpty() -> "Önce bir depo ekle."
+    d.workspaceId == null || workspaces.none { it.id == d.workspaceId } -> "Geliştirilecek depoyu seç."
+    d.focus.values.none { it > 0 } -> "En az bir alan seç."
+    else -> null
+}
+
+/** Boş ayarı ilk hesap ve depoyla doldurur (kullanıcı tek hesapla seçim yapmak zorunda kalmasın). */
+fun developDefaults(d: dev.ocder.shared.DevelopDto, agents: List<AgentDto>, workspaces: List<dev.ocder.shared.WorkspaceDto>): dev.ocder.shared.DevelopDto = d.copy(
+    agentId = d.agentId?.takeIf { id -> agents.any { it.id == id } } ?: agents.singleOrNull()?.id,
+    workspaceId = d.workspaceId?.takeIf { id -> workspaces.any { it.id == id } } ?: workspaces.singleOrNull()?.id,
+)
+
+/** Ana ekrandaki tek satırlık durum. */
+fun developStatus(d: dev.ocder.shared.DevelopDto?, running: Boolean): String = when {
+    d == null -> "Daemon güncel değil; Geliştir için güncelle."
+    running -> "Şu an geliştiriyor."
+    !d.enabled || d.schedule == dev.ocder.shared.DevSchedule.MANUAL -> "Yalnızca sen deyince geliştirir."
+    d.schedule == dev.ocder.shared.DevSchedule.DAILY -> "Her gün %02d.00'te kendiliğinden geliştirir.".format(d.hour)
+    d.schedule == dev.ocder.shared.DevSchedule.TWICE_DAILY -> "Her gün %02d.00 ve %02d.00'te geliştirir.".format(minOf(d.hour, (d.hour + 12) % 24), maxOf(d.hour, (d.hour + 12) % 24))
+    else -> "${d.schedule.label} kendiliğinden geliştirir."
+}

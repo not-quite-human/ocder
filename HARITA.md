@@ -32,7 +32,8 @@ Kısaltmalar: `app/…` = `app/src/main/java/dev/ocder/app/`, `daemon/…` = `da
 | `app/…/ui/Theme.kt`, `Components.kt`, `OcderIcons.kt` | Tema ve renkler, ortak bileşenler, simgeler |
 | `app/…/ui/InstallGuides.kt`, `InstallGuideUi.kt` | Yapay zekâ araçlarının kurulum rehberi (veri ve ekran) |
 | `app/…/ui/SetupScreen.kt`, `WelcomeScreen.kt` | İlk kurulum ve tanıtım |
-| `app/…/ui/HomeScreen.kt` | Özet sekmesi |
+| `app/…/ui/DevelopScreen.kt` | Ana ekran: tek düğmeli Geliştir (alan gücü, seviye, hesap, depo, zamanlama) |
+| `app/…/ui/HomeScreen.kt` | Özet sekmesi (Akışı gör) |
 | `app/…/ui/BoardScreen.kt` | Pano: plan, görevler, onay |
 | `app/…/ui/ModelPicker.kt` | Platforma özel model seçme ekranı |
 | `app/…/ui/AgentScreen.kt` | Seçili hesap: başlat/durdur, giriş, sohbet ekranı (kayıt, araç adımları, Markdown) |
@@ -58,7 +59,7 @@ Kısaltmalar: `app/…` = `app/src/main/java/dev/ocder/app/`, `daemon/…` = `da
 | `daemon/…/provider/` | API sağlayıcıları (Gemini, OpenAI, Anthropic), anahtarlar, hız sınırı |
 | `daemon/…/board/` | Pano: planlama, görev kuyruğu, PR hattı |
 | `daemon/…/routing/Router.kt`, `budget/` | Yönlendirme tablosu; bütçe ve yanıt önbelleği |
-| `daemon/…/playbook/` | Playbook'lar, cron, adım değişkenleri; `PlaybookWriter.kt` yapay zekâya playbook yazdırır; `SelfImprove.kt` "Ortamı geliştir" hazır playbook'u |
+| `daemon/…/playbook/` | Playbook'lar, cron, adım değişkenleri; `PlaybookWriter.kt` yapay zekâya playbook yazdırır; `SelfImprove.kt` "Ortamı geliştir" hazır playbook'u; `Develop.kt` ana ekrandaki Geliştir ayarını yönetilen playbook'a çevirir |
 | `daemon/…/policy/` | İzin kuralları, kullanıcı onayları; `Autonomy.kt` otonom mod (soru yok, yalnızca izinli depolar) |
 | `daemon/…/github/`, `workspace/` | GitHub hesapları ve PR'lar; git ve çalışma alanları |
 | `daemon/…/mcp/` | Baş yöneticinin bağlandığı MCP sunucusu ve araçları |
